@@ -296,7 +296,8 @@ it('runs a replacement link job after any PR edit and keeps scheduled and manual
       jobs: z.object({
         'external-links': z.object({
           if: z.string(),
-          needs: z.string(),
+          needs: z.array(z.string()),
+          with: z.object({ authored_only: z.string() }),
           uses: z.string(),
         }),
       }),
@@ -313,13 +314,21 @@ it('runs a replacement link job after any PR edit and keeps scheduled and manual
   );
   expect(quality.jobs['external-links']).toEqual({
     if: "${{ !cancelled() && github.event_name == 'pull_request' }}",
-    needs: 'verification',
+    needs: ['scope', 'verification'],
+    with: { authored_only: "${{ needs.scope.outputs.checks != 'full' }}" },
     uses: './.github/workflows/links.yml',
   });
   const links = z
     .object({
       on: z.object({
-        workflow_call: z.null(),
+        workflow_call: z.object({
+          inputs: z.object({
+            authored_only: z.object({
+              type: z.literal('boolean'),
+              default: z.literal(false),
+            }),
+          }),
+        }),
         workflow_dispatch: z.null(),
         schedule: z.array(z.object({ cron: z.string() })),
       }),

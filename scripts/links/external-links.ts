@@ -221,6 +221,10 @@ function collectSource(
       if (!blob || !path || (paths && !paths.has(path))) return [];
       if (
         !auditSource.test(path) &&
+        !(
+          paths &&
+          /^(?:README\.(?:id|zh-CN)|CHANGELOG|CONTRIBUTING|SECURITY)\.md$/.test(path)
+        ) &&
         !(daily && dailySource.test(path)) &&
         !(
           paths &&
@@ -428,13 +432,13 @@ function collectCandidates(binary: string, directory: string, mode: Mode) {
     );
     const before = collectSource(binary, directory, base, paths);
     const after = collectSource(binary, directory, revision, paths);
-    const inventory = loadInventory(revision, false);
-    const plan = planPrScan(
-      before,
-      after,
-      inventory?.urls ?? [],
-      [...paths].some((path) => renderedInput.test(path)),
-    );
+    const renderingChanged = [...paths].some((path) => renderedInput.test(path));
+    // A focused PR has no build. Its complete candidate set is the authored diff.
+    const inventory =
+      renderingChanged || process.env.LINK_INVENTORY
+        ? loadInventory(revision, false)
+        : undefined;
+    const plan = planPrScan(before, after, inventory?.urls ?? [], renderingChanged);
     summary(
       `Rendered inventory contributes ${plan.rendered} of ${plan.urls.length} PR candidates.`,
     );

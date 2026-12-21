@@ -23,7 +23,48 @@ concurrency:
   group: quality-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  scope:
+    name: Select verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      checks: ${{ steps.select.outputs.checks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: github.event_name == 'pull_request'
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: select
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          checks=full
+          # Only the base revision may grant a shorter run. Bootstrap with full CI.
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            if git cat-file -e "$BASE_SHA:scripts/ci/pr-scope.ts" 2>/dev/null; then
+              git show "$BASE_SHA:scripts/ci/pr-scope.ts" > "$RUNNER_TEMP/pr-scope.ts"
+              checks=$(node "$RUNNER_TEMP/pr-scope.ts")
+            else
+              echo "::notice::No base selector available. Running full verification."
+            fi
+          fi
+          case "$checks" in
+            docs|links|release|full) ;;
+            *) exit 1 ;;
+          esac
+          echo "checks=$checks" >> "$GITHUB_OUTPUT"
+          echo "Verification scope: $checks" >> "$GITHUB_STEP_SUMMARY"
   verification:
+    needs: scope
+    if: needs.scope.outputs.checks == 'full'
     uses: ./.github/workflows/verify.yml
     with:
       production: >-
@@ -34,10 +75,47 @@ jobs:
       contents: read
       security-events: write
       actions: read
+  focused-security:
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.checks != 'full'
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+  focused:
+    name: Focused verification
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.checks != 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - name: Check tooling and release contracts
+        if: needs.scope.outputs.checks != 'docs'
+        run: |
+          npm run lint
+          npm run typecheck
+      - name: Check documentation and automation
+        run: npx --no-install vitest run tests/unit/ci
+      - name: Check release integrity
+        if: needs.scope.outputs.checks == 'release'
+        run: npx --no-install vitest run tests/unit/release
   live-sync:
     name: Hosted live synchronization
+    needs: scope
     if: >-
       github.event_name == 'pull_request' &&
+      (needs.scope.outputs.checks == 'full' || needs.scope.outputs.checks == 'release') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login == github.repository_owner &&
       github.actor == github.repository_owner
@@ -83,6 +161,7 @@ jobs:
           npm run assets:check
           npx --no-install tsx scripts/build/check-live-build.ts | tee .quality/live-build.json
       - name: Measure the authenticated production build
+        if: needs.scope.outputs.checks == 'full'
         run: npm run lighthouse:check
       - name: Package and verify the PR release artifact
         env:
@@ -115,7 +194,8 @@ jobs:
           retention-days: 14
   visual:
     name: Visual regression
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.release == 'quality')
+    needs: scope
+    if: needs.scope.outputs.checks == 'full' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.release == 'quality'))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     container:
@@ -156,8 +236,10 @@ jobs:
 
   external-links:
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    needs: verification
+    needs: [scope, verification]
     uses: ./.github/workflows/links.yml
+    with:
+      authored_only: ${{ needs.scope.outputs.checks != 'full' }}
     permissions:
       contents: read
       actions: read
@@ -165,15 +247,30 @@ jobs:
   quality-gate:
     name: Quality gate
     if: ${{ always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.release == 'quality')) }}
-    needs: [verification, live-sync, visual]
+    needs:
+      [
+        scope,
+        verification,
+        focused,
+        focused-security,
+        live-sync,
+        visual,
+        external-links,
+      ]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
+      SELECTED: ${{ needs.scope.result }}
+      CHECKS: ${{ needs.scope.outputs.checks }}
+      FOCUSED: ${{ needs.focused.result }}
+      SECURITY: ${{ needs.focused-security.result }}
+      LINKS: ${{ needs.external-links.result }}
       VERIFICATION: ${{ needs.verification.result }}
       VISUAL: ${{ needs.visual.result }}
       LIVE_SYNC: ${{ needs.live-sync.result }}
       REQUIRE_LIVE: >-
         ${{ github.event_name == 'pull_request' &&
+          (needs.scope.outputs.checks == 'full' || needs.scope.outputs.checks == 'release') &&
           github.event.pull_request.head.repo.full_name == github.repository &&
           github.event.pull_request.user.login == github.repository_owner &&
           github.actor == github.repository_owner }}
@@ -182,8 +279,14 @@ jobs:
       - name: Require verification and a Conventional Commit title
         shell: bash
         run: |
-          test "$VERIFICATION" = success
-          test "$VISUAL" = success
+          test "$SELECTED" = success
+          case "$CHECKS:$VERIFICATION:$VISUAL:$FOCUSED:$SECURITY" in
+            full:success:success:skipped:skipped) ;;
+            docs:skipped:skipped:success:success|links:skipped:skipped:success:success|release:skipped:skipped:success:success)
+              test "$GITHUB_EVENT_NAME" = pull_request
+              ;;
+            *) echo "::error::Unexpected verification results for $CHECKS"; exit 1 ;;
+          esac
           case "$REQUIRE_LIVE:$LIVE_SYNC" in
             true:success|false:skipped) ;;
             *)
@@ -192,6 +295,7 @@ jobs:
               ;;
           esac
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            test "$LINKS" = success
             pattern='^(feat|fix|refactor|chore|docs|test|ci|build|perf|style|revert)(\([a-z0-9][a-z0-9/-]*\))?!?: [^[:space:]].*$'
             if ! [[ "$PR_TITLE" =~ $pattern ]]; then
               echo "::error::Use a Conventional Commit pull request title."
