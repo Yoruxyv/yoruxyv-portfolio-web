@@ -104,7 +104,18 @@ If a handle still cannot be released, save your work and restart Windows before 
 
 ## Hosted checks and maintenance
 
-[Quality](../../.github/workflows/quality.yml) runs the static and security verification, pinned screenshots and authenticated live reconciliation and Lighthouse audits on eligible maintainer-owned PRs. The aggregate `Quality gate` requires each mandatory job and permits live verification to skip only when its PR is ineligible. [Security](../../.github/workflows/security.yml) includes dependency, secret and CodeQL checks. [CodeScene configuration](../../.codescene) expresses code-health and test-file policies. Review the current PR results and live required status contexts before merging.
+[Quality](../../.github/workflows/quality.yml) runs on every PR, including drafts and title or base edits. The [selector](../../scripts/ci/pr-scope.ts) from the base revision reads the complete diff from the merge base to the PR head. See **Select verification** in the run summary for the selected checks. Every PR keeps the title check, [security scans](../../.github/workflows/security.yml) and external link verification. The required `Quality gate` checks their results and rejects unexpected skips, failures and cancellations.
+
+| PR changes | Checks in addition to the common checks                                                                                                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs`     | Markdown under `docs/`, the three READMEs, changelog, contributing and security guides run formatting and the CI contract tests.                                                                                                            |
+| `links`    | The external link checker and its CI stability tests add lint and type checking to the documentation checks.                                                                                                                                |
+| `release`  | The Vercel scripts and release tests also run release integrity tests. Eligible maintainer PRs synchronize live data, build, check budgets, package and verify the release without Lighthouse.                                              |
+| `full`     | Application code, assets, workflow files, dependencies, configuration and unrecognized changes run the full static, browser, Lighthouse and visual suites. Eligible maintainer PRs also run authenticated live verification and Lighthouse. |
+
+Markdown may accompany one recognized tooling area. Combining both tooling areas, changing application code alongside documentation, deleting or renaming files, changing file types or receiving an empty or ambiguous diff selects full verification. A missing base selector also selects full verification. Focused checks use authored URLs directly. Full PRs retain the rendered inventory handoff. Pushes to `main`, schedules and manual runs keep their existing full verification and release conditions.
+
+[CodeScene configuration](../../.codescene) expresses code-health and test-file policies. Review the current PR results and live required status contexts before merging.
 
 Local `npm run quality` runs source checks, the release build with link and asset checks, Playwright and Lighthouse. On Actions the static job builds once. The browser jobs verify the SHA-256 of the same archive of `dist` and its client graph before extraction. Keep these jobs on the same Ubuntu workspace path because the graph filename depends on the absolute build directory. The archive expires after one day. Rerun the full workflow if a partial rerun needs expired inputs. Only the original build job packages a deployment. The authenticated PR and pinned visual fixtures need their own builds.
 
@@ -164,10 +175,13 @@ flowchart TD
   Live[Eligible live synchronization] --> Gate
   Visual[Visual regression] --> Gate
   Required --> Links[External links]
+  Focused[Focused PR checks] --> Gate
+  FocusedSecurity[Focused PR security] --> Gate
+  Links --> Gate
   Required -->|Eligible production run| Stage[Verify release archive and stage]
   Stage -->|Promotion enabled and checks pass| Verify[Promote and verify production alias]
 ```
 
-Read [quality.yml](../../.github/workflows/quality.yml) for event conditions and title checks, [verify.yml](../../.github/workflows/verify.yml) for the shared build and browser matrix and [security.yml](../../.github/workflows/security.yml) for workflow validation, secret scanning and CodeQL. External links have a separate result. On a report mismatch compare the discovery revision, project, native test ID and full title path before rerunning. A second attempt cannot repair missing evidence in the first report.
+Read [quality.yml](../../.github/workflows/quality.yml) for event conditions and title checks, [verify.yml](../../.github/workflows/verify.yml) for the shared build and browser matrix and [security.yml](../../.github/workflows/security.yml) for workflow validation, secret scanning and CodeQL. Focused PRs run external links alongside the focused checks. Full PRs wait for the verification build before checking links. On a report mismatch compare the discovery revision, project, native test ID and full title path before rerunning. A second attempt cannot repair missing evidence in the first report.
 
 For deployment failures distinguish [archive preparation](../../scripts/release/vercel-release.ts) from [staging and promotion](../../scripts/release/vercel-publish.ts). Preserve deployment and rollback identities and follow [recovery](#recovery). A PR release artifact is verification evidence. Only the separately conditioned production job can promote through this workflow.
