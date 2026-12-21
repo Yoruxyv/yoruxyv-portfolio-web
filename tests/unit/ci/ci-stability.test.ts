@@ -9,6 +9,7 @@ import { parse } from 'yaml';
 import { z } from 'zod';
 import { transientAptFailure } from '../../../scripts/ci/browser-runtime';
 import {
+  auditOutcome,
   checkedArtifactFiles,
   classifyLink,
   classifyReport,
@@ -177,6 +178,85 @@ it('distinguishes broken destinations, retryable responses, and inconclusive res
   expect(classifyLink({ text: 'Timeout' }, true)).toBe('transient');
   expect(classifyLink({ code: 403, text: 'Forbidden' })).toBe('inconclusive');
 });
+
+const linkedin = 'https://www.linkedin.com/in/hans-valerie';
+const moma = 'https://www.moma.org/collection/works/79802';
+
+it('keeps both responses from run 50798473712 in the inconclusive count', () => {
+  const errors = [
+    { url: linkedin, status: { code: 999, text: '999' } },
+    { url: moma, status: { code: 403, text: 'Forbidden' } },
+  ];
+  const report = {
+    total: 231,
+    successful: 229,
+    errors: 2,
+    timeouts: 0,
+    excludes: 0,
+    unknown: 0,
+    unsupported: 0,
+    error_map: { stdin: errors },
+    timeout_map: {},
+    excluded_map: {},
+  };
+  const result = classifyReport(report, 231, 2);
+  expect(result.excluded).toEqual([]);
+  expect(result.failed).toEqual(
+    errors.map((entry) => ({ ...entry, kind: 'inconclusive' })),
+  );
+  expect(auditOutcome('full', result.failed)).toMatchObject({
+    broken: 0,
+    inconclusive: 2,
+    review: result.failed,
+    failed: false,
+  });
+  const status = { code: 403, text: 'Timed out' };
+  const timeout = { url: moma, status, kind: classifyLink(status, true) };
+  expect(auditOutcome('full', [...result.failed, timeout]).failed).toBe(true);
+});
+
+it.each([
+  [linkedin, 403],
+  [moma, 999],
+  [linkedin + '/', 999],
+  [moma + '?other=1', 403],
+  ['https://www.linkedin.com/in/another-person', 999],
+  ['https://www.moma.org/collection/works/79803', 403],
+  ['https://example.org/', 403],
+  [moma, 429],
+  [linkedin, 503],
+] as const)('keeps full audits strict for %s with HTTP %i', (url, code) => {
+  const status = { code, text: 'Unresolved' };
+  const findings = [{ url, status, kind: classifyLink(status) }];
+  expect(auditOutcome('full', findings)).toEqual({
+    broken: 0,
+    inconclusive: 1,
+    review: [],
+    failed: true,
+  });
+  expect(auditOutcome('pr', findings).failed).toBe(false);
+  expect(auditOutcome('daily', findings).failed).toBe(false);
+});
+
+it.each(['pr', 'daily', 'full'] as const)(
+  'fails missing destinations in %s even with a manual check',
+  (mode) => {
+    const findings = [
+      [linkedin, 404],
+      [moma, 410],
+      [linkedin, 999],
+    ] as const;
+    const result = auditOutcome(
+      mode,
+      findings.map(([url, code]) => {
+        const status = { code, text: 'Error' };
+        return { url, status, kind: classifyLink(status) };
+      }),
+    );
+    expect(result).toMatchObject({ broken: 2, inconclusive: 1, failed: true });
+    expect(result.review).toHaveLength(1);
+  },
+);
 
 it('fails incomplete or crashed scans without classifying them as broken destinations', () => {
   const url = 'https://example.org/path';
