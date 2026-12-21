@@ -371,6 +371,27 @@ function summary(message: string) {
 
 type Mode = 'pr' | 'daily' | 'full';
 
+/** Decide the audit outcome after the single transient retry, keeping all findings visible. */
+export function auditOutcome(
+  mode: Mode,
+  findings: ReturnType<typeof classifyReport>['failed'],
+) {
+  const broken = findings.filter(({ kind }) => kind === 'broken').length;
+  const inconclusive = findings.length - broken;
+  const review = findings.filter(
+    ({ url, status, kind }) =>
+      kind === 'inconclusive' &&
+      ((url === 'https://www.linkedin.com/in/hans-valerie' && status.code === 999) ||
+        (url === 'https://www.moma.org/collection/works/79802' && status.code === 403)),
+  );
+  return {
+    broken,
+    inconclusive,
+    review,
+    failed: broken > 0 || (mode === 'full' && inconclusive > review.length),
+  };
+}
+
 function loadInventory(revision: string, production: boolean, required = false) {
   try {
     const document: unknown = JSON.parse(
@@ -493,11 +514,16 @@ async function run() {
         ...second.failed,
       ];
     }
-    const broken = remaining.filter(({ kind }) => kind === 'broken');
-    const inconclusive = remaining.filter(({ kind }) => kind !== 'broken');
+    const { broken, inconclusive, review, failed } = auditOutcome(mode, remaining);
     summary(
-      `Confirmed broken: ${broken.length}. Inconclusive: ${inconclusive.length}. Excluded by scanner policy: ${first.excluded.length}. Time: ${Math.round((Date.now() - started) / 1_000)}s.`,
+      `Confirmed broken: ${broken}. Inconclusive: ${inconclusive}. Excluded by scanner policy: ${first.excluded.length}. Time: ${Math.round((Date.now() - started) / 1_000)}s.`,
     );
+    for (const { url, status } of review) {
+      // Only the exact public destinations above may enter a workflow annotation.
+      const message = `Manual review required for ${url}. The scanner received HTTP ${status.code} and could not verify the page.`;
+      console.warn('::warning::' + message);
+      summary(message);
+    }
     for (const { url, status, kind } of remaining) {
       const target = new URL(url);
       console.log(
@@ -507,8 +533,7 @@ async function run() {
         target.origin + target.pathname,
       );
     }
-    if (broken.length > 0 || (mode === 'full' && inconclusive.length > 0))
-      process.exitCode = 1;
+    if (failed) process.exitCode = 1;
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
