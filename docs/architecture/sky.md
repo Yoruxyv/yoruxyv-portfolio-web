@@ -65,6 +65,12 @@ Each linked entry exports `mount`. Its sibling scene template and deferred CSS o
 
 [Memories](../../src/sky/core/memories.ts) validates fourteen absent, unread or read slots plus the pet count and hexadecimal train mask. Preserve slot order across languages. Blocked storage falls back to document state. Storage and pageshow refresh the belfry. The [book controller](../../src/sky/atlas/atlas.ts) keeps the last page index in module memory for this document. Reopening starts at the cover and uses the bookmark when opening the book. A new document loses that position even when the saved memories remain. Confirmed reset clears both. The desk note is independent of progress.
 
+## Midnight Visitor first paint
+
+[Visitor](../../src/sky/visitor/visitor.ts) reads the wisp clock once at mount on fine, hover-capable pointers. If the flight is less than 160 ms old, the scene can use [smaller SVG paint groups](../../src/sky/visitor/visitor.css) above 800 px wide and at least 500 px tall. Smaller screens, coarse pointers and late responses keep the short schedule. No Visitor request starts on hover.
+
+While the room is concealed, the panel shadow paints separately and the room starts on the same stage it will share after the reveal. At 714 ms after mount a zero-distance transform requests a separate layer for the room. The final eye group starts at 875 ms. Landing restores the usual room and field layers for the crossfade. Skipping removes all holds immediately. The scene needs no extra timers or cleanup callbacks. See the [paired presentation measurements](../engineering/midnight-visitor-performance.md#room-layers-and-the-first-second-of-interaction) and [handoff tests](../../tests/e2e/sky/village/adaptive.spec.ts).
+
 ## Train before selection
 
 The [build hook](../../scripts/build/train-intent.ts) records the fingerprinted Train entry and its integrity value on the Train shell before release inventory capture. On an eligible, focused desktop the [loader](../../src/sky/experience/experience-loader.ts) can check that script after a trusted mouse stays over the painted pane for 450 ms. It requires fine hover, normal motion, at least 8 GiB reported memory, four logical processors, a supported viewport and density, and no reported slow link or data saving. An unknown memory class takes the ordinary path. Only a verified immutable response can trigger the literal import. All markup, styles, audio and the shared runtime wait for selection.
