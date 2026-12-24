@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Original implementation only. See docs/licensing.md for exclusions.
  */
+@import './flight.css';
 .sky-discovery {
   position: absolute;
   z-index: 3;
@@ -18,17 +19,11 @@
 .sky-discovery::before {
   content: '';
   position: absolute;
-  inset: 4px;
-  border-radius: 50%;
-  border: 1px solid #fff2ba66;
-  box-shadow: 0 0 24px #efdf9e22;
-  opacity: 0.5;
   transition:
     opacity 0.25s,
     transform 0.35s;
 }
-.sky-discovery:hover::before,
-.sky-discovery:focus-visible::before {
+.sky-discovery:is(:hover, :focus-visible)::before {
   opacity: 1;
   transform: scale(1.12);
 }
@@ -39,8 +34,11 @@
   height: 58px;
 }
 .sky-discovery-moon::before {
-  border-style: dashed;
+  opacity: 0.5;
+  border: 1px dashed #fff2ba66;
+  border-radius: 50%;
   inset: -9px;
+  box-shadow: 0 0 24px #efdf9e22;
 }
 #village {
   position: absolute;
@@ -56,17 +54,22 @@
   left: calc(var(--window-x) + var(--dx));
   top: calc(var(--window-y) + var(--dy));
 }
+/* Match the painted arch for pointer hints, leaving the whole button tappable. */
+.pane,
 .sky-discovery-village::before,
 .sky-discovery-village:focus-visible::after {
+  position: absolute;
   inset: calc(50% - var(--dy)) auto auto calc(50% - var(--dx));
   translate: -50% -50%;
 }
+.pane,
 .sky-discovery-village::before {
   width: max(4px, var(--pane-width));
   height: max(5px, var(--pane-height));
-  border: 0;
   border-radius: var(--arch, 28% 45% 21% 15%);
   rotate: var(--lean, -5deg);
+}
+.sky-discovery-village::before {
   background:
     radial-gradient(
       ellipse at 37% 44%,
@@ -82,7 +85,6 @@
   opacity: 0.9;
 }
 .sky-discovery-village:is(:hover, :focus-visible)::before {
-  opacity: 1;
   filter: brightness(1.2);
 }
 .sky-discovery-village:focus-visible {
@@ -91,7 +93,6 @@
 }
 /* The ring follows the pane even when the belfry glint is paused. */
 .sky-discovery-village:focus-visible::after {
-  position: absolute;
   pointer-events: none;
   content: '';
   width: clamp(20px, 3cqw, 46px);
@@ -155,8 +156,6 @@
 }
 .discovery-label {
   position: absolute;
-  top: calc(100% + 7px);
-  left: 50%;
   transform: translate(-50%, 5px);
   color: #f3e7c6;
   border: 1px solid #dbc89144;
@@ -171,23 +170,23 @@
     opacity 0.2s,
     transform 0.2s;
 }
-.sky-discovery:hover .discovery-label,
-.sky-discovery:focus-visible .discovery-label {
+:hover > .discovery-label:only-child,
+.pane:hover + .discovery-label,
+:focus-visible > .discovery-label {
   opacity: 1;
   transform: translate(-50%, 0);
 }
 .sky-discovery-village .discovery-label {
-  top: auto;
   bottom: calc(100% + 7px + var(--dy));
   left: calc(50% - var(--dx));
 }
 .sky-discovery-moon .discovery-label {
-  left: auto;
+  top: calc(100% + 7px);
   right: 0;
   transform: translateY(5px);
 }
-.sky-discovery-moon:hover .discovery-label,
-.sky-discovery-moon:focus-visible .discovery-label {
+.sky-discovery-moon:is(:hover, :focus-visible) .discovery-label {
+  opacity: 1;
   transform: translateY(0);
 }
 .moon-wake {
@@ -198,13 +197,13 @@
   pointer-events: none;
   opacity: 0;
 }
-.sky-discovery-moon.awake .moon-wake {
+.awake .moon-wake {
   animation: moon-wake 1.9s ease-out;
 }
-.sky-discovery-moon.awake .moon-wake:nth-child(2) {
+.awake .moon-wake:nth-child(2) {
   animation-delay: 0.2s;
 }
-.sky-discovery-moon.awake .moon-wake:nth-child(3) {
+.awake .moon-wake:nth-child(3) {
   animation-delay: 0.4s;
 }
 .painted-scene[data-painting-renderer='webgl']
@@ -245,7 +244,7 @@
   initial-value: 0;
   inherits: false;
 }
-@keyframes desk-star-flight {
+@keyframes desk-hop {
   0% {
     --desk-flight: 0;
     background-size:
@@ -281,7 +280,7 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   body:not(.motion-off)
-    .desk-dialog[open][data-window-flight]:not(:has(a:focus-visible)) {
+    .desk-dialog[open][data-window-flight='']:not(:has(a:focus-visible)) {
     animation: night-open 330ms 270ms var(--reveal, ease-out) backwards;
   }
   /* Keep the pending shell at the first frame. Clearing the status or showing
@@ -290,7 +289,7 @@
     --reveal: step-end;
   }
   body:not(.motion-off)
-    .desk-dialog[open][data-window-flight]:not(:has(a:focus-visible))::backdrop {
+    .desk-dialog[open][data-window-flight='']:not(:has(a:focus-visible))::backdrop {
     --desk-travel-x: calc(50vw - var(--desk-star-x));
     --desk-travel-y: calc(50vh - var(--desk-star-y));
     --desk-near-dust: max(0, var(--desk-flight) - 0.07);
@@ -319,10 +318,11 @@
     background-repeat: no-repeat;
     animation:
       desk-star-flight 460ms linear both,
+      desk-hop 460ms linear both,
       desk-backdrop-reveal 540ms ease-out;
   }
   body:not(.motion-off)
-    .desk-dialog[open][data-window-flight]:not(:has(a:focus-visible))
+    .desk-dialog[open][data-window-flight='']:not(:has(a:focus-visible))
     > :is(h2, p, .desk-links) {
     animation: night-open 195ms var(--reveal-delay, 350ms) ease-out backwards;
   }
@@ -521,7 +521,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sky-discovery-moon.awake .moon-wake {
+  .awake .moon-wake {
     animation: none;
   }
   .sky-discovery,
@@ -536,7 +536,7 @@
     filter: brightness(1.15);
   }
 }
-.motion-off .sky-discovery-moon.awake .moon-wake {
+.motion-off .awake .moon-wake {
   animation: none;
 }
 .motion-off .sky-discovery-moon.awake::before {

@@ -115,9 +115,10 @@ export async function present(
   });
   signal.throwIfAborted();
   const on = listeners(signal);
-  let suspended = false;
+  let suspended = false,
+    holding = false;
   const update = () => {
-    const paused = suspended || document.hidden;
+    const paused = suspended || document.hidden || holding;
     if (paused) cancel();
     dialog.toggleAttribute('data-paused', paused);
     sync(paused);
@@ -136,6 +137,25 @@ export async function present(
   else on(window, 'resize', resize);
   resize();
   update();
+  // Keep the first full-resolution paint. No hidden rain, bells or kitten
+  // loop should compete with the crossing. Resume at the start of the
+  // crossfade, or as soon as a skipped journey releases the dialog.
+  const covered = () =>
+    dialog.classList.contains('boarding') && !dialog.classList.contains('landing');
+  if (covered() && dialog.id !== 'atlas-dialog') {
+    holding = true;
+    update();
+    const watcher = new MutationObserver(() => {
+      if (covered()) return;
+      watcher.disconnect();
+      holding = false;
+      if (dialog.open && !signal.aborted) update();
+    });
+    watcher.observe(dialog, { attributes: true, attributeFilter: ['class'] });
+    onAbort(signal, () => {
+      watcher.disconnect();
+    });
+  }
   cached.clear = clear;
   return cached;
 }

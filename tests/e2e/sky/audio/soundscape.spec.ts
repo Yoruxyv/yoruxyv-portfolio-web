@@ -251,7 +251,7 @@ test('kitten waits for three accepted strokes, aborts stale audio and reuses ver
   await expect(root).toHaveAttribute('data-device', 'closed');
 });
 
-test('one starlight sound follows the real adaptive backdrop and stops on close', async ({
+test('one starlight sound follows the real cinematic backdrop and stops on close', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -271,7 +271,7 @@ test('one starlight sound follows the real adaptive backdrop and stops on close'
     .poll(() =>
       dialog.evaluate((el) => getComputedStyle(el, '::backdrop').animationDuration),
     )
-    .toContain('1.2s');
+    .toBe('1.46s');
   await page.waitForFunction(() =>
     document
       .getAnimations()

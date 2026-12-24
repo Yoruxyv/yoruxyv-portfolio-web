@@ -31,11 +31,12 @@ export function bindVillageWindows(
       const { x, y, width, height } = button.getBoundingClientRect();
       button.dataset.found = 'true';
       // Keyboard activation has no pointer departure. Leave the dialog and resource path identical.
-      dialog.toggleAttribute('data-window-flight', event.detail > 0);
+      dialog.removeAttribute('data-window-flight');
       dialog.style.setProperty('--desk-star-x', `${x + width / 2}px`);
       dialog.style.setProperty('--desk-star-y', `${y + height / 2}px`);
       open(button);
-      visit?.();
+      if (visit) visit(event.detail > 0);
+      else dialog.toggleAttribute('data-window-flight', event.detail > 0);
     });
   }
 }

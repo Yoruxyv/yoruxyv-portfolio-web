@@ -23,7 +23,7 @@
   "emailSelection": "可复制的邮箱地址",
   "emailFallback": "邮箱：{email}",
   "connect": "联系 {name}",
-  "emailAction": "在邮件应用中给 {name} 发邮件",
+  "emailAction": "在邮件应用中给 {name} 发送电子邮件",
   "avatarAlt": "{account} 的 GitHub 头像",
   "studentLocation": "{location} · {program}专业学生",
   "graduateLocation": "{location} · {program}专业毕业生",

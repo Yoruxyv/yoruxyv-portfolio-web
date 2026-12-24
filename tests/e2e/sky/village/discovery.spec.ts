@@ -231,7 +231,13 @@ test('village windows show names except the unlabeled belfry light', async ({
       await expectVillageFocus(entry);
       continue;
     }
-    await entry.hover();
+    // Some touch targets are deliberately offset from the painted window.
+    await entry.hover({
+      position: await entry.evaluate((button) => {
+        const pane = getComputedStyle(button, '::before');
+        return { x: parseFloat(pane.left), y: parseFloat(pane.top) };
+      }),
+    });
     await expect(label).toHaveCSS('opacity', '1');
     await page.mouse.move(0, 0);
     await page.keyboard.press('Tab');

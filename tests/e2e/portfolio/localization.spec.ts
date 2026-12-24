@@ -94,6 +94,7 @@ for (const [locale, path, label] of [
     const report = await new AxeBuilder({ page })
       .include('#site-header')
       .include('.painting-tools')
+      .include('#about a[href^="mailto:"]')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     expect(report.violations).toEqual([]);

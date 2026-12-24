@@ -55,6 +55,41 @@ for (const [trigger, id] of [
   );
 }
 
+test('only a press and click on the backdrop dismiss the desk', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  await page.locator('#window-discovery').press('Enter');
+  const dialog = page.locator('#desk-dialog');
+  const result = await dialog.evaluate((desk) => {
+    const child = desk.querySelector('h2');
+    if (!child || !(desk instanceof HTMLDialogElement)) throw Error('Missing desk');
+    let reads = 0;
+    const rect = desk.getBoundingClientRect.bind(desk);
+    desk.getBoundingClientRect = () => {
+      reads++;
+      return rect();
+    };
+    const press = (el: Element) =>
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    const click = (el: Element) =>
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    try {
+      press(child);
+      click(desk);
+      const inside = reads;
+      press(desk);
+      click(child);
+      const mixed = desk.open;
+      press(desk);
+      click(desk);
+      return { inside, mixed, dismissed: !desk.open };
+    } finally {
+      Reflect.deleteProperty(desk, 'getBoundingClientRect');
+    }
+  });
+  expect(result).toEqual({ inside: 0, mixed: true, dismissed: true });
+});
+
 test('a queued desk jump cannot scroll or refocus a reopened dialog', async ({
   page,
 }) => {
@@ -119,6 +154,36 @@ test('mixed pointer and keyboard input keeps native modal focus and restores the
     await expect(dismiss).toHaveCSS('outline-style', 'solid');
     await page.keyboard.press('Escape');
     await expect(opener).toBeFocused();
+  }
+});
+
+test('desk, wind and train hints follow the pane inside the larger button', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 960 });
+    for (const name of ['desk', 'wind', 'train']) {
+      const button = page.locator(`[aria-controls="${name}-dialog"]`);
+      await button.scrollIntoViewIfNeeded();
+      const label = button.locator('.discovery-label');
+      const { x, y, outside } = await button.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const pane = getComputedStyle(element, '::before');
+        const x = rect.left + parseFloat(pane.left);
+        const y = rect.top + parseFloat(pane.top);
+        const direction = x > rect.left + rect.width / 2 ? -1 : 1;
+        return { x, y, outside: x + direction * (parseFloat(pane.width) / 2 + 4) };
+      });
+      await page.mouse.move(outside, y);
+      expect(await button.evaluate((el) => el.matches(':hover'))).toBe(true);
+      await expect(label).toHaveCSS('opacity', '0');
+      await page.mouse.move(x, y);
+      await expect(label).toHaveCSS('opacity', '1');
+      await page.mouse.move(outside, y);
+      await expect(label).toHaveCSS('opacity', '0');
+    }
   }
 });
 

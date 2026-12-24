@@ -327,3 +327,48 @@
 .motion-off [data-visitor] * {
   animation: none !important;
 }
+
+/* Stagger the expensive paint groups while the room is still concealed.
+   The same SVGs and the same paint order are present at reveal. */
+.visitor-dialog.boarding {
+  & .visitor-room,
+  & .visitor-field {
+    will-change: transform;
+  }
+}
+.visitor-dialog.boarding:not(.landing) {
+  & #mv-frame > g,
+  & .visitor-vase,
+  & #mv-frame > g > use,
+  & #mv-frame > g > rect:last-child,
+  & #mv-ivy0,
+  & #mv-ivy1,
+  & .visitor-field,
+  & .visitor-lights,
+  & .visitor-lantern {
+    animation: visitor-enter 1ms 116ms step-end backwards;
+  }
+  & .visitor-vase,
+  & #mv-frame > g > use {
+    animation-delay: 190ms;
+  }
+  & .visitor-lights,
+  & .visitor-lantern,
+  & #mv-frame > g > rect:last-child {
+    animation-delay: 277ms;
+  }
+  & #mv-ivy0 {
+    animation-delay: 360ms;
+  }
+  & #mv-ivy1 {
+    animation-delay: 458ms;
+  }
+  & .visitor-field {
+    animation-delay: 562ms;
+  }
+}
+@keyframes visitor-enter {
+  from {
+    visibility: hidden;
+  }
+}

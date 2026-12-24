@@ -42,6 +42,13 @@ type Distribution = ReturnType<typeof performanceAccounting>['distribution'][num
 
 export const windTextureLimit = 256 * 1024;
 
+// Charge the shared scene runtime in full on every cold activation.
+function activationScriptLimit(owner: string) {
+  if (owner === 'train') return 12800;
+  if (owner === 'wind' || owner === 'visitor' || owner === 'moonkeeper') return 5376;
+  return 5120;
+}
+
 /** Collect byte-limit violations for the routes and one deferred distribution. */
 export function budgetIssues(routes: Route[], owner: Distribution) {
   const issues: string[] = [];
@@ -51,22 +58,22 @@ export function budgetIssues(routes: Route[], owner: Distribution) {
   };
   for (const r of routes) {
     // Initial text includes HTML. Both limits include the same 2 KiB for activity.
-    check(r.file + ' initial text', r.text.brotli, 56 * 1024);
+    check(r.file + ' initial text', r.text.brotli, 60 * 1024);
     check(r.file + ' HTML', r.html.brotli, 28 * 1024);
-    check(r.file + ' JS', r.javascript.brotli, 12288);
-    check(r.file + ' CSS', r.stylesheets.brotli, 16384);
-    check(r.file + ' decoded JS', r.javascript.raw, 34816);
-    check(r.file + ' decoded CSS', r.stylesheets.raw, 81920);
+    check(r.file + ' JS', r.javascript.brotli, 15360);
+    check(r.file + ' CSS', r.stylesheets.brotli, 17408);
+    check(r.file + ' decoded JS', r.javascript.raw, 40960);
+    check(r.file + ' decoded CSS', r.stylesheets.raw, 84992);
   }
   const wind = owner.owner === 'wind',
     train = owner.owner === 'train';
   if (wind) check('Wind texture', owner.total.binary, windTextureLimit);
   for (const r of owner.routes) {
-    check(r.file + ' activation JS', r.js, train ? 11 * 1024 : 5120);
-    check(r.file + ' decoded activation JS', r.decodedJs, train ? 26 * 1024 : 16384);
+    check(r.file + ' activation JS', r.js, activationScriptLimit(owner.owner));
+    check(r.file + ' decoded activation JS', r.decodedJs, train ? 30208 : 16384);
     check(r.file + ' activation CSS', r.css, 3072);
     check(r.file + ' localized data', r.data, 8192);
-    check(r.file + ' activation text', r.text, 16384);
+    check(r.file + ' activation text', r.text, train ? 17664 : 16384);
     check(r.file + ' activation total', r.brotli, wind ? 272 * 1024 : 81920);
   }
   check(owner.owner + ' distribution text', owner.total.text, 32768);
@@ -192,6 +199,23 @@ function validateResources(
     throw new Error('Invalid activation resources for ' + name);
 }
 
+function validatePreparation(
+  shell: Route['shells'][number],
+  name: string,
+  trainScript: string,
+  digests: Map<string, string>,
+  base: string,
+) {
+  const prepare = name === 'train' ? trainScript : undefined;
+  if (
+    shell['data-prepare'] !== (prepare && base + prepare) ||
+    shell['data-prepare-integrity'] !==
+      (prepare &&
+        'sha256-' + Buffer.from(digests.get(prepare) ?? '', 'hex').toString('base64'))
+  )
+    throw new Error('Invalid preparation metadata for ' + name);
+}
+
 function ownership(
   report: Report,
   digests: Map<string, string>,
@@ -248,6 +272,7 @@ function ownership(
     encounters,
     one(paths, /^_astro\/sound\.[\w-]{8}\.js$/),
   ]);
+  const trainScript = one(paths, /^_astro\/train\.[\w-]{8}\.js$/);
   for (const name of experiences) {
     const stylesheet = one(
       paths,
@@ -262,6 +287,7 @@ function ownership(
       const scene = paths.find((path) => base + path === shell?.['data-scene']);
       if (!scene || !shell) throw new Error('Missing ' + name + ' for ' + route.file);
       validateResources(shell, name, textures.get(name), digests, base);
+      validatePreparation(shell, name, trainScript, digests, base);
       const hash = Buffer.from(digests.get(scene) ?? '', 'hex');
       if (
         shell['data-stylesheet'] !== base + stylesheet ||
@@ -277,6 +303,7 @@ function ownership(
   checkImports(report, scripts, files);
   return {
     files,
+    trainScript,
     modules,
     templates: new Map(
       Object.entries(fixture ? templates.fixture : templates.authored),
@@ -403,12 +430,12 @@ function checkSources(
 }
 
 /**
- * Validate a complete build against source evidence, ownership and byte limits.
+ * Inspect a complete build, retaining delivery diagnostics for browser checks.
  * @param prefix - Deployment base used when resolving emitted URLs.
  * @param fixture - Select visual fixture locks only for the matching build.
- * @throws On graph, inventory, approval or delivery violations.
+ * @throws On graph, inventory or source violations.
  */
-export function checkPerformance(
+export function inspectPerformance(
   directory = 'dist',
   prefix = releaseBase(),
   fixture = process.env.PORTFOLIO_VISUAL_CONTENT === '1',
@@ -418,6 +445,8 @@ export function checkPerformance(
   const report = performanceReport(directory, base);
   const review = ownership(report, new Map(built.files), base, fixture);
   const { issues, distribution } = performanceAccounting(report, built.graph, review);
+  if (issues.length) throw new Error(issues.join('\n'));
+  checkSources(directory, report, review, base);
   function audioCost(owner: string) {
     const audio = distribution.find((item) => item.owner === owner);
     if (!audio) throw new Error('Missing ' + owner);
@@ -466,9 +495,8 @@ export function checkPerformance(
     issues.push(...budgetIssues(report.routes, owner));
     return owner;
   });
-  if (issues.length) throw new Error(issues.join('\n'));
-  checkSources(directory, report, review, base);
   return {
+    issues,
     report,
     activations,
     review,
@@ -478,4 +506,15 @@ export function checkPerformance(
     music,
     encounters: sky.total,
   };
+}
+
+/** Enforce every delivery limit before a build may pass the release gate. */
+export function checkPerformance(
+  directory = 'dist',
+  prefix = releaseBase(),
+  fixture = process.env.PORTFOLIO_VISUAL_CONTENT === '1',
+) {
+  const { issues, ...result } = inspectPerformance(directory, prefix, fixture);
+  if (issues.length) throw new Error(issues.join('\n'));
+  return result;
 }

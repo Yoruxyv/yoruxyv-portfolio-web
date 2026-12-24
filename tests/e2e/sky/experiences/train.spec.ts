@@ -23,6 +23,39 @@ async function board(page: Page) {
   return glass;
 }
 
+test('a short mark shares the flock silhouettes and keeps both moving wings', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1120, height: 860 });
+  await page.goto('./');
+  const glass = await board(page);
+  await glass.press('ArrowUp');
+  // Reduced motion draws one frame on release. A short mark supplies 56
+  // samples, so the flock has 14 birds. Track only explicit paths on the glass.
+  const fills = await glass.evaluate((el) => {
+    if (!(el instanceof HTMLCanvasElement)) throw Error('Missing glass');
+    const context = el.getContext('2d');
+    if (!context) throw Error('Missing brush');
+    const paths = new Map<Path2D, number>();
+    const fill = context.fill.bind(context);
+    context.fill = (path?: Path2D | CanvasFillRule, rule?: CanvasFillRule) => {
+      if (path instanceof Path2D) {
+        paths.set(path, (paths.get(path) ?? 0) + 1);
+        fill(path, rule);
+      } else fill(path);
+    };
+    try {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      return [...paths.values()];
+    } finally {
+      Reflect.deleteProperty(context, 'fill');
+    }
+  });
+  await expect(page.locator('.train-ticket')).toContainText('Sunny');
+  expect(fills.filter((count) => count === 14)).toHaveLength(2);
+  expect(fills.filter((count) => count === 1)).toHaveLength(28);
+});
+
 for (const [path, copy] of [
   ['./', en],
   ['./id/', id],

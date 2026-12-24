@@ -122,7 +122,7 @@ test('closing a partially painted train discards it before reopening', async ({
     window.setTimeout = new Proxy(schedule, {
       apply(target, receiver, args: Parameters<typeof schedule>) {
         // Wait past the layout yield and the temporary grain texture.
-        if (args[1] === 0 && canvases.some((canvas) => canvas.width > 1)) {
+        if (args[1] === 8 && canvases.some((canvas) => canvas.width > 1)) {
           window.setTimeout = schedule;
           Object.defineProperty(prototype, 'getContext', descriptor);
           window.addEventListener(
@@ -141,7 +141,7 @@ test('closing a partially painted train discards it before reopening', async ({
   const button = page.locator('[aria-controls="train-dialog"]');
   await clickVillageWindow(button);
   await expect(page.locator('html')).toHaveAttribute('data-yielded', 'true');
-  // Hold a real paint batch while sampling the original pointer flight.
+  // Hold a real paint batch while sampling the first pointer flight.
   const half = await page.locator('#train-dialog').evaluate((dialog) => {
     const star = dialog
       .getAnimations({ subtree: true })
@@ -152,11 +152,20 @@ test('closing a partially painted train discards it before reopening', async ({
       );
     if (!star) throw Error('Missing Train flight');
     star.pause();
-    star.currentTime = 230;
+    star.currentTime = 730;
     const style = getComputedStyle(dialog, '::backdrop');
-    return [style.animationDuration, Number(style.getPropertyValue('--desk-flight'))];
+    return [
+      style.animationDuration,
+      star.currentTime,
+      star.effect?.getTiming().duration,
+    ];
   });
-  expect(half).toEqual(['0.46s, 0.54s', 0.5]);
+  expect(half).toEqual(['1.46s', 730, 1460]);
+  // The full-size artwork can raster behind the light, but cannot receive input.
+  await expect(page.locator('[data-train][inert]')).toHaveCount(1);
+  await expect(page.locator('#train-dialog')).toHaveCSS('opacity', '0.004');
+  await expect(page.locator('#train-dialog')).toHaveCSS('pointer-events', 'none');
+  // The bound still hides incomplete surfaces if the light finishes first.
   await expect(page.locator('.train-field')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-train]')).toHaveCount(0);
@@ -251,6 +260,152 @@ test('Train restores only matching sheets and releases a late decode on dismissa
   }
 });
 
+test('Train overlaps foreground and rain restores and releases both on close', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  const probe = await page.evaluateHandle(() => {
+    const gate = Promise.withResolvers<undefined>();
+    const images: ImageBitmap[] = [];
+    const encode = Reflect.get(HTMLCanvasElement.prototype, 'toBlob');
+    const decode = window.createImageBitmap.bind(window);
+    let encoded = 0;
+    HTMLCanvasElement.prototype.toBlob = function (callback, ...options) {
+      encode.call(
+        this,
+        (blob) => {
+          callback(blob);
+          if (blob?.type === 'image/png') encoded++;
+        },
+        ...options,
+      );
+    };
+    window.createImageBitmap = new Proxy(decode, {
+      async apply(target, receiver, args: Parameters<typeof createImageBitmap>) {
+        const image: ImageBitmap = await Reflect.apply(target, receiver, args);
+        if (args[0] instanceof Blob && args[0].type === 'image/png') {
+          images.push(image);
+          if (images.length > 1) await gate.promise;
+        }
+        return image;
+      },
+    });
+    return {
+      encoded: () => encoded,
+      sizes: () => images.map((image) => image.height),
+      release: () => {
+        gate.resolve(undefined);
+      },
+    };
+  });
+  const button = page.locator('[aria-controls="train-dialog"]');
+  const glass = page.locator('.train-field');
+  const heights = () => probe.evaluate((p) => p.sizes());
+  try {
+    await button.press('Enter');
+    await expect(glass).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => probe.evaluate((p) => p.encoded())).toBe(3);
+    await button.press('Enter');
+    // Neither pending bitmap is released to the application until both arrive.
+    await expect.poll(async () => (await heights()).length).toBe(3);
+    const [coast, strip, rain] = (await heights()).sort((a, b) => a - b);
+    expect(coast).toBe(0);
+    expect(strip).toBeGreaterThan(0);
+    expect(rain).toBeGreaterThan(strip ?? 0);
+    await expect(glass).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(glass).toHaveCount(0);
+    await probe.evaluate((p) => {
+      p.release();
+    });
+    await expect.poll(heights).toEqual([0, 0, 0]);
+    await button.press('Enter');
+    await expect(glass).toBeVisible();
+    expect(await heights()).toEqual([0, 0, 0, 0, 0, 0]);
+  } finally {
+    await probe.evaluate((p) => {
+      p.release();
+    });
+    await probe.dispose();
+  }
+});
+
+test('a rapid Train revisit keeps late PNGs but replaces a failed restore', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  const probe = await page.evaluateHandle(() => {
+    const pending: (() => void)[] = [];
+    const encode = Reflect.get(HTMLCanvasElement.prototype, 'toBlob');
+    const decode = window.createImageBitmap.bind(window);
+    let started = 0,
+      finished = 0,
+      attempts = 0;
+    HTMLCanvasElement.prototype.toBlob = function (callback, ...options) {
+      const hold = ++started <= 3;
+      encode.call(
+        this,
+        (blob) => {
+          if (hold)
+            pending.push(() => {
+              callback(blob);
+            });
+          else callback(blob);
+          finished++;
+        },
+        ...options,
+      );
+    };
+    window.createImageBitmap = new Proxy(decode, {
+      apply(target, receiver, args: Parameters<typeof decode>) {
+        if (args[0] instanceof Blob && args[0].type === 'image/png' && ++attempts === 2)
+          return Promise.reject(new Error('Invalid foreground'));
+        return Reflect.apply(target, receiver, args);
+      },
+    });
+    return {
+      counts: () => [started, finished, attempts],
+      release: () => {
+        for (const publish of pending.splice(0)) publish();
+      },
+    };
+  });
+  const counts = () => probe.evaluate((p) => p.counts());
+  const glass = page.locator('.train-field');
+  const open = async () => {
+    await page.locator('[aria-controls="train-dialog"]').press('Enter');
+    await expect(glass).toBeVisible();
+    await expect(page.locator('#train-progress')).toBeEmpty();
+  };
+  const close = async () => {
+    await page.keyboard.press('Escape');
+    await expect(glass).toHaveCount(0);
+  };
+  try {
+    await open();
+    await close();
+    await expect.poll(counts).toEqual([3, 3, 0]);
+    await open();
+    // This visit finished painting before the first set became available.
+    await probe.evaluate((p) => {
+      p.release();
+    });
+    await close();
+    expect(await counts()).toEqual([3, 3, 0]);
+    await open();
+    await close();
+    await expect.poll(counts).toEqual([4, 4, 3]);
+    await open();
+    await close();
+    expect(await counts()).toEqual([4, 4, 6]);
+  } finally {
+    await probe.dispose();
+  }
+});
+
 test('Train repaints a missing or undecodable snapshot and stays interactive', async ({
   page,
 }) => {
@@ -300,7 +455,7 @@ test('Train repaints a missing or undecodable snapshot and stays interactive', a
   await expect(page.locator('.train-ticket')).toContainText('The First Night');
 });
 
-test('only pending transfers continue the original arc and reveal at the cap', async ({
+test('a slow texture keeps the 1460 ms path and a warm return uses the 460 ms hop', async ({
   page,
 }) => {
   const gate = Promise.withResolvers<undefined>();
@@ -311,13 +466,54 @@ test('only pending transfers continue the original arc and reveal at the cap', a
   await page.goto('./');
   const button = page.locator('[aria-controls="wind-dialog"]');
   const dialog = page.locator('#wind-dialog');
-  await page.addStyleTag({
-    content:
-      '#wind-dialog, #wind-dialog::backdrop {animation-play-state: paused !important}',
-  });
   await clickVillageWindow(button);
   try {
-    await expect(dialog).toHaveCSS('animation-duration', '0.93s');
+    const journey = await dialog.evaluate((el) => {
+      const wisp = el.querySelector('.gold-flight .wisp');
+      const flight = wisp?.getAnimations()[0];
+      if (!flight) throw Error('Missing cinematic flight');
+      flight.pause();
+      const samples = [0, 368, 643, 913, 1199, 1460].map((t) => {
+        flight.currentTime = t;
+        const style = getComputedStyle(wisp);
+        return {
+          position: style.transform,
+          opacity: Number(style.opacity),
+          phase: flight.effect?.getComputedTiming().progress,
+        };
+      });
+      flight.currentTime = 710;
+      flight.play();
+      return {
+        samples,
+        opacity: getComputedStyle(el).opacity,
+        duration: flight.effect?.getTiming().duration,
+      };
+    });
+    expect(journey.duration).toBe(1460);
+    expect(journey.opacity).toBe('0.004');
+    expect(journey.samples.at(0)).toMatchObject({ opacity: 0, phase: 0 });
+    expect(journey.samples.at(-1)).toMatchObject({ opacity: 0, phase: 1 });
+    const travel = journey.samples.slice(1, -1);
+    expect(new Set(travel.map((s) => s.position)).size).toBe(4);
+    expect(travel.every((s) => s.opacity > 0.9)).toBe(true);
+    expect(travel[1]?.phase).toBeCloseTo(643 / 1460, 4);
+    await expect(page.locator('#wind-progress')).toHaveText(/\S/);
+    await expect(dialog.locator('.gold-flight')).toHaveCount(0);
+    await expect(dialog).toHaveCSS('opacity', '1');
+    await expect(page.locator('#wind-progress')).toHaveText(/\S/);
+    gate.resolve(undefined);
+    await expect(page.locator('#wind-progress')).toBeEmpty();
+    await expect(dialog).not.toHaveClass(/\b(boarding|landing)\b/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.wind-field')).toHaveCount(0);
+    await page.addStyleTag({
+      content: '#wind-dialog::backdrop {animation-play-state:paused!important}',
+    });
+    await clickVillageWindow(button);
+    await expect(page.locator('.wind-field')).toBeVisible();
+    await expect(dialog).toHaveCSS('animation-duration', '0.33s');
+    await expect(dialog.locator('.gold-flight')).toHaveCount(0);
     const sample = (time: number) =>
       dialog.evaluate((el, t) => {
         for (const a of el.getAnimations({ subtree: true }))
@@ -326,30 +522,12 @@ test('only pending transfers continue the original arc and reveal at the cap', a
         return {
           phase: Number(star.getPropertyValue('--desk-flight')),
           size: parseFloat(star.backgroundSize),
-          opacity: getComputedStyle(el).opacity,
           duration: star.animationDuration,
-          position: star.backgroundPosition,
         };
       }, time);
-    const fork = await sample(368);
-    expect(fork.phase).toBeCloseTo(0.8, 4);
-    expect(fork.size).toBeCloseTo((16 * 0.2) / 0.42, 2);
-    const arc = await sample(643);
-    expect(arc.opacity).toBe('0');
-    expect(arc.size).toBeCloseTo(15, 2);
-    expect((await sample(913)).position).not.toBe(arc.position);
-    expect((await sample(1199)).opacity).toBe('0');
-    expect(await sample(1200)).toMatchObject({ opacity: '1', size: 0, phase: 1 });
-    await sample(710);
-    gate.resolve(undefined);
-    await expect(page.locator('#wind-progress')).toBeEmpty();
-    await expect(dialog).toHaveCSS('opacity', '1');
-    await expect(dialog).toHaveCSS('animation-duration', '0.33s');
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.wind-field')).toHaveCount(0);
-    await clickVillageWindow(button);
-    await expect(page.locator('.wind-field')).toBeVisible();
-    expect(await sample(368)).toMatchObject({ duration: '0.46s, 0.54s', phase: 0.8 });
+    const hop = await sample(368);
+    expect(hop).toMatchObject({ duration: '0.46s, 0.46s, 0.54s', phase: 0.8 });
+    expect(hop.size).toBeCloseTo((16 * 0.2) / 0.42, 2);
     expect((await sample(460)).size).toBe(0);
   } finally {
     gate.resolve(undefined);

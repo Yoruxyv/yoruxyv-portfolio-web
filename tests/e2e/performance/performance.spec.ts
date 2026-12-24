@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { expect, test, type Page } from '@playwright/test';
-import { checkPerformance } from '../../../scripts/performance/performance-contract';
+import {
+  checkPerformance,
+  inspectPerformance,
+} from '../../../scripts/performance/performance-contract';
 import {
   requestIssues,
   serves,
@@ -51,6 +54,91 @@ async function allocation(page: Page) {
 // The release is immutable for this worker. Only the read-only asset inventory
 // is reused. Each permutation still observes a fresh page and request history.
 let inventory: Ownership | undefined;
+function reviewed(base: URL) {
+  return (inventory ??= inspectPerformance('dist', base.pathname).review);
+}
+
+// Keep the release gate independent so a byte violation cannot hide a
+// cross-owner request, a stale visit, or a failure to reuse a resource.
+test('enforces every release delivery budget', ({ baseURL }) => {
+  if (!baseURL) throw new Error('Missing preview URL');
+  checkPerformance('dist', new URL(baseURL).pathname);
+});
+
+async function approachTrain(page: Page, memory: number | undefined) {
+  await page.setViewportSize({ width: 1036, height: 703 });
+  await page.addInitScript((memory) => {
+    Object.defineProperties(navigator, {
+      deviceMemory: { value: memory },
+      hardwareConcurrency: { value: 8 },
+      connection: { value: { saveData: false, effectiveType: '4g' } },
+    });
+  }, memory);
+  await page.goto('./', { waitUntil: 'networkidle' });
+  const pane = page.locator('[aria-controls="train-dialog"] .pane');
+  const box = await pane.boundingBox();
+  if (!box) throw new Error('Missing Train pane');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  expect(await pane.evaluate((node) => node.matches(':hover'))).toBe(true);
+}
+
+for (const memory of [undefined, 4]) {
+  test(
+    'no Train preparation with reported memory ' + String(memory),
+    async ({ page }) => {
+      const requests: string[] = [];
+      page.on('request', (request) => {
+        if (request.url().includes('/train.')) requests.push(request.url());
+      });
+      await approachTrain(page, memory);
+      await page.waitForTimeout(850);
+      expect(requests).toEqual([]);
+      await page.locator('[aria-controls="train-dialog"]').press('Enter');
+      await expect(page.locator('.train-field')).toBeVisible();
+      expect(requests).toHaveLength(3);
+    },
+  );
+}
+
+test('only Train code may arrive during a qualified pane dwell', async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('Missing preview URL');
+  const base = new URL(baseURL);
+  const review = reviewed(base);
+  const events: SessionEvent[] = [];
+  let generation = 0;
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.protocol === 'data:') return;
+    const path =
+      url.origin === base.origin && url.pathname.startsWith(base.pathname)
+        ? url.pathname.slice(base.pathname.length) + url.search
+        : url.href;
+    events.push({ kind: 'request', path: path || 'index.html', generation });
+  });
+  await approachTrain(page, 8);
+  const program = review.trainScript;
+  if (!program) throw new Error('Missing Train program');
+  const attempts = () =>
+    events.filter((e) => e.kind === 'request' && e.path === program);
+  await page.waitForTimeout(300);
+  expect(attempts()).toHaveLength(0);
+  events.push({ kind: 'prepare', generation: ++generation });
+  await expect.poll(() => attempts().length).toBeGreaterThan(0);
+  await page.waitForLoadState('networkidle');
+  await page.mouse.move(1, 1);
+  events.push({ kind: 'close', generation });
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('[data-train]')).toHaveCount(0);
+  events.push({ kind: 'select', owner: 'train', generation: ++generation });
+  await page.locator('[aria-controls="train-dialog"]').press('Enter');
+  await expect(page.locator('.train-field')).toBeVisible();
+  await expect(page.locator('#train-progress')).toBeEmpty();
+  expect(requestIssues(review, 'index.html', events)).toEqual([]);
+});
+
 const orders = [
   ['wind', 'train', 'visitor', 'moonkeeper', 'nursery'],
   ['nursery', 'visitor', 'moonkeeper', 'wind', 'train'],
@@ -69,7 +157,7 @@ for (const order of orders)
     async ({ page, baseURL }) => {
       if (!baseURL) throw new Error('Missing preview URL');
       const base = new URL(baseURL);
-      const review = (inventory ??= checkPerformance('dist', base.pathname).review);
+      const review = reviewed(base);
       const events: SessionEvent[] = [];
       let generation = 0;
       const screenshots: string[] = [];

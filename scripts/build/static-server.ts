@@ -30,9 +30,15 @@ const mime: Record<string, string> = {
 /**
  * Serve a static directory on loopback under the configured URL base.
  * @param port - Zero asks the OS for an available port.
+ * @param options - Opt in to immutable fingerprinted scripts for local intent measurements.
  * @returns The bound URL and a close function to await in a finally block.
  */
-export async function startServer(folder = 'dist', port = 0, base = '/') {
+export async function startServer(
+  folder = 'dist',
+  port = 0,
+  base = '/',
+  options: { immutableScripts?: boolean } = {},
+) {
   const dir = resolve(folder);
   const prefix = siteBase(base);
   const server = createServer((request, response) => {
@@ -63,6 +69,8 @@ export async function startServer(folder = 'dist', port = 0, base = '/') {
           ?.split(',')
           .some((value) => value.trim() === 'gzip');
         response.setHeader('content-type', contentType);
+        if (options.immutableScripts && /\.[\w-]{8}\.js$/.test(file))
+          response.setHeader('cache-control', 'public, max-age=31536000, immutable');
         if (canCompress) response.setHeader('vary', 'Accept-Encoding');
         if (canCompress && acceptsGzip) {
           response.setHeader('content-encoding', 'gzip');

@@ -8,6 +8,7 @@ Start with the [page and renderer overview](architecture/overview.md). Use the [
 
 - [Edit and synchronize content](engineering/content-and-sync.md)
 - [Experience activation measurements](engineering/experience-activation.md)
+- [Midnight Frequencies fairy motion and Train performance](engineering/midnight-frequencies-performance.md)
 - [Performance engineering and trade-offs](engineering/performance-engineering.md)
 
 ## Operations

@@ -157,61 +157,32 @@ function whale(c: Brush, t: number, x: number, y: number, z: number) {
     ellipse(c, x1, y1, z * 1.4, z * 1.4, '#cfffff');
   }
 }
-function sparrow(
-  c: Brush,
-  x: number,
-  y: number,
-  s: number,
-  angle: number,
-  wingPhase: number,
-  dark: boolean,
-) {
-  const a = sin(wingPhase),
-    b = cos(wingPhase);
-  c.save();
-  c.translate(x, y);
-  c.rotate(angle);
-  c.scale(s, s);
-  const ink = dark ? '#122442' : '#fff6cc',
-    shade = dark ? '#264d65' : '#f0b675';
-  path(
-    c,
-    `M.13 0Q-.45 ${-0.26 - a * 0.81} -1 ${-0.08 - a * 1.09}L-.57 -.13L-.31 .06Z`,
-    shade,
-  );
-  path(
-    c,
-    'M.4 -.09L.74 -.06L.46 .04Q.29 .21 -.27 .11L-1.04 .31L-.55 .026L-1.16 -.12L-.26 -.06Q.24 -.36 .4 -.09Z',
-    ink,
-  );
-  path(
-    c,
-    `M.06 .04Q-.27 ${-0.29 - a * 0.87} ${-1.45 + 0.25 * b} ${-1.18 * a - 0.33}L-.64 .004L-.33 .16Z`,
-    ink,
-  );
-  path(c, 'M-.33 .14L-.6 .015L.1 .06Z', shade);
-  c.restore();
-}
-function route(c: Brush, points: Point[]) {
+
+/** Keep the tiny end segment for masks and single-point marks. */
+export function route(c: Brush, points: Point[], tip = points.length === 1 ? 0.1 : 0) {
+  c.beginPath();
   const first = points[0];
   if (!first) return;
-  c.beginPath();
+  c.lineJoin = c.lineCap = 'round';
   c.moveTo(first.x, first.y);
   for (const a of points) c.lineTo(a.x, a.y);
-  if (points.length === 1) c.lineTo(first.x + 0.1, first.y);
+  const end = tip && points.at(-1);
+  if (end) c.lineTo(end.x + tip, end.y);
 }
 /** Draw a sampled stroke with opacity a at the current drawing scale U. */
 export function trace(c: Brush, U: number, points: Point[], a: number) {
   if (a <= 0) return;
   c.save();
   c.globalAlpha = clamp(a);
-  c.lineJoin = c.lineCap = 'round';
   route(c, points);
-  for (let k = 0; k < 3; k++) {
-    c.strokeStyle = ['#ffeab62b', '#ffe8ab68', '#fff7cc'][k] ?? '';
-    c.lineWidth = ([16, 6, 1.65][k] ?? 1.65) * U;
+  function stroke(width: number, color: string) {
+    c.strokeStyle = color;
+    c.lineWidth = width * U;
     c.stroke();
   }
+  stroke(16, '#ffeab62b');
+  stroke(6, '#ffe8ab68');
+  stroke(1.65, '#fff7cc');
   c.restore();
 }
 /**
@@ -220,7 +191,7 @@ export function trace(c: Brush, U: number, points: Point[], a: number) {
  */
 export function flock(
   c: Brush,
-  U: number,
+  { W, U }: View,
   scene: Stop,
   t: number,
   flight: Point[],
@@ -230,6 +201,14 @@ export function flock(
   trace(c, U, flight, 1 - age * 0.65);
   const n = clamp(round(flight.length / 4), 7, 30);
   const dark = scene === 1 || scene === 2;
+  const alpha = clamp((6 - age) * 0.92);
+  const ink = dark ? '#122442' : '#fff6cc',
+    shade = dark ? '#264d65' : '#f0b675';
+  // Only the wings change shape. Share the other paths within this draw.
+  const body = new Path2D(
+    'M.4 -.09L.74 -.06L.46 .04Q.29 .21 -.27 .11L-1.04 .31L-.55 .026L-1.16 -.12L-.26 -.06Q.24 -.36 .4 -.09Z',
+  );
+  const tail = new Path2D('M-.33 .14L-.6 .015L.1 .06Z');
   for (let i = 0; i < n; i++) {
     const start = i / n,
       life = max(0, age - 0.38 * start),
@@ -240,22 +219,36 @@ export function flock(
       q = flight[j],
       next = flight[min(flight.length - 1, j + 2)];
     if (!q || !next) continue;
-    const a = atan2(next.y - q.y, next.x - q.x),
-      lift = max(0, life - 0.37);
+    const lift = max(0, life - 0.37);
     const x = q.x + lift * lift * U * (27 + sin(i * 393) * 12),
       y = q.y - lift * U * (59 + 38 * cos(i * 1288)) + U * 9 * sin(2 * t + i * 73);
+    // The halo radius (2.7 × s) also bounds the rotated wings. Leave a margin.
+    const margin = 3 * s + 2;
+    if (y < -margin || x > W + margin) continue;
     c.save();
-    c.globalAlpha = clamp((6 - age) * 0.92);
+    c.globalAlpha = alpha;
     if (!dark) glow(c, x, y, 2.7 * s, '#ffdb74', 0.32);
-    sparrow(
+    c.translate(x, y);
+    c.rotate(atan2(next.y - q.y, next.x - q.x) * exp(-3 * life) - 0.18);
+    const scale = s * (0.57 + 0.47 * clamp(life * 2));
+    c.scale(scale, scale);
+    const wingPhase = t * 6.7 + i * 3.6,
+      a = sin(wingPhase),
+      b = cos(wingPhase);
+    path(
       c,
-      x,
-      y,
-      s * (0.57 + 0.47 * clamp(life * 2)),
-      a * exp(-3 * life) - 0.18,
-      t * 6.7 + i * 3.6,
-      dark,
+      `M.13 0Q-.45 ${-0.26 - a * 0.81} -1 ${-0.08 - a * 1.09}L-.57 -.13L-.31 .06Z`,
+      shade,
     );
+    c.fillStyle = ink;
+    c.fill(body);
+    path(
+      c,
+      `M.06 .04Q-.27 ${-0.29 - a * 0.87} ${-1.45 + 0.25 * b} ${-1.18 * a - 0.33}L-.64 .004L-.33 .16Z`,
+      ink,
+    );
+    c.fillStyle = shade;
+    c.fill(tail);
     c.restore();
   }
 }

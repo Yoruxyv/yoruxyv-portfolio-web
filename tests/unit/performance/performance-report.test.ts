@@ -17,6 +17,7 @@ import {
   performanceAccounting,
   requestIssues,
   type Ownership,
+  type SessionEvent,
 } from '../../../scripts/performance/performance-accounting';
 
 it('accepts local fragment references and rejects active content and external resources', () => {
@@ -402,12 +403,12 @@ it('accepts every exact limit and flags every one-byte overrun independently', (
     const route = routes[1];
     const activation = scene.routes[1];
     if (!route || !activation) throw new Error('Missing second locale');
-    route.text.brotli = 57344 + extra;
+    route.text.brotli = 61440 + extra;
     route.html.brotli = 28672 + extra;
-    route.javascript.brotli = 12288 + extra;
-    route.javascript.raw = 34816 + extra;
-    route.stylesheets.brotli = 16384 + extra;
-    route.stylesheets.raw = 81920 + extra;
+    route.javascript.brotli = 15360 + extra;
+    route.javascript.raw = 40960 + extra;
+    route.stylesheets.brotli = 17408 + extra;
+    route.stylesheets.raw = 84992 + extra;
     Object.assign(activation, {
       js: 5120 + extra,
       decodedJs: 16384 + extra,
@@ -419,6 +420,51 @@ it('accepts every exact limit and flags every one-byte overrun independently', (
     scene.total.text = 32768 + extra;
     expect(budgetIssues(routes, scene)).toHaveLength(extra ? 13 : 0);
   }
+});
+
+it('keeps the HTML activity allowance independent of unused script and style bytes', () => {
+  const { distribution } = performanceAccounting(approved, chunks, ownership);
+  const owner = distribution.find((item) => item.owner === 'scene');
+  const route = structuredClone(approved.routes[0]);
+  if (!owner || !route) throw new Error('Missing route or scene');
+  route.html.brotli = 28672;
+  route.text.brotli =
+    route.html.brotli + route.javascript.brotli + route.stylesheets.brotli;
+  expect(budgetIssues([route], owner)).toEqual([]);
+  route.html.brotli++;
+  route.text.brotli++;
+  expect(budgetIssues([route], owner)).toEqual([
+    route.file + ' HTML 28673 / 28672 bytes',
+  ]);
+});
+
+it.each([
+  ['wind', 5376],
+  ['visitor', 5376],
+  ['moonkeeper', 5376],
+  ['atlas', 5120],
+  ['nursery', 5120],
+  ['colophon', 5120],
+  ['unknown', 5120],
+] as const)('limits %s to its own compressed JS allowance', (owner, limit) => {
+  const { distribution } = performanceAccounting(approved, chunks, ownership);
+  const scene = distribution.find((item) => item.owner === 'scene');
+  const activation = scene?.routes[1];
+  if (!scene || !activation) throw new Error('Missing second locale');
+  const current = { ...scene, owner };
+  Object.assign(activation, { js: limit, decodedJs: 16384, text: 16384 });
+  expect(budgetIssues([], current)).toEqual([]);
+  activation.js++;
+  expect(budgetIssues([], current)).toEqual([
+    `${activation.file} activation JS ${limit + 1} / ${limit} bytes`,
+  ]);
+  activation.js = limit;
+  activation.decodedJs++;
+  activation.text++;
+  expect(budgetIssues([], current)).toEqual([
+    activation.file + ' decoded activation JS 16385 / 16384 bytes',
+    activation.file + ' activation text 16385 / 16384 bytes',
+  ]);
 });
 
 it('retains delayed imports in the graph even beyond a browser observation window', () => {
@@ -504,13 +550,17 @@ it('allows only Train its measured scripts and recording lengths', () => {
   const activation = scene?.routes[0];
   if (!scene || !activation) throw Error('Missing scene');
   const train = { ...scene, owner: 'train' };
-  Object.assign(activation, { js: 11264, decodedJs: 26624, text: 16384 });
+  Object.assign(activation, { js: 12800, decodedJs: 30208, text: 17664 });
   expect(budgetIssues([], train)).toEqual([]);
-  expect(budgetIssues([], scene)).toHaveLength(2);
+  expect(budgetIssues([], scene)).toHaveLength(3);
   activation.js++;
   activation.decodedJs++;
   activation.text++;
-  expect(budgetIssues([], train)).toHaveLength(3);
+  expect(budgetIssues([], train)).toEqual([
+    activation.file + ' activation JS 12801 / 12800 bytes',
+    activation.file + ' decoded activation JS 30209 / 30208 bytes',
+    activation.file + ' activation text 17665 / 17664 bytes',
+  ]);
   const audio = { binary: 761856, js: 3584, decodedJs: 8192 };
   const files = [163840, 110000, 110000, 110000, 100080];
   expect(audioIssues(audio, files, 167936)).toEqual([]);
@@ -535,4 +585,47 @@ it('charges lower-sky encounters to one bounded deferred script', () => {
   ]) {
     expect(encounterIssues({ ...limit, ...change })).toHaveLength(1);
   }
+});
+
+it('limits a qualified Train dwell to the two requests for the reviewed module', () => {
+  const trainScript = '_astro/train.abcdefgh.js';
+  const files = new Map(ownership.files);
+  for (const path of [trainScript, 'train.css', 'train.txt', 'train-audio.js'])
+    files.set(path, { owner: 'train', sha256: 'test' });
+  const review = { ...ownership, files, trainScript };
+  const check = (...events: SessionEvent[]) =>
+    requestIssues(review, 'index.html', events);
+  const dwell = { kind: 'prepare', generation: 1 } as const;
+  const fetch = { kind: 'request', generation: 1, path: trainScript } as const;
+  const close = { kind: 'close', generation: 1 } as const;
+  const select = { kind: 'select', owner: 'train', generation: 2 } as const;
+  expect(
+    check(dwell, fetch, fetch, select, { ...fetch, generation: 2, path: 'train.css' }),
+  ).toEqual([]);
+  expect(check(dwell, fetch, close, select, { ...fetch, generation: 2 })).toEqual([]);
+  for (const path of [
+    'train.css',
+    'train.txt',
+    'train-audio.js',
+    'scene.js',
+    'missing.js',
+  ])
+    expect(check(dwell, { ...fetch, path })).toHaveLength(1);
+  expect(check(fetch)).toEqual(['Unselected resource: ' + trainScript]);
+  expect(check(dwell, fetch, fetch, fetch)).toHaveLength(1);
+  expect(check(dwell, { ...fetch, generation: 0 })).toHaveLength(1);
+  expect(check(dwell, close, fetch)).toHaveLength(1);
+  expect(check(dwell, select, fetch)).toHaveLength(1);
+  expect(check(dwell, { ...close, generation: 0 }, fetch)).toEqual([]);
+  expect(check(dwell, close, { ...dwell, generation: 2 })).toEqual([
+    'Invalid Train preparation',
+  ]);
+  expect(
+    check(select, { ...close, generation: 2 }, { ...dwell, generation: 3 }),
+  ).toHaveLength(1);
+  expect(
+    check({ ...select, owner: 'scene' }, { ...dwell, generation: 3 }),
+  ).toHaveLength(1);
+  expect(check({ ...dwell, generation: 0 })).toHaveLength(1);
+  expect(requestIssues(ownership, 'index.html', [dwell, fetch])).toHaveLength(1);
 });
