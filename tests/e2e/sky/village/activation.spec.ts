@@ -21,6 +21,11 @@ for (const name of ['train', 'wind', 'moonkeeper']) {
       await gate.promise;
       await route.continue();
     });
+    // Enter must precede the optional Train preflight even on a busy runner.
+    if (name === 'train') {
+      await page.clock.install({ time: new Date(0) });
+      await page.clock.pauseAt(new Date(60_000));
+    }
     await page.goto('./', { waitUntil: 'networkidle' });
     const button = page.locator('[aria-controls="' + name + '-dialog"]');
     await button.focus();
@@ -36,6 +41,7 @@ for (const name of ['train', 'wind', 'moonkeeper']) {
     if (name !== 'moonkeeper') expected.push('sound.js');
     try {
       await button.press('Enter');
+      if (name === 'train') await page.clock.resume();
       await expect.poll(() => [...requests].sort()).toEqual(expected.sort());
       await expect(page.locator('#' + name + '-progress')).toHaveText(/\S/);
     } finally {

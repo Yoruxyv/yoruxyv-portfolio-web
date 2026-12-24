@@ -118,15 +118,21 @@ test('only Train code may arrive during a qualified pane dwell', async ({
         : url.href;
     events.push({ kind: 'request', path: path || 'index.html', generation });
   });
+  // The 450 ms dwell starts at pointerenter, before the hover check returns.
+  // Keep browser time independent of Playwright round trips on busy runners.
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(60_000));
   await approachTrain(page, 8);
   const program = review.trainScript;
   if (!program) throw new Error('Missing Train program');
   const attempts = () =>
     events.filter((e) => e.kind === 'request' && e.path === program);
-  await page.waitForTimeout(300);
+  await page.clock.fastForward(449);
   expect(attempts()).toHaveLength(0);
   events.push({ kind: 'prepare', generation: ++generation });
+  await page.clock.fastForward(1);
   await expect.poll(() => attempts().length).toBeGreaterThan(0);
+  await page.clock.resume();
   await page.waitForLoadState('networkidle');
   await page.mouse.move(1, 1);
   events.push({ kind: 'close', generation });
