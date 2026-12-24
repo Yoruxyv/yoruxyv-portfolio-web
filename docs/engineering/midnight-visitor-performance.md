@@ -195,7 +195,7 @@ Seven layouts covered five flight times and five reveal or settled poses each. T
 
 WebKit promoted the room early when the layer animation specified only its starting value. Giving both ends the same value keeps the transform off until that animation finishes. On Chromium, Firefox and WebKit the [five scheduling tests](../../tests/e2e/sky/village/adaptive.spec.ts) passed for early, skipped, late, compact and touch openings. The delayed journey and delivery checks also passed. In Chrome, fixed-clock checks at two pixel densities showed the transform off at 710 ms after mount, on at 720 ms and off during the visible fade. All 24 comparisons with merged main matched the journey keyframes and scene markup apart from the scheduling attribute. The largest screenshot difference was one level per channel.
 
-The only release differences from the first revision were the explicit end selector and the resulting references in three HTML pages. Relative to 4189, 84 of 88 files still matched byte for byte, including every script and SVG fragment. The final CSS costs 2,241 Brotli bytes, up 109 from 4189. JavaScript costs 5,338 bytes. The largest localized activation costs 15,461 bytes of text. No delivery limit changed.
+The only release differences from the first revision were the explicit end selector and the resulting references in three HTML pages. Relative to 4189, 84 of 88 files in the measured 4190 build still matched byte for byte, including every script and SVG fragment. CSS cost 2,241 Brotli bytes, up 109 from 4189. JavaScript cost 5,338 bytes. The largest localized activation cost 15,461 bytes of text.
 
 The corrected package had six new comparisons in all six build orders. Arrival was slower than 4189 in all six, while the earlier study found a faster arrival in eight of twelve. One more rotation brought the final series to twelve. The table includes both rotations and excludes the earlier version. Its intervals use the same third and tenth ordered paired differences. Treat them as exploratory because the sample was extended after examining the first six. The hover, touch, late-response and memory checks above were run on the first revision.
 
@@ -226,6 +226,10 @@ Across the twelve comparisons with 4189, the flight peak improved seven times, t
 The benefit during flight depends heavily on the initial glow. Twenty-one traces had no presentation before the click. All presentation endpoints after the click had matching starts. Excluding the first 100 ms left peaks of 68.6 and 69.5 ms during flight. From 200 ms to the end of the flight, the peak improved in only one pair, though the median count over 50 ms fell from 4.5 to 3. Measuring from 900 ms through dispersal without cutting a gap at the arrival boundary gave the same 62.5 ms peak on both builds. The visible fade had medians of 41.7 and 45.2 ms, with a paired median difference of zero.
 
 Counting only full presentations gave combined peaks of 90.3 and 73.0 ms. Extending the combined window through dismissal gave 90.3 and 70.0 ms. The twelve warm returns had median flight peaks of 20.8 ms for all builds. Warm controls were usable at 610.5, 611.5 and 611.7 ms respectively. Median warm dismissal rose from 45.9 to 51.5 ms, with a paired change of +4.8 ms (−6.9 to +25.4).
+
+### Release accounting after review
+
+The PR separates reading the optional flight clock from the 160 ms eligibility check to remove a nested branch in `mount`. The measurements above refer to the preserved 4190 build. The PR keeps the same clock access, cutoff, CSS, artwork and journey. After accounting for asset names and integrity references, only the Visitor script differs. It costs 5,341 Brotli bytes against the 5,376-byte limit. CSS remains at 2,241 of 3,072 bytes and the largest localized activation costs 15,464 of 16,384 bytes. No delivery limit changed.
 
 ### Recommendation
 

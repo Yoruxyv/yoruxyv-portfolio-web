@@ -22,13 +22,12 @@ export function mount({ scene, signal, dialog, still }: Visit) {
     throw new Error('Window unavailable');
   // Leave time for the last paint (875 ms) before the 1,130 ms crossfade.
   // Late mounts and visits without the cinematic clock keep the short schedule.
-  if (
+  const flightTime =
     matchMedia('(hover:hover) and (pointer:fine)').matches &&
     typeof dialog.getAnimations === 'function'
-  ) {
-    const elapsed = dialog.querySelector('.wisp')?.getAnimations()[0]?.currentTime;
-    if (typeof elapsed === 'number' && elapsed < 160) scene.dataset.paced = '';
-  }
+      ? dialog.querySelector('.wisp')?.getAnimations()[0]?.currentTime
+      : undefined;
+  if (typeof flightTime === 'number' && flightTime < 160) scene.dataset.paced = '';
   const visitor = visitorMotion();
   const draw = illustrator(art, visitor);
   const on = listeners(signal);
