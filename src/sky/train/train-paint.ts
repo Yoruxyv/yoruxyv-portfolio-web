@@ -29,11 +29,11 @@ export const rng = (seed: number) => () =>
  * Allocate a detached canvas with rounded backing dimensions. The caller owns
  * its storage. Throws when a 2D context cannot be acquired.
  */
-export function paint(w: number, h: number) {
+export function paint(w: number, h: number, alpha = true) {
   const el = document.createElement('canvas');
   el.width = round(w);
   el.height = round(h);
-  const g = el.getContext('2d');
+  const g = el.getContext('2d', { alpha });
   if (!g) throw Error('Canvas unavailable');
   return g;
 }

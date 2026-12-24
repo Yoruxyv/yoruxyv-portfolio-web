@@ -2,141 +2,135 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Original implementation only. See docs/licensing.md for exclusions.
  */
-/* Resolve the shared terms once before the backdrop substitutes them into
-   three positions and sizes. Unregistered properties keep the same math. */
-@property --arc-t {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
+/* The same named backdrop clock controls the existing optional flight cue. */
+@keyframes desk-star-flight {
+  from {
+    opacity: var(--dawn, 1);
+  }
+  72%,
+  to {
+    opacity: 1;
+  }
 }
-@property --arc-a {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --arc-b {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --arc-c {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --arc-grow {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --arc-fade {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --arc-x {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --arc-y {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0;
-}
-/* Only textured scenes incurred transfer waits past the original reveal.
-   Keep both animation names so applying this sheet preserves elapsed time. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  body:not(.motion-off)
-    .desk-dialog[data-texture][open][data-window-flight]:not(:has(a:focus-visible)) {
-    &:has(> [data-loading]:not(:empty) + [hidden]) {
-      animation-duration: 930ms;
+  body:not(.motion-off) .desk-dialog[open][data-window-flight='journey'] {
+    animation: none;
+
+    transition: none;
+    &::backdrop {
+      --dawn: 0.16;
+
+      animation: desk-star-flight 1460ms cubic-bezier(0.32, 0, 0.2, 1) both;
     }
-    &:has(> [data-loading]:not(:empty) + [hidden])::backdrop {
-      /* Keep 0–368 ms on the original clock, then stretch the last fifth.
-         Clearing the status immediately restores the original reveal. */
-      animation-duration: 1200ms, 540ms;
-      animation-timing-function: linear(0, 0.8 30.666667%, 1), ease-out;
-      --p: var(--desk-flight);
-      --arc-t: calc(max(0, 5 * var(--p) - 4));
-      /* The timing function runs separately on each size keyframe.
-         Reconstruct the original envelope up to the fork, then swell and fade. */
-      --start: min(1, calc(var(--p) / 0.14));
-      --middle: clamp(0, (var(--p) - 0.14) / 0.44, 1);
-      --fall: clamp(0, (var(--p) - 0.58) / 0.42, 0.523809524);
-      --u: min(1, calc(var(--arc-t) * 832 / 158));
-      --v: min(1, calc((1 - var(--arc-t)) * 832 / 170));
-      --arc-grow: calc(var(--u) * var(--u) * (3 - 2 * var(--u)));
-      --arc-fade: calc(1px * var(--v) * var(--v) * (3 - 2 * var(--v)));
-      --wisp: calc(
-        (
-            20 * var(--start) - 4 * var(--middle) - 16 * var(--fall) + 7.381 *
-              var(--arc-grow)
-          ) *
-          var(--arc-fade)
-      );
-      --height: calc(
-        (
-            16 * var(--start) - 3 * var(--middle) - 13 * var(--fall) + 5.81 *
-              var(--arc-grow)
-          ) *
-          var(--arc-fade)
-      );
-      --near: calc(
-        (4 * var(--start) + var(--middle) - 5 * var(--fall) + 2.219 * var(--arc-grow)) *
-          var(--arc-fade)
-      );
-      --far: calc(
-        (3 * var(--start) - 3 * var(--fall) + 1.471 * var(--arc-grow)) * var(--arc-fade)
-      );
-      background-size:
-        var(--wisp) var(--height),
-        var(--near) var(--near),
-        var(--far) var(--far) !important;
-      --s: clamp(0.55px, min(0.1835vw, 0.2924vh), 1.22px);
-      --dx: calc(50vw - var(--desk-star-x));
-      --dy: calc(50vh - var(--desk-star-y));
-      /* Hermite legs of the approved outward, crest and home arcs. */
-      --arc-a: min(1, calc(var(--arc-t) * 832 / 275));
-      --arc-b: clamp(0, (var(--arc-t) * 832 - 275) / 270, 1);
-      --arc-c: max(0, (var(--arc-t) * 832 - 545) / 287);
-      --rise: calc(var(--arc-a) * var(--arc-a) * (3 - 2 * var(--arc-a)));
-      --crest: calc(var(--arc-b) * var(--arc-b) * (3 - 2 * var(--arc-b)));
-      --land: calc(var(--arc-c) * var(--arc-c) * (3 - 2 * var(--arc-c)));
-      --leave: calc(var(--arc-a) * (1 - var(--arc-a)) * (1 - var(--arc-a)));
-      --turn: calc(
-        var(--arc-b) * (1 - var(--arc-b)) * (1 - var(--arc-b)) - var(--arc-a) *
-          var(--arc-a) * (1 - var(--arc-a))
-      );
-      --bend: calc(
-        var(--arc-c) * (1 - var(--arc-c)) * (1 - var(--arc-c)) - var(--arc-b) *
-          var(--arc-b) * (1 - var(--arc-b))
-      );
-      --end: calc(var(--arc-c) * var(--arc-c) * (1 - var(--arc-c)));
-      --speed: calc(0.2 * (var(--rise) - var(--arc-t)) + 0.598 * var(--leave));
-      --arc-x: calc(
-        var(--s) * sign(-1 * var(--dx)) *
-          (
-            -54 * var(--rise) + 66 * var(--crest) - 12 * var(--land) + 6.5 *
-              var(--turn) + 69 * var(--bend) + 54 * var(--end)
-          )
-      );
-      --arc-y: calc(
-        var(--s) *
-          (
-            -43 * var(--rise) - 24 * var(--crest) + 67 * var(--land) - 61 *
-              var(--turn) + 32 * var(--bend) - 7 * var(--end)
-          ) +
-          72px * var(--leave) + 32px * var(--rise) - 24px * var(--arc-t) - 8px *
-          var(--arc-t) * var(--arc-t)
-      );
-      --weight: calc(1 / max(0.8, var(--p)));
-      --desk-travel-x: calc(
-        var(--dx) + (var(--speed) * var(--dx) + var(--arc-x)) * var(--weight)
-      );
-      --desk-travel-y: calc(
-        var(--dy) + (var(--speed) * var(--dy) + var(--arc-y)) * var(--weight)
-      );
+    &.boarding {
+      /* Reserve the final layout and raster the scene before the crossfade. */
+      will-change: transform, opacity;
+      &:not(.landing) {
+        /* One alpha step keeps the settled panel paintable before landing. */
+        opacity: 0.004;
+        transform: translateY(12px) scale(0.985);
+      }
+      pointer-events: none;
+    }
+    &.landing {
+      animation: night-open 310ms cubic-bezier(0.22, 0.7, 0.25, 1) backwards;
     }
   }
+}
+.gold-flight:popover-open {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.gold-flight::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+.gold-flight i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--size, 12px);
+  height: var(--size, 12px);
+  margin: calc(var(--size, 12px) * -0.5);
+  opacity: 0;
+}
+.gold-flight .kindle {
+  --size: 106px;
+  background: radial-gradient(
+    ellipse,
+    #fffce4 2%,
+    #ffeab0ed 7%,
+    #ffb94e87 17%,
+    #fda84238 33%,
+    transparent 69%
+  );
+}
+.gold-flight .wisp {
+  --size: 68px;
+  background:
+    radial-gradient(
+      ellipse 14px 11px,
+      #fffef1 8%,
+      #fff7d8 24%,
+      #ffe7a9 42%,
+      #ffbe6288 66%,
+      #ffbe6200 100%
+    ),
+    radial-gradient(circle, #ffe4a3ad 4%, #ffbf5f60 22%, #ffbe6200 67%);
+}
+.gold-flight .wisp::before,
+.gold-flight .wisp::after {
+  content: '';
+  position: absolute;
+  inset: 13px;
+  background: linear-gradient(transparent, #fff8d2 46% 54%, transparent);
+  clip-path: polygon(
+    50% 0,
+    55% 42%,
+    61% 46%,
+    100% 50%,
+    61% 54%,
+    55% 58%,
+    50% 100%,
+    45% 58%,
+    39% 54%,
+    0 50%,
+    39% 46%,
+    45% 42%
+  );
+}
+.gold-flight .wisp::after {
+  inset: 21px;
+  transform: rotate(45deg);
+  opacity: 0.67;
+}
+.gold-flight .gold-tail {
+  --size: 22px;
+  background: radial-gradient(
+    circle,
+    #fff9d7 5%,
+    #ffe6a9 14%,
+    #ffc77988 26%,
+    #ffc77900 68%
+  );
+}
+.gold-flight .spark {
+  background:
+    radial-gradient(ellipse 2px 7px, #fff7d8, transparent),
+    radial-gradient(ellipse 6px 2px, #ffe6a9, transparent),
+    radial-gradient(circle, #ffbe6288, transparent 68%);
+}
+.gold-flight .bloom {
+  --size: 202px;
+  background:
+    radial-gradient(ellipse 48% 18%, #fff7d89c, #ffe6a929 26%, transparent 82%),
+    radial-gradient(circle, #ffdc9999, #ffbe6233 33%, transparent 69%);
 }

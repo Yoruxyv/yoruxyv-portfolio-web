@@ -25,10 +25,13 @@ type Asset = {
 export type Ownership = {
   // Match reviewed ownership rules to the original build digests.
   files: ReadonlyMap<string, Asset>;
+  // Only the fingerprinted Train entry is eligible for intent-based fetching.
+  trainScript?: string;
   modules: ReadonlyMap<string, string>;
   templates: ReadonlyMap<string, string>;
 };
 export type SessionEvent =
+  | { kind: 'prepare'; generation: number }
   | { kind: 'select'; owner: string; generation: number }
   | { kind: 'close'; generation: number }
   | { kind: 'request'; path: string; generation?: number };
@@ -206,7 +209,12 @@ function requestIssue(
   return undefined;
 }
 
-type Selection = { owner?: string; generation: number };
+type Selection = {
+  owner?: string;
+  generation: number;
+  remaining?: number;
+  trainUsed: boolean;
+};
 
 function nextSelection(
   previous: Selection,
@@ -214,12 +222,45 @@ function nextSelection(
   issues: string[],
 ): Selection {
   const { generation } = event;
+  const { trainUsed } = previous;
   // Closing an old visit must not revoke the current selection.
   if (event.kind === 'close')
-    return generation === previous.generation ? { generation } : previous;
-  if (!Number.isSafeInteger(generation) || generation <= previous.generation)
+    return generation === previous.generation ? { generation, trainUsed } : previous;
+  if (!Number.isSafeInteger(generation) || generation <= previous.generation) {
     issues.push('Invalid selection generation');
-  return { owner: event.owner, generation };
+    return previous;
+  }
+  if (event.kind === 'prepare') {
+    if (trainUsed || previous.owner) {
+      issues.push('Invalid Train preparation');
+      return previous;
+    }
+    return { generation, remaining: 2, trainUsed: true };
+  }
+  return {
+    owner: event.owner,
+    generation,
+    trainUsed: trainUsed || event.owner === 'train',
+  };
+}
+
+function consumePreparation(
+  review: Ownership,
+  selection: Selection,
+  event: Extract<SessionEvent, { kind: 'request' }>,
+) {
+  // A qualified dwell permits the integrity preflight and its literal import.
+  // Each selection or matching close retires any unused allowance.
+  if (
+    selection.remaining &&
+    event.generation === selection.generation &&
+    event.path === review.trainScript &&
+    review.files.get(event.path)?.owner === 'train'
+  ) {
+    selection.remaining--;
+    return true;
+  }
+  return false;
 }
 
 // Keep automatic work observable until the last request, even after an idle window.
@@ -236,12 +277,13 @@ export function requestIssues(
   events: SessionEvent[],
 ) {
   const issues: string[] = [];
-  let selection: Selection = { generation: 0 };
+  let selection: Selection = { generation: 0, trainUsed: false };
   for (const event of events) {
     if (event.kind !== 'request') {
       selection = nextSelection(selection, event, issues);
       continue;
     }
+    if (consumePreparation(review, selection, event)) continue;
     const issue = requestIssue(
       review.files.get(event.path),
       route,

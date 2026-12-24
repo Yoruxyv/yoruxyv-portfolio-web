@@ -16,13 +16,14 @@ export function bindDialog(
   const on = listeners(signal);
   let outside = false;
   const onBackdrop = (event: MouseEvent) => {
+    if (event.target !== dialog) return false;
+    const { clientX, clientY } = event;
     const box = dialog.getBoundingClientRect();
     return (
-      event.target === dialog &&
-      (event.clientX < box.left ||
-        event.clientX > box.right ||
-        event.clientY < box.top ||
-        event.clientY > box.bottom)
+      clientX < box.left ||
+      clientX > box.right ||
+      clientY < box.top ||
+      clientY > box.bottom
     );
   };
   on(close, 'click', () => {

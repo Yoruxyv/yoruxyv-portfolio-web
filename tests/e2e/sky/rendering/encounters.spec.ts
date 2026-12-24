@@ -195,7 +195,11 @@ test.describe('touch sky', () => {
       expect(shift).toBeCloseTo(-delta, 0);
       await expect
         .poll(async () => {
-          const gap = (await introTop()) - (await center(page)).y;
+          // Rolling hides the touch cue until the next settled paint. Keep
+          // polling its actual center while the canvas scrolls independently.
+          const box = await cue.boundingBox();
+          if (!box) return Infinity;
+          const gap = (await introTop()) - (box.y + box.height / 2);
           return Math.abs(gap - initialGap);
         })
         .toBeLessThan(3);

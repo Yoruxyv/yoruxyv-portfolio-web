@@ -22,6 +22,7 @@ const pageModules = [
   'src/sky/core/memories.ts',
   'src/sky/night/night.ts',
   'src/sky/experience/experience-loader.ts',
+  'src/sky/experience/journey.ts',
   'src/sky/painting/painting.ts',
   'src/sky/core/preference.ts',
   'src/sky/core/starlight.ts',

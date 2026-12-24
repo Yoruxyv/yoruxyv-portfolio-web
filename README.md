@@ -162,6 +162,7 @@ Open the Colophon beside the license in the footer for a few notes on how I gave
 
 - Astro builds static pages in English, Indonesian and Simplified Chinese. Each scene has its own markup, styles and TypeScript. You can open the train window without downloading the other scenes. [Feature boundaries](docs/architecture/boundaries.md)
 - The loader verifies each scene’s markup and textures before using them. Closing the scene cancels pending requests, frees drawing resources and returns focus to the window you opened. The site can reuse the verified files if you come back. [Rendering and lifecycle](docs/architecture/sky.md)
+- On the first click or tap, a golden fairy travels from the window while the scene loads. Pausing over the train window on a supported desktop can start drawing the coast before you click. [Fairy motion and Train performance](docs/engineering/midnight-frequencies-performance.md)
 - On software renderers, the painting can run at a lower resolution and frame rate. Automated checks track download sizes for the initial page and each scene separately. They also count the pixels allocated to the canvases. [Performance engineering](docs/engineering/performance-engineering.md)
 - CI splits the Playwright tests across jobs to check interactions, keyboard access and fallbacks in different browsers. Visual regression tests compare screenshots against fixed references. Release checks verify deployed files before promotion. [Verification and release](docs/operations/verification-and-release.md)
 

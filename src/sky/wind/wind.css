@@ -2,7 +2,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Original implementation only. See docs/licensing.md for exclusions.
  */
-@import '../village/flight.css';
 
 .desk-dialog.wind-dialog {
   width: min(1120px, 95vw, 176dvh);

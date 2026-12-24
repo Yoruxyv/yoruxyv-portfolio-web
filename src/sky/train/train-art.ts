@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { onAbort } from '@/shared/listen';
 import {
   type Point,
   type Brush,
@@ -21,7 +22,7 @@ import {
 } from './train-paint';
 import { coast } from './train-coast';
 import { droplets, verge, wires } from './train-carriage';
-import { effects, flock, trace } from './train-motion';
+import { effects, flock, route, trace } from './train-motion';
 import { destination, zone, tapFlight, extend, loop } from './train-stroke';
 interface Transition {
   art: HTMLCanvasElement;
@@ -61,33 +62,17 @@ function stamp(g: Brush, page: HTMLCanvasElement, id: Stop) {
 function grainPattern(c: Brush) {
   const grain = paint(173, 173),
     data = grain.createImageData(173, 173),
+    pixels = data.data,
     r = rng(1378);
-  for (let k = 0; k < data.data.length; k += 4) {
-    data.data[k] = data.data[k + 1] = data.data[k + 2] = r() * 255;
-    data.data[k + 3] = 255;
+  for (let k = 0; k < pixels.length; k += 4) {
+    pixels[k] = pixels[k + 1] = pixels[k + 2] = r() * 255;
+    pixels[k + 3] = 255;
   }
   grain.putImageData(data, 0, 0);
   const texture = c.createPattern(grain.canvas, 'repeat');
 
   grain.canvas.width = 1;
   return texture ?? 'transparent';
-}
-
-function maskLine(g: Brush, pts: Point[], radius: number, U: number) {
-  const start = pts[0],
-    end = pts.at(-1);
-  if (!start || !end) return;
-  g.lineJoin = g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(start.x, start.y);
-  for (const q of pts) g.lineTo(q.x, q.y);
-  g.lineTo(end.x + 0.01, end.y);
-  // Broken edges of the condensation give way to a clean line in the middle.
-  for (let i = 3; i >= 0; i--) {
-    g.lineWidth = radius * 2 + i * 7 * U;
-    g.strokeStyle = i === 0 ? '#fff' : '#fff3';
-    g.stroke();
-  }
 }
 
 /**
@@ -102,8 +87,160 @@ export function finish<T>(steps: Generator<void | Promise<void>, T>) {
 
 // Only the last window size survives a close, as lossless, encoded sheets.
 // A late encoder writes into its own array even if the window has changed size.
-let saved: { key: string; sheets: (Blob | null)[] } | undefined;
+let saved: { key: string; sheets: (Blob | null | undefined)[] } | undefined;
 
+const backgrounds = () => [
+  ...document.querySelectorAll<HTMLCanvasElement>(
+    '#portfolio-night-canvas, #living-painting',
+  ),
+];
+export function measure(
+  W: number,
+  H: number,
+  canvases = backgrounds(),
+  seal = 216 * 216,
+) {
+  const used = canvases.reduce(
+    (sum, canvas) => sum + canvas.width * canvas.height,
+    seal,
+  );
+  const limit = innerWidth <= 800 ? 4_000_000 : 6_000_000;
+  const pixels = clamp(limit - used, 1, 2_000_000);
+  const D = min(2, devicePixelRatio, Math.sqrt(pixels / (W * H)));
+  return { W, H, D, U: min(H / 650, W / 645) };
+}
+export { backgrounds };
+
+interface Layer {
+  g: Brush;
+  steps: ReturnType<typeof coast>;
+}
+let take: ((key: string) => Layer[] | undefined) | undefined;
+
+// Advance the same generators that a cold visit consumes. A selected visit
+// takes exclusive ownership even when the last layer has only partly run.
+export function prepare(dialog: HTMLDialogElement, owner: AbortController) {
+  const border = parseFloat(getComputedStyle(dialog).borderTopWidth) * 2;
+  const width = min(1220, innerWidth * 0.96) - border;
+  const height = min(860, innerHeight * 0.92) - border;
+  const view = measure(
+    Math.round(width * 0.952),
+    Math.round(height - max(66, height * 0.1) - max(113, height * 0.17)),
+  );
+  const { W, H, D } = view;
+  if (!(W > 0 && H > 0 && D === devicePixelRatio && W * H * D * D <= 1500000)) {
+    owner.abort();
+    return;
+  }
+  const items: Layer[] = [];
+  let timer = 0,
+    job = 0,
+    pad: Brush | undefined;
+  onAbort(owner.signal, () => {
+    cancelAnimationFrame(timer);
+    cancelIdleCallback(job);
+    if (pad) pad.canvas.width = 1;
+    take = undefined;
+    for (const { g } of items) g.canvas.width = g.canvas.height = 1;
+  });
+  take = (key) => {
+    const result =
+      key === [W, H, D].join() &&
+      !items.some((x) => typeof x.g.isContextLost !== 'function' || x.g.isContextLost())
+        ? items.splice(0)
+        : undefined;
+    owner.abort();
+    return result;
+  };
+
+  function* paintAhead() {
+    for (const layer of [coast, droplets]) {
+      const g = paint(W * D, H * D);
+      const item: Layer = { g, steps: layer(g, view, 0) };
+      items.push(item);
+      g.canvas.addEventListener(
+        'contextlost',
+        () => {
+          owner.abort();
+        },
+        {
+          signal: owner.signal,
+        },
+      );
+      let done;
+      do {
+        done = item.steps.next().done;
+        g.createPattern(g.canvas, 'no-repeat');
+        yield;
+      } while (!done);
+    }
+    const [back, rain] = items;
+    if (!back || !rain) return;
+    yield* prime(view, back.g.canvas, rain.g.canvas, (p) => {
+      pad = p;
+    });
+    pad = undefined;
+  }
+  const steps = paintAhead();
+  let last = 0,
+    next = 0;
+  // Leave a recovery interval after a slow frame. Idle time is a
+  // main-thread hint, not a guarantee that the graphics queue is empty.
+  function frame(t: number) {
+    if (dialog.open || owner.signal.aborted) return;
+    if (t - last > 24) next = max(next, t + 32);
+    last = t;
+    if (t < next) {
+      timer = requestAnimationFrame(frame);
+      return;
+    }
+    job = requestIdleCallback((slot) => {
+      if (dialog.open || owner.signal.aborted) return;
+      try {
+        if (slot.timeRemaining() >= 4 && performance.now() - t < 20) {
+          if (steps.next().done) return;
+          next = t + (pad || items.length < 2 ? 58 : 32);
+        }
+        timer = requestAnimationFrame(frame);
+      } catch {
+        owner.abort();
+      }
+    });
+  }
+  timer = requestAnimationFrame(frame);
+}
+
+function* prime(
+  view: View,
+  back: HTMLCanvasElement,
+  rain: HTMLCanvasElement,
+  own: (p: Brush) => void,
+) {
+  const { W, H } = view;
+  const pad = paint(360, 208, false);
+  own(pad);
+  const c = pad;
+  c.scale(c.canvas.width / W, c.canvas.height / H);
+  const submit = () => c.createPattern(c.canvas, 'no-repeat');
+  c.drawImage(back, 0, 0, W, H);
+  submit();
+  yield;
+  effects(c, view, 0, 1, 0);
+  submit();
+  yield;
+  wires(c, view, 0);
+  submit();
+  yield;
+  c.globalAlpha = 0.065;
+  c.fillStyle = grainPattern(c);
+  c.fillRect(0, 0, W, H);
+  submit();
+  yield;
+  c.globalAlpha = 1;
+  c.drawImage(rain, 0, 0, W, H);
+  submit();
+  c.canvas.width = 1;
+}
 export type Carriage =
   ReturnType<typeof carriage> extends Generator<void | Promise<void>, infer T>
     ? T
@@ -117,6 +254,7 @@ export type Carriage =
  * @param surfaces - Caller-owned list for releasing sheets even if setup stops early.
  * @param opening - Visit signal for opening only. Await each yielded decode and
  * check cancellation before resuming. A failed decode falls back to painting.
+ * @param paced - Split selected first opens into separate graphics submissions.
  * @returns The generator completes with drawing and gesture controls. Call
  * snapshot before shrinking the canvases to allow reuse in this document.
  */
@@ -126,13 +264,14 @@ export function* carriage(
   initial: Stop,
   surfaces: HTMLCanvasElement[],
   opening?: AbortSignal,
+  paced = false,
 ) {
   yield;
   const { W, H, D, U } = view;
-  const glass = c.canvas,
-    texture = grainPattern(c);
+  const glass = c.canvas;
   const key = [W, H, D].join();
-  const sheets = saved?.key === key ? saved.sheets.slice() : [];
+  const prior = saved?.key === key ? saved.sheets : [];
+  const sheets = prior.slice();
 
   function sheet(height = 1) {
     const g = paint(W * D, H * D * height);
@@ -145,7 +284,7 @@ export function* carriage(
   const pages = new Map<Stop, Brush>();
   let scene = initial,
     prev: Transition | undefined;
-  function* layers(id: Stop) {
+  function skyArt(id: Stop) {
     const cached = pages.get(id);
     if (cached) return cached.canvas;
     let g: Brush | undefined;
@@ -161,45 +300,78 @@ export function* carriage(
     }
     g ??= sheet();
     pages.set(id, g);
-    return yield* coast(g, view, id);
+    return finish(coast(g, view, id));
   }
   glass.width = max(1, floor(W * D));
   glass.height = max(1, floor(H * D));
 
   // Resize and gesture painting stay synchronous. On a reopen, copy each
   // matching sheet back into the visit's own canvas before releasing the bitmap.
-  function* restore(g: Brush, strokes: Generator<void, HTMLCanvasElement>, i: number) {
+  const prepared = opening && take?.(key);
+  if (prepared) for (const { g } of prepared) surfaces.push(g.canvas);
+  function* resume({ steps, g }: Layer) {
+    if (!paced) yield* steps;
+    else {
+      // Ask the canvas for a snapshot at the existing coast and rain
+      // boundaries. The browser may submit a batch here, never a GPU fence.
+      let step = steps.next();
+      while (!step.done) {
+        g.createPattern(g.canvas, 'no-repeat');
+        yield;
+        step = steps.next();
+      }
+      g.createPattern(g.canvas, 'no-repeat');
+    }
+    return g.canvas;
+  }
+  function restore(i: number, paintLayer: typeof coast, height?: number) {
+    // Preserve natural foreground submission boundaries for exact antialiasing.
+    const readyLayer = i === 1 ? undefined : prepared?.[i / 2];
+    const g = readyLayer?.g ?? sheet(height);
+    if (i === 0) pages.set(scene, g);
+    if (readyLayer) return resume(readyLayer);
+    const strokes = paintLayer(g, view, scene);
     const blob = sheets[i];
-    if (opening && blob) {
-      yield decode(g, blob, i);
-      if (sheets[i]) return g.canvas;
+    if (!opening || !blob)
+      return paced && i !== 1 ? resume({ g, steps: strokes }) : strokes;
+    const ready = (async () => {
+      let image: ImageBitmap | undefined;
+      try {
+        image = await createImageBitmap(blob);
+        if (!opening.aborted) g.drawImage(image, 0, 0);
+      } catch {
+        sheets[i] = null;
+      } finally {
+        image?.close();
+      }
+    })();
+    return restored();
+    function* restored() {
+      yield ready;
+      return sheets[i] ? g.canvas : yield* strokes;
     }
-    return yield* strokes;
   }
-  async function decode(g: Brush, blob: Blob, i: number) {
-    let image: ImageBitmap | undefined;
-    try {
-      image = await createImageBitmap(blob);
-      if (!opening?.aborted) g.drawImage(image, 0, 0);
-    } catch {
-      sheets[i] = null;
-    } finally {
-      image?.close();
-    }
-  }
-  const skyArt = (id: Stop) => finish(layers(id));
+  // The grain can be generated while an exact-size coast decodes.
+  const landscape = restore(0, coast);
+  const texture = grainPattern(c);
   yield;
-  const first = sheet();
-  pages.set(scene, first);
-  let page = yield* restore(first, coast(first, view, scene), 0),
+  let page = yield* landscape,
     preview = page;
   yield;
-  const strip = sheet(0.315);
-  const front = yield* restore(strip, verge(strip, view), 1);
+  // Start both independent restores before waiting. A miss still returns
+  // a lazy generator, keeping the original brush order and cancellation points.
+  const foreground = restore(1, verge, 0.315),
+    water = restore(2, droplets);
+  const front = yield* foreground;
+  // Only submit after all foreground layers to preserve antialiasing.
+  if (paced) c.createPattern(front, 'no-repeat');
   yield;
-  const drops = sheet();
-  const rain = yield* restore(drops, droplets(drops, view), 2);
+  const rain = yield* water;
   yield;
+  if (paced && !prepared?.[1] && !sheets[0]) {
+    yield* prime(view, page, rain, (p) => surfaces.push(p.canvas));
+    yield;
+  }
   const mask = sheet();
   mask.scale(D, D);
   let t = 0,
@@ -209,11 +381,19 @@ export function* carriage(
     trail: Point[] = [],
     flight: Point[] = [],
     dirty = false;
-  const peep = min(W, H) * 0.089;
+  const short = min(W, H);
+  const peep = short * 0.089;
+  const diagonal = hypot(W, H);
   const ceiling = grad(c, 0, U * 5, 0, U * 39, '#fff2c300', '#fff2c31c', '#fff2c300');
   function reveal(points: Point[], radius: number, art: HTMLCanvasElement) {
     mask.clearRect(0, 0, W, H);
-    maskLine(mask, points, radius, U);
+    route(mask, points, 0.01);
+    // Broken edges of the condensation give way to a clean line in the middle.
+    for (let i = 3; i >= 0; i--) {
+      mask.lineWidth = radius * 2 + i * 7 * U;
+      mask.strokeStyle = i ? '#fff3' : '#fff';
+      mask.stroke();
+    }
     mask.globalCompositeOperation = 'source-in';
     mask.drawImage(art, 0, 0, W, H);
     mask.globalCompositeOperation = 'source-over';
@@ -223,7 +403,7 @@ export function* carriage(
       c.drawImage(prev.art, 0, 0, W, H);
       effects(c, view, prev.id, blend, t);
       // Expand the visitor's actual line, even when it doubles back on itself.
-      reveal(prev.line, peep + hypot(W, H) * (1 - blend) ** 1.6, page);
+      reveal(prev.line, peep + diagonal * (1 - blend) ** 1.6, page);
       c.drawImage(mask.canvas, 0, 0, W, H);
       dirty = true;
       effects(c, view, scene, clamp(1.25 - 1.9 * blend), t);
@@ -239,15 +419,16 @@ export function* carriage(
     blend = max(0, blend - dt * 1.03);
     c.setTransform(D, 0, 0, D, 0, 0);
     background();
-    if (scene === 0 || prev?.id === 0) {
+    const rainStrength = scene === 0 ? 1 : prev?.id === 0 ? blend : 0;
+    if (rainStrength) {
       c.save();
-      c.translate(0, scene === 0 ? 0 : -(1 - blend) * H * 1.2);
-      c.globalAlpha = scene === 0 ? 1 : blend;
+      c.translate(0, -(1 - rainStrength) * H * 1.2);
+      c.globalAlpha = rainStrength;
       wires(c, view, t);
       c.restore();
     }
     if (age > 6) flight.length = 0;
-    else flock(c, U, scene, t, flight, age);
+    else flock(c, view, scene, t, flight, age);
     const dx = mod(t * U * 98, W);
     c.drawImage(front, -dx, H * 0.685, W, H * 0.315);
     c.drawImage(front, W - dx - 0.5, H * 0.685, W + 1, H * 0.315);
@@ -256,9 +437,9 @@ export function* carriage(
     c.fillStyle = texture;
     c.fillRect(0, 0, W, H);
     c.restore();
-    if (scene === 0 || prev?.id === 0) {
+    if (rainStrength) {
       c.save();
-      c.globalAlpha = scene === 0 ? 1 : blend * blend;
+      c.globalAlpha = rainStrength * rainStrength;
       c.drawImage(rain, 0, 0, W, H);
       c.restore();
     }
@@ -308,7 +489,7 @@ export function* carriage(
     const q = trail[0];
     if (!q) return scene;
     const id = circle ? 4 : destination(trail, length, view);
-    flight = length < min(W, H) * 0.09 ? tapFlight(q, view) : trail;
+    flight = length < short * 0.09 ? tapFlight(q, view) : trail;
     age = run ? 0 : 0.31;
     if (id !== scene) {
       const next = skyArt(id);
@@ -351,6 +532,9 @@ export function* carriage(
     snapshot() {
       saved = { key, sheets };
       [pages.get(0)?.canvas, front, rain].forEach((canvas, i) => {
+        // A quick reopen may have painted before the previous PNG finished.
+        // Only fill absent slots. A null slot failed decoding on this visit.
+        if (sheets[i] === undefined) sheets[i] = prior[i];
         if (!sheets[i]) {
           try {
             canvas?.toBlob((blob) => {

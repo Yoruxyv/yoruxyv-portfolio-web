@@ -343,7 +343,9 @@ export function mount({ scene, dialog, opener, signal, still }: Visit) {
     list.close();
   });
   render();
-  cover.focus({ preventScroll: true });
+  // The loader makes the book inert during the first pointer flight.
+  // Keep focus on Close until the cover can be reached with Tab.
+  if (!dialog.classList.contains('boarding')) cover.focus({ preventScroll: true });
   return {
     cancel,
     resize() {},

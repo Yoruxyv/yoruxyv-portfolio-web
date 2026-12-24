@@ -21,6 +21,8 @@ interface Props {
 const { dialog, position, label, hint = label } = Astro.props;
 const { x, y, compact } = position;
 const atlas = dialog === 'atlas-dialog';
+const paneHint =
+  dialog === 'desk-dialog' || dialog === 'wind-dialog' || dialog === 'train-dialog';
 // Keep the painting's original pixel coordinates until the browser resolves layout.
 const horizontal = (px: number) => `calc(${px} * 100% / 1879)`;
 const vertical = (px: number) => `calc(${px} * 100% / 1500)`;
@@ -44,6 +46,7 @@ const vertical = (px: number) => `calc(${px} * 100% / 1500)`;
     }),
   }}
 >
+  {paneHint && <span class="pane" aria-hidden="true" />}
   {!atlas && (
     <span class="discovery-label" aria-hidden="true">
       {hint}

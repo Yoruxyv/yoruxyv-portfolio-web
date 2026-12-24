@@ -4,7 +4,14 @@
 import { bindDialog } from '@/browser/dialogs';
 import { listeners, onAbort } from '@/shared/listen';
 import type { Visit } from '@/sky/experience/experience';
-import { carriage, finish, type Carriage } from './train-art';
+export { prepare } from './train-art';
+import {
+  carriage,
+  finish,
+  type Carriage,
+  backgrounds as findBackgrounds,
+  measure,
+} from './train-art';
 import { remember, progress, write } from '@/sky/core/memories';
 import { clamp, type Stop, type View } from './train-paint';
 
@@ -18,6 +25,58 @@ function point(glass: HTMLCanvasElement, e: PointerEvent, { W, H }: View) {
     x: clamp(((e.clientX - rect.left) * W) / rect.width, 0, W),
     y: clamp(((e.clientY - rect.top) * H) / rect.height, 0, H),
   };
+}
+
+async function paintOpening(
+  steps: Generator<void | Promise<void>, void>,
+  dialog: HTMLDialogElement,
+  signal: AbortSignal,
+  paced: boolean,
+) {
+  // Check the time between groups of strokes. Leave room in each frame
+  // for the backdrop to paint the flying star while this scene is inert.
+
+  // Break the nested timer chain before its minimum delay kicks in.
+  // Keep ordinary tasks between boosted continuations so frames can run.
+  const { scheduler } = window as Window & {
+    scheduler?: { yield?: () => Promise<void> };
+  };
+  let batches = 0;
+  let deadline = 0;
+  const until =
+    performance.now() + (matchMedia('(pointer:coarse)').matches ? 438 : 905);
+  for (const decode of steps) {
+    // Give small submissions room to drain while the light travels. Late
+    // arrivals and skipped flights return to the normal bounded scheduler.
+    if (
+      paced &&
+      !decode &&
+      performance.now() < until &&
+      dialog.classList.contains('boarding')
+    ) {
+      await new Promise<void>((resolve) => {
+        const next = requestAnimationFrame(() => {
+          clearTimeout(fallback);
+          resolve();
+        });
+        const fallback = window.setTimeout(() => {
+          cancelAnimationFrame(next);
+          resolve();
+        }, 65);
+      });
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 8));
+      signal.throwIfAborted();
+      if (!dialog.open) throw Error('Closed train');
+      continue;
+    }
+    if (!decode && performance.now() < deadline) continue;
+    await (decode ??
+      (++batches % 5 === 0 ? scheduler?.yield?.() : undefined) ??
+      new Promise<void>((resolve) => window.setTimeout(resolve, 0)));
+    signal.throwIfAborted();
+    if (!dialog.open) throw Error('Closed train');
+    deadline = performance.now() + 2;
+  }
 }
 
 /**
@@ -123,11 +182,7 @@ export async function mount({ signal, scene, dialog, still, control }: Visit) {
   }
   // Paused backgrounds keep their backing stores. Allow the glass to use
   // only the pixels left after those surfaces and the ticket seal.
-  const backgrounds = [
-    ...document.querySelectorAll<HTMLCanvasElement>(
-      '#portfolio-night-canvas, #living-painting',
-    ),
-  ];
+  const backgrounds = findBackgrounds();
   const backing = new MutationObserver(resize);
   const surfaces: HTMLCanvasElement[] = [];
   function discard() {
@@ -138,27 +193,17 @@ export async function mount({ signal, scene, dialog, still, control }: Visit) {
   function resize() {
     finish(build());
   }
+  const paced = dialog.classList.contains('boarding');
   function* build(opening?: AbortSignal) {
     const W = glass.clientWidth,
       H = glass.clientHeight;
     if (!W || !H) return;
-    const used = backgrounds.reduce(
-      (sum, canvas) => sum + canvas.width * canvas.height,
-      seal.width * seal.height,
-    );
-    const limit = innerWidth <= 800 ? 4_000_000 : 6_000_000;
-    const pixels = clamp(limit - used, 1, 2_000_000);
-    const D = Math.min(2, devicePixelRatio, Math.sqrt(pixels / (W * H)));
+    const view = measure(W, H, backgrounds, seal.width * seal.height);
+    const { D } = view;
     if (art?.view.W === W && art.view.H === H && art.view.D === D) return;
     cancel();
     discard();
-    art = yield* carriage(
-      c,
-      { W, H, D, U: Math.min(H / 650, W / 645) },
-      active,
-      surfaces,
-      opening,
-    );
+    art = yield* carriage(c, view, active, surfaces, opening, !!opening && paced);
     draw();
   }
   on(motion, 'click', () => {
@@ -285,25 +330,7 @@ export async function mount({ signal, scene, dialog, still, control }: Visit) {
   // Keep partially painted sheets private until the first draw. The visit
   // owns every sheet, even when closed between two batches.
   scene.inert = true;
-  // Check the time between groups of strokes. Leave room in each frame
-  // for the backdrop to paint the flying star while this scene is inert.
-  const steps = build(signal);
-  // Break the nested timer chain before its minimum delay kicks in.
-  // Keep ordinary tasks between boosted continuations so frames can run.
-  const { scheduler } = window as Window & {
-    scheduler?: { yield?: () => Promise<void> };
-  };
-  let batches = 0;
-  let deadline = 0;
-  for (const decode of steps) {
-    if (!decode && performance.now() < deadline) continue;
-    await (decode ??
-      (++batches % 5 === 0 ? scheduler?.yield?.() : undefined) ??
-      new Promise<void>((resolve) => window.setTimeout(resolve, 0)));
-    signal.throwIfAborted();
-    if (!dialog.open) throw Error('Closed train');
-    deadline = performance.now() + 2;
-  }
+  await paintOpening(build(signal), dialog, signal, paced);
   scene.inert = false;
   for (const canvas of backgrounds)
     backing.observe(canvas, { attributeFilter: ['width', 'height'] });

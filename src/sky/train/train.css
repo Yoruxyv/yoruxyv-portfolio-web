@@ -22,12 +22,12 @@
       #08161d
     );
 }
-[data-train][inert] {
+.train-dialog:not(.boarding) [data-train][inert] {
   visibility: hidden;
 }
 /* The heading reserves its own height. Its text can wait until the glass
    has been sized and painted, without moving the window. */
-[data-train][inert] .train-heading {
+.train-dialog:not(.boarding) [data-train][inert] .train-heading {
   content-visibility: hidden;
 }
 [data-train] {
@@ -599,5 +599,38 @@
 @media (forced-colors: active) {
   [data-train] button {
     border: 1px solid ButtonText;
+  }
+}
+
+/* Separate the first paints of the glass surround, controls and ticket.
+   Everything is in the same final layout while the curtain is down. */
+.train-dialog.boarding:not(.landing) {
+  & .train-heading,
+  & .train-story,
+  & .train-ticket,
+  & .train-ticket svg,
+  & .train-pane,
+  & .train-pane::after {
+    animation: carriage-ink 1ms 135ms step-end backwards;
+  }
+  & .train-pane {
+    animation-delay: 285ms;
+  }
+  & .train-pane::after {
+    animation-delay: 426ms;
+  }
+  & .train-story {
+    animation-delay: 536ms;
+  }
+  & .train-ticket {
+    animation-delay: 642ms;
+  }
+  & .train-ticket svg {
+    animation-delay: 768ms;
+  }
+}
+@keyframes carriage-ink {
+  from {
+    visibility: hidden;
   }
 }
