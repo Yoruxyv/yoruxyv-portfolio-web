@@ -93,19 +93,19 @@ Four separate matched abandoned-hover comparisons sampled private bytes across C
 
 ## Delivery decision
 
-The [contract](../../scripts/performance/performance-contract.ts) changes nine limits. Values are bytes, using per-file Brotli quality 11 unless decoded. Each measurement is the maximum across locales for the final integration with the two accessibility corrections. The matched timings above used the frozen rendering build. Fingerprints and content can change compressed sizes between builds.
+The [contract](../../scripts/performance/performance-contract.ts) changes nine limits. Values are bytes, using per-file Brotli quality 11 unless decoded. Each measurement is the maximum across locales for the local release builds with both accessibility corrections and the scene lifecycle helper. Extracting the helper added 35 decoded bytes to shared scene JS. The matched timings above used the frozen rendering build. Fingerprints and content can change compressed sizes between builds.
 
 | Scope                                | Previous cap |            Checked-in |         Authenticated | Approved cap | Authenticated margin |
 | ------------------------------------ | -----------: | --------------------: | --------------------: | -----------: | -------------------: |
-| Initial JS                           |       12,288 |                14,716 |                14,716 |       15,360 |                  644 |
+| Initial JS                           |       12,288 |                14,735 |                14,735 |       15,360 |                  625 |
 | Initial CSS                          |       16,384 |                16,856 |                16,856 |       17,408 |                  552 |
 | Initial decoded JS                   |       34,816 |                39,446 |                39,446 |       40,960 |                1,514 |
 | Initial decoded CSS                  |       81,920 |                82,820 |                82,820 |       84,992 |                2,172 |
-| Initial text                         |       57,344 |                57,770 |                59,076 |       61,440 |                2,364 |
-| Train JS                             |       11,264 |                12,308 |                12,308 |       12,800 |                  492 |
-| Train decoded JS                     |       26,624 |                29,090 |                29,090 |       30,208 |                1,118 |
-| Train activation text                |       16,384 |                17,060 |                17,060 |       17,664 |                  604 |
-| Wind / Visitor / Moonkeeper JS, each |        5,120 | 5,127 / 5,246 / 5,175 | 5,127 / 5,246 / 5,175 |        5,376 |      249 / 130 / 201 |
+| Initial text                         |       57,344 |                57,814 |                59,068 |       61,440 |                2,372 |
+| Train JS                             |       11,264 |                12,304 |                12,304 |       12,800 |                  496 |
+| Train decoded JS                     |       26,624 |                29,125 |                29,125 |       30,208 |                1,083 |
+| Train activation text                |       16,384 |                17,056 |                17,056 |       17,664 |                  608 |
+| Wind / Visitor / Moonkeeper JS, each |        5,120 | 5,124 / 5,243 / 5,171 | 5,124 / 5,243 / 5,171 |        5,376 |      252 / 133 / 205 |
 
 Phase 2 had only 10 JS and 3 CSS Brotli bytes to spare on entry. The spline, fallback, intent and cancellation code must be available at selection. Train adds paced rendering and layer ownership. The shared runtime's pause and resume logic also counts toward three other scenes. The separate caps leave modest room for compression variation. The total initial text limit combines the unchanged 28,672 HTML bytes, including the 2,048 activity allowance, with the two new code limits.
 
