@@ -127,6 +127,131 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
   );
 }
 
+for (const [name, elapsed, touch, paced] of [
+  ['early desktop', 40, false, true],
+  ['desktop skip', 40, false, true],
+  ['late desktop', 340, false, false],
+  ['small desktop', 40, false, false],
+  ['touch', 40, true, false],
+] as const) {
+  test.describe('Visitor first paint on ' + name, () => {
+    test.use({ hasTouch: touch });
+    test('stages only with enough time and releases the complete room', async ({
+      page,
+    }) => {
+      await page.clock.install({ time: new Date(0) });
+      await page.clock.pauseAt(new Date(60_000));
+      if (name === 'small desktop')
+        await page.setViewportSize({ width: 800, height: 690 });
+      const gate = Promise.withResolvers<undefined>();
+      await page.route('**/visitor.*.txt', async (route) => {
+        await gate.promise;
+        await route.continue();
+      });
+      await page.goto('./');
+      if (paced) {
+        // Keep the shadow and room at the first paint until the test advances them.
+        await page.addStyleTag({
+          content: `#visitor-dialog.boarding:not(.landing),
+            #visitor-dialog.boarding:not(.landing) .visitor-room {
+              animation-play-state: paused !important;
+            }`,
+        });
+      }
+      const dialog = page.locator('#visitor-dialog');
+      const button = page.locator('[aria-controls="visitor-dialog"]');
+      try {
+        if (touch) await button.tap();
+        else await clickVillageWindow(button);
+        // The JS test clock controls landing timers, not the compositor clock.
+        await dialog.locator('.wisp').evaluate((wisp, time) => {
+          const flight = wisp.getAnimations()[0];
+          if (!flight) throw Error('Missing flight');
+          flight.pause();
+          flight.currentTime = time;
+        }, elapsed);
+      } finally {
+        gate.resolve(undefined);
+      }
+      const scene = dialog.locator('[data-visitor]');
+      const room = scene.locator('.visitor-room');
+      await expect(scene).toHaveAttribute('inert', '');
+      const shadow = await dialog.evaluate((el) => getComputedStyle(el).boxShadow);
+      const stages = await scene.evaluate((root) =>
+        [
+          '.visitor-room',
+          '#mv-frame',
+          '#mv-frame > g > g:not([class])',
+          '.visitor-lantern',
+          '.visitor-lights',
+          '#mv-frame > g > rect:last-child',
+          '.visitor-field',
+          '#mv-kitten',
+          '#mv-head',
+          '#mv-muzzle',
+          '#mv-gaze',
+        ].map((selector) => {
+          const node = root.querySelector(selector);
+          if (!node) throw Error('Missing ' + selector);
+          const style = getComputedStyle(node);
+          const index = style.animationName.split(', ').indexOf('visitor-enter');
+          return index < 0
+            ? 0
+            : Math.round(
+                parseFloat(style.animationDelay.split(', ')[index] ?? '') * 1000,
+              );
+        }),
+      );
+      if (paced) {
+        expect(stages).toEqual([154, 210, 294, 521, 565, 595, 690, 739, 795, 837, 875]);
+        await expect(dialog).toHaveCSS('animation-name', 'visitor-shadow');
+        await expect(dialog).toHaveCSS('animation-delay', '0.175s');
+        await expect(room).toHaveCSS('will-change', 'auto');
+        await expect(room).toHaveCSS('animation-name', 'visitor-enter, visitor-layer');
+        await expect(room).toHaveCSS('animation-delay', '0.154s, 0.714s');
+        await expect(room).toHaveCSS('transform', 'none');
+        if (name === 'early desktop') {
+          await room.evaluate((el) => {
+            for (const animation of el.getAnimations()) animation.currentTime = 730;
+          });
+          await expect(room).not.toHaveCSS('transform', 'none');
+          await expect(room).toBeVisible();
+        }
+      } else {
+        expect(stages).toEqual([0, 0, 0, 277, 277, 277, 562, 0, 0, 0, 0]);
+        await expect(dialog).toHaveCSS('animation-name', 'none');
+        await expect(room).toHaveCSS('will-change', 'transform');
+      }
+      if (name === 'desktop skip') {
+        // A keyboard skip can happen before any of these paints.
+        await page.keyboard.press('ArrowRight');
+        await expect(dialog.locator('.gold-flight')).toHaveCount(0);
+      } else {
+        await page.clock.runFor(1200);
+        await expect(dialog).toHaveClass(/\blanding\b/);
+        await expect(room).toHaveCSS('will-change', 'transform');
+        await expect(room).toHaveCSS('transform', 'none');
+        await expect(dialog).toHaveCSS('animation-name', 'night-open');
+        await page.clock.runFor(400);
+      }
+      await expect(scene).not.toHaveAttribute('inert');
+      await expect(room).toHaveCSS('will-change', 'auto');
+      await expect(room).toHaveCSS('transform', 'none');
+      await expect(room).toHaveCSS('animation-name', 'none');
+      await expect(dialog).not.toHaveCSS('box-shadow', 'none');
+      if (paced) await expect(dialog).not.toHaveCSS('box-shadow', shadow);
+      else await expect(dialog).toHaveCSS('box-shadow', shadow);
+      await expect(scene.locator('#mv-gaze')).toBeVisible();
+      await expect(scene.locator('.visitor-lights')).toBeVisible();
+      await expect(scene.locator('.visitor-field')).toHaveCSS('animation-name', 'none');
+      await page.clock.resume();
+      await page.keyboard.press('Escape');
+      await expect(scene).toHaveCount(0);
+      await expect(button).toBeFocused();
+    });
+  });
+}
+
 test('a failed arrival focuses Retry and recovers without a second departure', async ({
   page,
 }) => {

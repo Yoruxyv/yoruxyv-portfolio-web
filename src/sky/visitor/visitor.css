@@ -367,6 +367,102 @@
     animation-delay: 562ms;
   }
 }
+/* On an early desktop mount, separate the first paints of the clipped glass,
+   lights and kitten. Landing or skipping removes every hold in one style update.
+   Keep the original layers throughout the crossfade. */
+@media (width > 800px) and (height >= 500px) {
+  /* Leave the backdrop clock alone. Paint the panel shadow after the shell. */
+  #visitor-dialog.boarding:not(.landing):has([data-paced]) {
+    animation: visitor-shadow 1ms 175ms step-end backwards;
+  }
+  .visitor-dialog.boarding:not(.landing) [data-visitor][data-paced] {
+    animation: visitor-enter 1ms 95ms step-end backwards;
+    /* First paint the room into the stage it shares after the fade. Give it
+       its own layer once the ivy is in place, ahead of the crossfade. */
+    & .visitor-room {
+      will-change: auto;
+      transform: var(--visitor-layer, translateZ(0));
+      animation:
+        visitor-enter 1ms 154ms step-end backwards,
+        visitor-layer 1ms 714ms step-end backwards;
+    }
+    & #mv-frame,
+    & #mv-frame > g > g:not([class]),
+    & #mv-frame > g > rect,
+    & #mv-kitten,
+    & #mv-head,
+    & #mv-muzzle,
+    & #mv-gaze {
+      animation: visitor-enter 1ms 154ms step-end backwards;
+    }
+    & #mv-frame {
+      animation-delay: 210ms;
+    }
+    & #mv-frame > g {
+      animation-delay: 272ms;
+    }
+    & #mv-frame > g > g:not([class]) {
+      animation-delay: 294ms;
+    }
+    & #mv-frame > g > rect:first-child {
+      animation-delay: 355ms;
+    }
+    & .visitor-vase {
+      animation-delay: 381ms;
+    }
+    & #mv-frame > g > use {
+      animation-delay: 411ms;
+    }
+    & #mv-frame > g > use[href='#mv-star'] {
+      animation-delay: 448ms;
+    }
+    & #mv-frame > g > rect {
+      animation-delay: 479ms;
+    }
+    & .visitor-lantern {
+      animation-delay: 521ms;
+    }
+    & .visitor-lights {
+      animation-delay: 565ms;
+    }
+    & #mv-frame > g > rect:last-child {
+      animation-delay: 595ms;
+    }
+    & #mv-ivy0 {
+      animation-delay: 620ms;
+    }
+    & #mv-ivy1 {
+      animation-delay: 665ms;
+    }
+    & .visitor-field {
+      animation-delay: 690ms;
+    }
+    & #mv-kitten {
+      animation-delay: 739ms;
+    }
+    & #mv-head {
+      animation-delay: 795ms;
+    }
+    & #mv-muzzle {
+      animation-delay: 837ms;
+    }
+    & #mv-gaze {
+      animation-delay: 875ms;
+    }
+  }
+}
+@keyframes visitor-shadow {
+  from {
+    box-shadow: none;
+  }
+}
+@keyframes visitor-layer {
+  /* An implicit end value leaves the room promoted early in WebKit. */
+  from,
+  to {
+    --visitor-layer: none;
+  }
+}
 @keyframes visitor-enter {
   from {
     visibility: hidden;
