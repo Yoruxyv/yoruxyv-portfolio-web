@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { pageLanguage } from '@/i18n/index';
-import { sceneContent, sceneNames } from '@/sky/build/scene-content';
+import { sceneContent, sceneNames, type SceneName } from '@/sky/build/scene-content';
 import Meteor from '@/sky/painting/Meteor.astro';
 import VisitorSample from './VisitorSample.astro';
 import atlas from '@/sky/atlas/atlas.css?url&no-inline';
@@ -25,7 +25,10 @@ const textures = new Map([
   ['wind', [windInk, 'sha256-FfxVdTRvNIxrj+7MqIvBMfEEwApZKY6BpPILWrX/Wl0=']],
   ['moonkeeper', [moonInk, 'sha256-ulcbeeEuD6dOmyBYhejgWonHGrdDh2XrW1f/GlIe+3g=']],
 ]);
-const styles = { nursery, visitor, moonkeeper, wind, train, atlas };
+const styles = { nursery, visitor, moonkeeper, wind, train, atlas } satisfies Record<
+  SceneName,
+  string
+>;
 const scenes = await Promise.all(
   sceneNames.map(async (name) => ({
     name,

@@ -3,6 +3,7 @@
  * Original implementation only. See docs/licensing.md for exclusions.
  */
 /* AGPL-3.0-only with Section 7(b) and 7(c) terms. See the repository NOTICE. */
+/* Modified from the original to consolidate narrow-screen action styles. */
 .hero-eyebrow {
   display: flex;
   align-items: center;
@@ -132,12 +133,6 @@
     display: block;
     font-size: 1.12em;
     margin: 2px 0 0;
-  }
-  .hero-actions {
-    align-items: stretch;
-  }
-  .hero-actions .text-link {
-    padding: 12px 0;
   }
   .hero-proof {
     padding-block: 22px;
@@ -327,9 +322,9 @@
   .hero-actions {
     gap: 17px;
     margin-top: 25px;
-    align-items: center;
   }
   .hero-actions .text-link {
+    padding: 12px 0;
     font-size: 11px;
   }
 }

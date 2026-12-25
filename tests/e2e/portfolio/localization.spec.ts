@@ -33,6 +33,38 @@ test('switches languages and restores focus when closing the selector', async ({
   await expect(page.locator('#results-status')).not.toContainText('merged PRs');
 });
 
+test('copy backdrops leave links interactive and disappear in print', async ({
+  page,
+}) => {
+  await page.goto('./');
+  for (const selector of ['.project-copy', '.about-copy']) {
+    const copy = page.locator(selector).first();
+    await expect(copy).toHaveCSS('isolation', 'isolate');
+    for (const width of [580, 581]) {
+      await page.setViewportSize({ width, height: 800 });
+      const backdrop = await copy.evaluate((element) => {
+        const style = getComputedStyle(element, '::before');
+        return [style.inset, style.pointerEvents, style.zIndex, style.backgroundImage];
+      });
+      expect(backdrop).toEqual([
+        width === 580 ? '-15px -8px' : '-22px -18px',
+        'none',
+        '-1',
+        expect.stringContaining('radial-gradient'),
+      ]);
+    }
+  }
+  await page.emulateMedia({ media: 'print' });
+  for (const selector of ['.project-copy', '.about-copy']) {
+    expect(
+      await page
+        .locator(selector)
+        .first()
+        .evaluate((element) => getComputedStyle(element, '::before').display),
+    ).toBe('none');
+  }
+});
+
 for (const [locale, path, label] of [
   ['en', './', 'Source'],
   ['id', 'id/', 'Kode sumber'],
@@ -43,6 +75,9 @@ for (const [locale, path, label] of [
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     await page.evaluate(async () => document.fonts.ready.then(() => undefined));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    for (const id of ['projects-title', 'contributions-title', 'about-title']) {
+      await expect(page.locator(`#${id} em`)).toHaveCSS('color', 'rgb(221, 210, 183)');
+    }
     const source = page.locator('#site-header .github-link');
     await expect(source).toHaveAccessibleName(label);
     const repository = 'https://github.com/Yoruxyv/yoruxyv-portfolio-web';
@@ -100,3 +135,30 @@ for (const [locale, path, label] of [
     expect(report.violations).toEqual([]);
   });
 }
+
+test('hero, project and footer controls retain their spacing across 580px', async ({
+  page,
+}) => {
+  await page.goto('./');
+  for (const width of [580, 581]) {
+    const small = width === 580;
+    await page.setViewportSize({ width, height: 800 });
+    const hero = page.locator('.hero-actions');
+    await expect(hero).toHaveCSS('align-items', 'center');
+    await expect(hero.locator('.text-link').first()).toHaveCSS(
+      'padding-top',
+      small ? '12px' : '9px',
+    );
+    const actions = page.locator('.project-actions').first();
+    await expect(actions).toHaveCSS('gap', '16px');
+    const trigger = page.locator('.project-actions .studio-trigger').first();
+    await expect(trigger).toHaveCSS('min-height', '44px');
+    await expect(trigger).toHaveCSS('padding-left', small ? '14px' : '16px');
+    const links = page.locator('.site-footer .footer-links');
+    await expect(links).toHaveCSS('gap', small ? '9px' : '25px');
+    await expect(links.locator('.artwork-source')).toHaveCSS(
+      'max-width',
+      small ? '100%' : '72%',
+    );
+  }
+});
