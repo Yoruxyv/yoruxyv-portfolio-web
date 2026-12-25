@@ -296,6 +296,21 @@ test('the built site supports narrow layouts, filtering, and Escape focus restor
   await expect(inspect).toBeFocused();
 });
 
+test('About keeps the profile above the biography through 850px', async ({ page }) => {
+  await page.goto('./');
+  const profile = page.locator('.about-grid > .profile');
+  for (const width of [849, 850, 851]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(profile).toHaveCSS('padding-top', width <= 850 ? '0px' : '30px');
+    const stacked = await profile.evaluate((item) => {
+      const bio = document.querySelector('.about-grid > .about-copy');
+      if (!bio) throw new Error('Missing biography');
+      return item.getBoundingClientRect().bottom <= bio.getBoundingClientRect().top;
+    });
+    expect(stacked).toBe(width <= 850);
+  }
+});
+
 test('denied clipboard access shows selectable text and returns keyboard focus', async ({
   page,
 }) => {
@@ -308,6 +323,8 @@ test('denied clipboard access shows selectable text and returns keyboard focus',
         const selection = document.activeElement;
         document.body.dataset.copyFallback = String(
           selection instanceof HTMLTextAreaElement &&
+            getComputedStyle(selection).position === 'fixed' &&
+            getComputedStyle(selection).opacity === '0' &&
             selection.selectionStart === 0 &&
             selection.selectionEnd === selection.value.length,
         );

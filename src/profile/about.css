@@ -7,9 +7,34 @@
 }
 .about-grid {
   display: grid;
-  grid-template-columns: 0.85fr 1.35fr;
-  gap: 80px;
-  align-items: center;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
+  grid-template-areas: 'profile bio' 'interests collaboration';
+  align-items: start;
+  column-gap: 80px;
+  row-gap: 30px;
+}
+.about-grid > .profile {
+  grid-area: profile;
+  min-width: 0;
+  padding-top: 30px;
+  align-self: center;
+}
+.about-grid > .about-copy {
+  grid-area: bio;
+  min-width: 0;
+}
+.about-grid > .about-interests {
+  grid-area: interests;
+  min-width: 0;
+  margin: 0;
+  padding-top: 23px;
+  border-top: 1px solid var(--line);
+}
+.about-grid > .collaboration-note {
+  grid-area: collaboration;
+  min-width: 0;
+  margin: 0;
+  padding-block: 23px 20px;
 }
 .profile-photo-wrap {
   position: relative;
@@ -115,16 +140,7 @@
 .socials a:hover {
   border-color: #e1ebff;
 }
-@media (max-width: 1100px) {
-  .about-grid {
-    gap: 48px;
-  }
-}
 @media (max-width: 800px) {
-  .about-grid {
-    grid-template-columns: 0.7fr 1.2fr;
-    gap: 35px;
-  }
   .profile-photo-wrap,
   .profile-photo {
     width: 180px;
@@ -142,15 +158,6 @@
   .about-section {
     padding-top: 83px;
     padding-bottom: 65px;
-  }
-  .about-grid {
-    grid-template-columns: 1fr;
-    gap: 45px;
-  }
-  .profile-photo-wrap,
-  .profile-photo {
-    width: 180px;
-    height: 180px;
   }
   .profile-photo-wrap {
     margin-top: 29px;
@@ -215,11 +222,6 @@
   }
 }
 
-.about-interests {
-  margin-top: 28px;
-  padding-top: 23px;
-  border-top: 1px solid #a8bed82b;
-}
 .about-interests h3 {
   margin: 0 0 17px;
   font-family: var(--serif);
@@ -230,33 +232,44 @@
   line-height: 1.4;
   color: #e3d6b5;
 }
-.interest-list {
+.about-interests .interest-list {
   display: grid;
-  grid-template-columns: 1fr 0.85fr 1.3fr;
-  gap: 22px;
+  grid-template-columns: 1fr;
+  gap: 2px;
   margin: 0;
 }
-.interest-list > div {
+.about-interests .interest-list > div {
   min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.about-interests .interest-list dt {
+  flex-shrink: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.about-interests .interest-list dd {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: right;
+  font-size: 16px;
+  line-height: 1.55;
+  min-height: 38px;
+  margin: 0;
 }
 .interest-list dt {
-  font-size: 14px;
-  line-height: 1.6;
   color: #9aafd0;
 }
 .interest-list dd {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  margin: 4px 0 0;
-  font-size: 18px;
-  line-height: 1.55;
   color: #e1e7f2;
 }
 .interest-list a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 38px;
   color: #ebdfbd;
   text-decoration-line: underline;
   text-decoration-color: #e7d6a758;
@@ -275,64 +288,13 @@
   outline-offset: 5px;
   border-radius: 2px;
 }
-@media (max-width: 1100px) {
-  .interest-list {
-    gap: 14px;
-  }
-  .interest-list dd {
-    font-size: 17px;
-  }
-}
-@media (max-width: 800px) and (min-width: 581px) {
-  .interest-list {
-    grid-template-columns: 1fr;
-    gap: 5px;
-  }
-  .interest-list > div {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 18px;
-  }
-  .interest-list dd {
-    margin: 0;
-    text-align: right;
-    justify-content: flex-end;
-  }
-}
 @media (max-width: 580px) {
-  .about-interests {
-    margin-top: 25px;
-    padding-top: 21px;
-  }
   .about-interests h3 {
     font-size: 23px;
     margin-bottom: 13px;
   }
-  .interest-list {
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
-  .interest-list > div {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  .interest-list dt {
-    flex-shrink: 0;
-  }
-  .interest-list dd {
-    margin: 0;
-    text-align: right;
-    justify-content: flex-end;
-    font-size: 17px;
-  }
 }
 @media print {
-  .about-interests {
-    border-color: #aaa;
-  }
   .about-interests h3,
   .interest-list dd,
   .interest-list a {
@@ -342,21 +304,10 @@
     color: #444;
   }
 }
-.about-grid {
-  align-items: start;
-}
-.profile {
-  padding-top: 65px;
-}
-.about-interests {
-  margin-top: 24px;
-}
 .collaboration-note {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   gap: 15px;
-  margin: 25px 0 0;
-  padding: 22px 0 20px;
   border-block: 1px solid var(--line);
 }
 .collaboration-mark {
@@ -395,19 +346,10 @@
 .profile .socials a {
   min-height: 40px;
 }
-@media (max-width: 800px) {
-  .profile {
-    padding-top: 32px;
-  }
-}
 @media (max-width: 580px) {
-  .profile {
-    padding-top: 0;
-  }
   .collaboration-note {
     grid-template-columns: 22px minmax(0, 1fr);
     gap: 11px;
-    padding-block: 19px;
   }
   .collaboration-mark {
     font-size: 19px;
@@ -421,36 +363,6 @@
   }
 }
 
-.about-grid {
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
-  grid-template-areas: 'profile bio' 'interests collaboration';
-  align-items: start;
-  column-gap: 80px;
-  row-gap: 30px;
-}
-.about-grid > .profile {
-  grid-area: profile;
-  min-width: 0;
-  padding-top: 30px;
-  align-self: center;
-}
-.about-grid > .about-copy {
-  grid-area: bio;
-  min-width: 0;
-}
-.about-grid > .about-interests {
-  grid-area: interests;
-  min-width: 0;
-  margin: 0;
-  padding-top: 23px;
-  border-color: var(--line);
-}
-.about-grid > .collaboration-note {
-  grid-area: collaboration;
-  min-width: 0;
-  margin: 0;
-  padding-block: 23px 20px;
-}
 .profile .profile-socials {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -499,31 +411,6 @@
   outline: 2px solid #e9d6a6;
   outline-offset: 2px;
 }
-.about-interests .interest-list {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 2px;
-}
-.about-interests .interest-list > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-}
-.about-interests .interest-list dt {
-  flex-shrink: 0;
-  font-size: 13px;
-}
-.about-interests .interest-list dd {
-  justify-content: flex-end;
-  text-align: right;
-  font-size: 16px;
-  min-height: 38px;
-  margin: 0;
-}
-.about-interests .interest-list a {
-  min-height: 38px;
-}
 @media (max-width: 1100px) {
   .about-grid {
     column-gap: 48px;
@@ -569,16 +456,4 @@
   .profile .profile-socials a {
     color: #111;
   }
-}
-
-.copy-selection {
-  position: fixed;
-  inset: 0 auto auto 0;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  pointer-events: none;
-  font-size: 16px;
 }
