@@ -262,11 +262,6 @@
   color: #d8c99e;
   overflow-wrap: anywhere;
 }
-.source-legend {
-  margin-top: 15px;
-  font-size: 14px;
-  color: #b7c7e2;
-}
 .lab-heading {
   display: flex;
   justify-content: space-between;
@@ -572,9 +567,6 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 17px;
 }
-.story-grid.two-stories {
-  grid-template-columns: 1fr 1fr;
-}
 .story-card {
   display: flex;
   flex-direction: column;
@@ -837,9 +829,6 @@
   .story-grid {
     grid-template-columns: 1fr;
   }
-  .story-grid.two-stories {
-    grid-template-columns: 1fr 1fr;
-  }
   .story-card {
     min-height: 190px;
   }
@@ -1031,9 +1020,6 @@
   }
   .lab-protocol {
     font-size: 12px;
-  }
-  .story-grid.two-stories {
-    grid-template-columns: 1fr;
   }
   .story-shelf-heading {
     flex-direction: column;
