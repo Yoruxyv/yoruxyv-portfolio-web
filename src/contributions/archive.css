@@ -19,11 +19,6 @@
   line-height: 1.12;
   margin-top: 13px;
 }
-.contribution-intro h2 em {
-  font-family: var(--serif);
-  font-weight: 400;
-  color: #bed0ff;
-}
 .contribution-description {
   font-size: 16px;
   color: #b4c6e5;
@@ -67,25 +62,31 @@
   color: #d0dfff;
 }
 .archive-controls {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 24px;
+  display: flex;
+  justify-content: flex-start;
   align-items: center;
-  margin-top: 29px;
-  margin-bottom: 22px;
+  gap: 0;
+  margin-top: 26px;
+  margin-bottom: 6px;
 }
 .category-filters {
   display: flex;
   align-items: center;
-  gap: 7px;
+  justify-content: flex-start;
+  gap: 8px;
+  max-width: 100%;
   flex-wrap: wrap;
 }
 .category-filters button {
-  min-height: 42px;
-  padding: 10px 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 15px;
+  white-space: nowrap;
   background: transparent;
   color: #a7bfe5;
-  font-size: 13px;
+  font-size: 14px;
   border-radius: 999px;
   border: 1px solid transparent;
   transition:
@@ -100,12 +101,21 @@
   border-color: #a2bdff5c;
   color: #e3ecff;
 }
+.filter-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #8d9fc2;
+  font-weight: 500;
+}
+.category-filters button[aria-pressed='true'] .filter-count {
+  color: #e1d4ad;
+}
 .archive-status {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 20px;
-  min-height: 54px;
+  min-height: 43px;
   font-size: 13px;
   color: #a7bde2;
 }
@@ -283,15 +293,12 @@
   border-bottom: 1px solid #7798d166;
   padding-block: 6px;
 }
-@media (max-width: 1100px) {
-  .archive-controls {
-    grid-template-columns: 1fr;
-  }
-  .category-filters {
-    gap: 10px;
-  }
-}
 @media (max-width: 800px) {
+  .category-filters button {
+    font-size: 12px;
+    padding-inline: 12px;
+    gap: 6px;
+  }
   .contribution-intro {
     gap: 30px;
   }
@@ -368,26 +375,20 @@
     font-size: 11px;
     gap: 8px;
   }
-  .archive-controls {
-    margin-top: 22px;
-    gap: 17px;
-    margin-bottom: 8px;
-  }
   .category-filters {
-    gap: 3px;
-    justify-content: space-between;
+    gap: 5px 6px;
   }
   .category-filters button {
-    font-size: 11px;
-    padding: 9px 11px;
-    min-height: 40px;
+    padding-inline: 11px;
+  }
+  .filter-count {
+    font-size: 10px;
   }
   .archive-status {
     font-size: 11px;
     gap: 12px;
     align-items: start;
     padding-block: 8px;
-    min-height: 50px;
   }
   .reset-filter {
     font-size: 11px;
@@ -464,10 +465,6 @@
   }
 }
 @media (max-width: 360px) {
-  .category-filters button {
-    padding-inline: 8px;
-    font-size: 10px;
-  }
   .contribution-intro h2 {
     font-size: 39px;
   }
@@ -491,78 +488,14 @@
     break-inside: avoid;
   }
 }
-.contribution-intro h2 em {
-  color: #ddd2b7;
-}
 .contribution-total strong {
   color: #e8dba9;
 }
 .ledger {
   background: rgba(7, 16, 40, 0.92);
 }
-.contribution-description {
-  position: relative;
-  text-shadow:
-    0 1px 11px #080e25,
-    0 1px 4px #080e25;
-}
 @media print {
   .ledger {
     background: white !important;
-  }
-}
-
-.archive-controls {
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  gap: 0;
-  margin-top: 26px;
-  margin-bottom: 6px;
-}
-.category-filters {
-  justify-content: flex-start;
-  gap: 8px;
-  max-width: 100%;
-}
-.category-filters button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  font-size: 14px;
-  padding: 9px 15px;
-  white-space: nowrap;
-}
-.filter-count {
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: #8d9fc2;
-  font-weight: 500;
-}
-.category-filters button[aria-pressed='true'] .filter-count {
-  color: #e1d4ad;
-}
-.archive-status {
-  min-height: 43px;
-}
-@media (max-width: 800px) {
-  .category-filters button {
-    font-size: 12px;
-    padding-inline: 12px;
-    gap: 6px;
-  }
-}
-@media (max-width: 580px) {
-  .category-filters {
-    gap: 5px 6px;
-  }
-  .category-filters button {
-    padding: 9px 11px;
-    font-size: 12px;
-    min-height: 44px;
-  }
-  .filter-count {
-    font-size: 10px;
   }
 }
