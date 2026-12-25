@@ -166,6 +166,8 @@ async function expectVisitorDetails(scene: Locator, paced: boolean) {
 for (const [name, elapsed, touch, paced] of [
   ['early desktop', 40, false, true],
   ['desktop skip', 40, false, true],
+  ['just before cutoff', 159, false, true],
+  ['at cutoff', 160, false, false],
   ['late desktop', 340, false, false],
   ['small desktop', 40, false, false],
   ['touch', 40, true, false],
@@ -264,7 +266,31 @@ for (const [name, elapsed, touch, paced] of [
         await page.keyboard.press('ArrowRight');
         await expect(dialog.locator('.gold-flight')).toHaveCount(0);
       } else {
-        await page.clock.runFor(1200);
+        if (name === 'just before cutoff') {
+          // The last eye detail inherits its animation name through <use>.
+          // Measure the definition's hold against the full mount window.
+          const hold = await scene.locator('#mv-spot').evaluate((spot) => {
+            const style = getComputedStyle(spot);
+            return Math.round(
+              (parseFloat(style.animationDelay) + parseFloat(style.animationDuration)) *
+                1000,
+            );
+          });
+          expect(hold).toBe(960);
+          expect(160 + hold).toBeLessThan(1130);
+          // Put the star on time so the late-frame allowance cannot mask early landing.
+          await dialog.locator('.wisp').evaluate((wisp) => {
+            const flight = wisp.getAnimations()[0];
+            if (!flight) throw Error('Missing flight');
+            flight.currentTime = 1130;
+          });
+          await page.clock.runFor(1129);
+          await expect(dialog).not.toHaveClass(/\blanding\b/);
+          await page.clock.runFor(1);
+          await expect(dialog).toHaveClass(/\blanding\b/);
+          await expect(dialog).toHaveCSS('animation-duration', '0.31s');
+          await page.clock.runFor(70);
+        } else await page.clock.runFor(1200);
         await expect(dialog).toHaveClass(/\blanding\b/);
         await expect(room).toHaveCSS('will-change', 'transform');
         await expect(room).toHaveCSS('transform', 'none');
