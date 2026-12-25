@@ -20,7 +20,8 @@ export function mount({ scene, signal, dialog, still }: Visit) {
   const art = field?.querySelector('svg');
   if (!field || !room || !toggle || !status || !art)
     throw new Error('Window unavailable');
-  // Leave time for the last paint (875 ms) before the 1,130 ms crossfade.
+  // The last eye hold ends at 960 ms, before the 1,130 ms crossfade
+  // even when the flight clock is just under 160 ms at mount.
   // Late mounts and visits without the cinematic clock keep the short schedule.
   const flightTime =
     matchMedia('(hover:hover) and (pointer:fine)').matches &&

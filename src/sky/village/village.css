@@ -3,6 +3,7 @@
  * Original implementation only. See docs/licensing.md for exclusions.
  */
 @import './flight.css';
+@import './preparation.css';
 .sky-discovery {
   position: absolute;
   z-index: 3;

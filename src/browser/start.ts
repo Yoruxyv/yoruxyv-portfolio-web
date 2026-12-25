@@ -7,6 +7,7 @@ import { listen, preference } from '@/sky/audio/cues';
 import { byId } from '@/shared/by-id';
 import { mountNight } from '@/sky/night/night';
 import { mountPainting } from '@/sky/painting/painting';
+import { prepareVisitor } from '@/sky/experience/preparation';
 import { reducedMotionQuery } from '@/sky/core/preference';
 import { mountArchive } from '@/contributions/archive.browser';
 import { mountContact } from '@/profile/contact.browser';
@@ -128,6 +129,10 @@ function mountPage() {
   const painting = mountOptional('painting', () =>
     mountPainting(reduced, syncPreference, night?.launchStar),
   );
+  if (painting)
+    mountOptional('visitor preparation', () => {
+      prepareVisitor(painting, signal);
+    });
   mountOptional('discovery', () => {
     mountDiscovery(
       (x, y) => painting?.stir(x, y),

@@ -377,6 +377,16 @@
   }
   .visitor-dialog.boarding:not(.landing) [data-visitor][data-paced] {
     animation: visitor-enter 1ms 95ms step-end backwards;
+    /* The title ornament has its own shadow and gradients. Let the stage
+       paint before the text, then add the ornament on its own. */
+    & h2,
+    & .visitor-caption,
+    & .visitor-motion {
+      animation: visitor-enter 1ms 117ms step-end backwards;
+    }
+    & h2::before {
+      animation: visitor-enter 1ms 136ms step-end backwards;
+    }
     /* First paint the room into the stage it shares after the fade. Give it
        its own layer once the ivy is in place, ahead of the crossfade. */
     & .visitor-room {
@@ -401,8 +411,15 @@
     & #mv-frame > g {
       animation-delay: 272ms;
     }
+    & #mv-frame > g:not([clip-path]) {
+      animation-delay: 249ms;
+    }
     & #mv-frame > g > g:not([class]) {
       animation-delay: 294ms;
+    }
+    /* Paint one book per shelf with its support before filling the rows. */
+    & .visitor-book + .visitor-book {
+      animation: visitor-enter 1ms 340ms step-end backwards;
     }
     & #mv-frame > g > rect:first-child {
       animation-delay: 355ms;
@@ -440,15 +457,37 @@
     & #mv-kitten {
       animation-delay: 739ms;
     }
+    & #mv-kitten > g:not([clip-path]) {
+      animation: visitor-enter 1ms 766ms step-end backwards;
+    }
     & #mv-head {
       animation-delay: 795ms;
+    }
+    & #mv-swish {
+      animation: visitor-enter 1ms 807ms step-end backwards;
     }
     & #mv-muzzle {
       animation-delay: 837ms;
     }
+    & #mv-rim {
+      animation: visitor-enter 1ms 848ms step-end backwards;
+    }
     & #mv-gaze {
+      --visitor-eye: visitor-enter;
       animation-delay: 875ms;
     }
+  }
+  /* Each eye is a <use> instance. Its shadow tree inherits the gate from
+     the gaze, but selectors on the dialog cannot reach into that tree.
+     Landing or skipping clears the gate on both eyes in the same update. */
+  #mv-eye > g {
+    animation: 1ms step-end 904ms backwards var(--visitor-eye, none);
+  }
+  #mv-look {
+    animation: 1ms step-end 932ms backwards var(--visitor-eye, none);
+  }
+  #mv-spot {
+    animation: 1ms step-end 959ms backwards var(--visitor-eye, none);
   }
 }
 @keyframes visitor-shadow {

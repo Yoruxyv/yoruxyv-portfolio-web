@@ -1,0 +1,50 @@
+/* Copyright (c) 2026 Hans Valerie (Yoruxyv)
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Original implementation only. See docs/licensing.md for exclusions.
+ */
+/* Keep these graphics rasterable but fully masked. Never affect hit testing. */
+.vsample {
+  position: fixed;
+  top: 48px;
+  left: 48px;
+  z-index: 99;
+  contain: strict;
+  opacity: 0.001;
+  mask-image: linear-gradient(transparent, transparent);
+  will-change: opacity;
+  width: 127px;
+  height: 72px;
+  pointer-events: none;
+}
+.vsample [data-v] {
+  display: none;
+}
+.vsample svg {
+  width: 100%;
+  height: 100%;
+}
+.vsample i {
+  left: 50%;
+  top: 50%;
+  opacity: 0.5;
+  will-change: transform;
+  transform: translate(1px, 0.4px) scale(0.8);
+}
+.vsample :is(.wash, .shell) {
+  inset: 15%;
+  width: 70%;
+  height: 68%;
+  margin: 0;
+  opacity: 1;
+  transform: translateY(12px) scale(0.985);
+}
+.vsample .shell {
+  border: 1px solid #d4c08e4d;
+  border-radius: 15px;
+  background: radial-gradient(ellipse at 10% 0%, #5b4b2e2a, transparent 60%), #0c1830;
+  box-shadow: 0 25px 110px #030817bd;
+}
+.vsample .wash {
+  background: #03091bb8;
+  backdrop-filter: blur(4px) saturate(0.82);
+}

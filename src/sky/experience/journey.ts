@@ -4,23 +4,21 @@
 import { listeners, onAbort } from '@/shared/listen';
 
 const duration = 1460;
+const { abs, cos, hypot, max, min, sin } = Math;
 type Point = [number, number];
 
 // Keep the four beats of the original flight as guides for the spline.
 function route(x: number, y: number) {
   const w = innerWidth / 2,
     h = innerHeight / 2;
-  const s = Math.min(1.35, w / 245, h / 265);
+  const s = min(1.35, w / 245, h / 265);
   const sign = x < w ? 1 : -1;
   const dx = sign * s,
     dy = y < h * 0.53 ? -s : s;
   // When the pane sits close to the destination the original crossing can
   // double back on itself. Widen the turn gradually as clearance shrinks.
   const near = s
-    ? Math.max(
-        0,
-        Math.min(1, (100 - Math.abs(x - w) / s) / 54, (188 - Math.abs(y - h) / s) / 60),
-      )
+    ? max(0, min(1, (100 - abs(x - w) / s) / 54, (188 - abs(y - h) / s) / 60))
     : 0;
   const lift: Point = [x + 32 * dx, y - 66 * dy];
   const crest: Point = [w + 48 * dx, h - 56 * dy];
@@ -34,7 +32,7 @@ function route(x: number, y: number) {
     c: Point,
     d: Point,
   ) => {
-    const u = Math.max(0, Math.min(1, (t - start) / (end - start))),
+    const u = max(0, min(1, (t - start) / (end - start))),
       v = 1 - u;
     const axis = (k: 0 | 1) =>
       v * v * v * a[k] + 3 * v * v * u * b[k] + 3 * v * u * u * c[k] + u * u * u * d[k];
@@ -78,7 +76,7 @@ function path(x: number, y: number) {
     last = start;
   const distance = Array.from({ length: 21 }, (_, i) => {
     const p = guide(140 + i * 60);
-    total += Math.hypot(p[0] - last[0], p[1] - last[1]);
+    total += hypot(p[0] - last[0], p[1] - last[1]);
     last = p;
     return total;
   });
@@ -95,8 +93,8 @@ function path(x: number, y: number) {
   });
   const control = (i: number) => controls[i] ?? (i < 0 ? start : end);
   return (t: number): Point => {
-    const k = Math.min(20, Math.max(0, (t - 140) / 60)),
-      i = Math.min(19, Math.floor(k)),
+    const k = min(20, max(0, (t - 140) / 60)),
+      i = min(19, Math.floor(k)),
       u = k - i,
       v = 1 - u;
     const axis = (n: 0 | 1) =>
@@ -115,10 +113,7 @@ function samples(at: ReturnType<typeof path>) {
   const stops: number[] = [0, 80, 140];
   function span(t: number, dt: number, p: Point, q: Point) {
     const m = at(t + dt / 2);
-    if (
-      dt > 15 &&
-      Math.hypot(m[0] - (p[0] + q[0]) / 2, m[1] - (p[1] + q[1]) / 2) > 0.38
-    ) {
+    if (dt > 15 && hypot(m[0] - (p[0] + q[0]) / 2, m[1] - (p[1] + q[1]) / 2) > 0.38) {
       span(t, dt / 2, p, m);
       span(t + dt / 2, dt / 2, m, q);
     } else stops.push(t + dt);
@@ -147,19 +142,19 @@ function trailFrames(stops: ReturnType<typeof samples>, i: number) {
     t: s,
     p: [px, py],
   } of stops) {
-    const t = s ? Math.min(duration, s + lag) : 0;
-    const rise = Math.min(1, Math.max(0, (t - 92 - lag) / 188));
-    const fade = Math.min(1, Math.max(0, (duration - t) / (i ? 145 : 183)));
+    const t = s ? min(duration, s + lag) : 0;
+    const rise = min(1, max(0, (t - 92 - lag) / 188));
+    const fade = min(1, max(0, (duration - t) / (i ? 145 : 183)));
     const glow = rise * fade,
-      flicker = Math.sin(t * 0.021 - i * 1.8);
+      flicker = sin(t * 0.021 - i * 1.8);
     const size = i
       ? (0.97 - i * 0.065) * (0.92 + 0.19 * flicker)
-      : 1 + 0.06 * flicker + Math.max(0, 1 - Math.abs(t - 1280) / 110) * 0.35;
+      : 1 + 0.06 * flicker + max(0, 1 - abs(t - 1280) / 110) * 0.35;
     frames.push(
       pose(
         t,
         px + i * 0.29 * flicker,
-        py + i * 0.36 * Math.cos(t * 0.018 + i * 0.86),
+        py + i * 0.36 * cos(t * 0.018 + i * 0.86),
         size * glow,
         glow * (i ? 1 - i * 0.077 : 1),
         i ? 0 : 13 * flicker,
@@ -191,8 +186,8 @@ function light(layer: HTMLElement, x: number, y: number) {
     h = innerHeight / 2;
   for (let i = 0; i < 10; i++) {
     const angle = i * 2.4;
-    const a = Math.cos(angle),
-      b = Math.sin(angle);
+    const a = cos(angle),
+      b = sin(angle);
     const r = 29 + (i % 4) * 10;
     const start = 32 + i * 14;
     const scale = i % 3 === 0 ? 1 : 0.61;
@@ -286,7 +281,7 @@ export function journey(
   // WAAPI may start on a later frame than the click. Align the onset
   // to the actual star once, with a hard bound if its clock is suspended.
   let land = window.setTimeout(() => {
-    const wait = Math.min(64, 1130 - Number(clock.currentTime));
+    const wait = min(64, 1130 - Number(clock.currentTime));
     if (wait > 4) land = window.setTimeout(arrive, wait);
     else arrive();
   }, 1130);

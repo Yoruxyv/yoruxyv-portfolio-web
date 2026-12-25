@@ -254,6 +254,7 @@ function createPainting(
       pointer.y += (target.y - pointer.y) * smoothing;
       pointer.active += (target.active - pointer.active) * smoothing;
       draw();
+      if (gl) controls.afterPaint?.(now);
     }
     raf = requestAnimationFrame(tick);
   }
@@ -713,6 +714,7 @@ function createPainting(
 
   const controls = {
     launchStar,
+    afterPaint: undefined as ((now: number) => void) | undefined,
     setMotion(value: boolean) {
       enabled = value;
       sync();

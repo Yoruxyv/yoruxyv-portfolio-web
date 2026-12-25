@@ -5,6 +5,7 @@ import { listeners, onAbort } from '@/shared/listen';
 import type { Setup, Package } from './experience';
 import type { LaunchStar } from '@/sky/painting/painting';
 import { journey } from './journey';
+import { desktop } from './preparation';
 import { verified } from '@/sky/core/verified';
 
 type Module = {
@@ -30,25 +31,9 @@ function intent(
 ) {
   const { prepare, prepareIntegrity } = dialog.dataset;
   const pane = button.querySelector('.pane');
-  if (
-    !prepare ||
-    !pane ||
-    typeof requestIdleCallback !== 'function' ||
-    typeof cancelIdleCallback !== 'function'
-  )
-    return;
-  const media = matchMedia(
-    '(hover:hover) and (pointer:fine) and (width > 800px) and (height >= 500px) and (prefers-reduced-motion:no-preference)',
-  );
-  const {
-    deviceMemory,
-    connection,
-  }: Navigator & {
-    deviceMemory?: number;
-    connection?: { saveData?: boolean; effectiveType?: string };
-  } = navigator;
-  if (!((deviceMemory ?? 0) >= 8 && navigator.hardwareConcurrency >= 4)) return;
-  const saving = matchMedia('(prefers-reduced-data:reduce)');
+  if (!prepare || !pane) return;
+  const gate = desktop(lifetime, 'train');
+  if (!gate) return;
   let spent = false;
   listeners(lifetime)(pane, 'pointerenter', (event) => {
     if (
@@ -57,29 +42,17 @@ function intent(
       event.pointerType !== 'mouse' ||
       !event.isTrusted ||
       event.buttons ||
-      !media.matches
+      !gate.media.matches
     )
       return;
-    const owner = new AbortController();
-    const { signal } = owner;
-    const on = listeners(signal);
-    const stop = () => {
-      owner.abort();
-    };
+    const { owner, signal, on, stop } = gate.claim();
     const eligible = () =>
-      media.matches &&
       !signal.aborted &&
-      !document.hidden &&
-      document.hasFocus() &&
-      !document.querySelector('dialog[open],body.motion-off') &&
-      !saving.matches &&
-      !connection?.saveData &&
-      (!connection?.effectiveType || connection.effectiveType === '4g') &&
+      gate.available() &&
       [1, 1.25, 2].includes(devicePixelRatio) &&
       (devicePixelRatio !== 2 || innerWidth * innerHeight <= 600000) &&
       !button.dataset.found &&
       pane.matches(':hover');
-    const expiry = window.setTimeout(stop, 6400);
     const timer = window.setTimeout(() => {
       if (!eligible()) {
         stop();
@@ -105,19 +78,9 @@ function intent(
         })
         .catch(stop);
     }, 450);
-    onAbort(lifetime, stop);
     onAbort(signal, () => {
       clearTimeout(timer);
-      clearTimeout(expiry);
-      lifetime.removeEventListener('abort', stop);
     });
-    for (const type of ['pagehide', 'blur', 'resize', 'keydown'] as const)
-      on(window, type, stop);
-    on(window, 'scroll', stop, { capture: true });
-    on(document, 'visibilitychange', stop);
-    on(media, 'change', stop);
-    on(saving, 'change', stop);
-    if (connection instanceof EventTarget) on(connection, 'change', stop);
     on(dialog, 'close', stop);
     on(pane, 'pointerleave', () => {
       if (!dialog.open) stop();
