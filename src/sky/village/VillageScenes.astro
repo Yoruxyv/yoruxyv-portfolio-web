@@ -5,6 +5,7 @@
 import { pageLanguage } from '@/i18n/index';
 import { sceneContent, sceneNames } from '@/sky/build/scene-content';
 import Meteor from '@/sky/painting/Meteor.astro';
+import VisitorSample from './VisitorSample.astro';
 import atlas from '@/sky/atlas/atlas.css?url&no-inline';
 import train from '@/sky/train/train.css?url&no-inline';
 import wind from '@/sky/wind/wind.css?url&no-inline';
@@ -70,4 +71,5 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   </dialog>
 ))}
 <Meteor />
+<VisitorSample />
 <span class="sr-only" style="top: 0" role="status" data-nursery-sky></span>

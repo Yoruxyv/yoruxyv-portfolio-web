@@ -22,6 +22,7 @@ const pageModules = [
   'src/sky/core/memories.ts',
   'src/sky/night/night.ts',
   'src/sky/experience/experience-loader.ts',
+  'src/sky/experience/preparation.ts',
   'src/sky/experience/journey.ts',
   'src/sky/painting/painting.ts',
   'src/sky/core/preference.ts',
@@ -122,18 +123,18 @@ export const modules = new Map<string, string>([
   ...nurseryModules.map((id) => [id, 'nursery'] as const),
 ]);
 
-// Only authored evidence and the ordinary meteor may use inert templates.
+// Only authored evidence, the ordinary meteor and the masked Visitor sample may use inert templates.
 // Review serialized content for each locale before updating these locks.
 export const templates = {
   authored: {
-    'index.html': 'e388c974368e92a8c573ac6659cf44d5c99aa172d7b842b96c1921879661b32a',
-    'id/index.html': '28d9dc5294e2ac5d6fd885e9a9b43587c342891e25bdfdd80e958dccdd5f9d8e',
-    'zh/index.html': '1366375ad4b1d12c442d9288e8af5ab1439318214ffd5a07a30341a072be45d8',
+    'index.html': '42edc69598488afce49e49709972e4f75c760ead2461bbea69def5e6e0a669a5',
+    'id/index.html': 'db202afffaa58b95a17ff6987d765de8352ed52efb7a47eca57f93361e60e318',
+    'zh/index.html': '5250046017dadd5d096ac57ac40c207979d22ae4afedb104d5d744ac24657345',
   },
   fixture: {
-    'index.html': '3fffc4a5358ea7b434114a8f8e642e987d8496d8cb36dc7296e6a18727cc7f97',
-    'id/index.html': '6c967d9544a9c935fc9fa81cebcb4541b3b36770a7cecfd5a0d337858760273d',
-    'zh/index.html': '0f6242ddffc29e141cee02bfdd76c42fb08b511045f361d266194b3bacc9b253',
+    'index.html': 'a12f361021b74b7fa9f7a94c488ebed6b5ac5e3a770023fd0b596bb792aeffe6',
+    'id/index.html': '340fb3fa344e11c148b38cb0876efe61a99dee1199d6fe328553615739186a8b',
+    'zh/index.html': '0be3b836e21c656dd0eda89052d362c90b2a2237549d410fd14537e1e9b9e29d',
   },
 };
 

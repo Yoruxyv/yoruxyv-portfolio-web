@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { clickVillageWindow } from './village-window';
 
 // Track the actual animation, including restarts, even when a frame is missed.
@@ -127,6 +127,42 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
   );
 }
 
+async function expectVisitorDetails(scene: Locator, paced: boolean) {
+  const details = await scene.evaluate((root) => {
+    const style = (selector: string, pseudo?: string) => {
+      const node = root.querySelector(selector);
+      if (!node) throw Error('Missing Visitor detail ' + selector);
+      return getComputedStyle(node, pseudo);
+    };
+    const delay = (selector: string, pseudo?: string) => {
+      const item = style(selector, pseudo);
+      return item.animationName === 'visitor-enter'
+        ? Math.round(parseFloat(item.animationDelay) * 1000)
+        : 0;
+    };
+    return {
+      title: delay('h2'),
+      ornament: delay('h2', '::before'),
+      firstBook: delay('.visitor-book'),
+      nextBook: delay('.visitor-book + .visitor-book'),
+      tail: delay('#mv-swish'),
+      light: delay('#mv-rim'),
+      eyes: Array.from(root.querySelectorAll('#mv-gaze use'), (eye) =>
+        getComputedStyle(eye).getPropertyValue('--visitor-eye').trim(),
+      ),
+    };
+  });
+  expect(details).toEqual({
+    title: paced ? 117 : 0,
+    ornament: paced ? 136 : 0,
+    firstBook: 0,
+    nextBook: paced ? 340 : 0,
+    tail: paced ? 807 : 0,
+    light: paced ? 848 : 0,
+    eyes: paced ? ['visitor-enter', 'visitor-enter'] : ['', ''],
+  });
+}
+
 for (const [name, elapsed, touch, paced] of [
   ['early desktop', 40, false, true],
   ['desktop skip', 40, false, true],
@@ -176,6 +212,7 @@ for (const [name, elapsed, touch, paced] of [
       const scene = dialog.locator('[data-visitor]');
       const room = scene.locator('.visitor-room');
       await expect(scene).toHaveAttribute('inert', '');
+      await expectVisitorDetails(scene, paced);
       const shadow = await dialog.evaluate((el) => getComputedStyle(el).boxShadow);
       const stages = await scene.evaluate((root) =>
         [
@@ -235,6 +272,7 @@ for (const [name, elapsed, touch, paced] of [
         await page.clock.runFor(400);
       }
       await expect(scene).not.toHaveAttribute('inert');
+      await expectVisitorDetails(scene, false);
       await expect(room).toHaveCSS('will-change', 'auto');
       await expect(room).toHaveCSS('transform', 'none');
       await expect(room).toHaveCSS('animation-name', 'none');

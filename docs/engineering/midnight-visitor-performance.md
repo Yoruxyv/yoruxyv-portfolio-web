@@ -6,6 +6,8 @@ The approved desktop schedule is **4190**. It splits the first SVG paints while 
 
 The numbers identify local release builds. **4188** is merged main, **4189** is the first schedule and **4190** is the [revised room layer schedule](#room-layers-and-the-first-second-of-interaction). Each comparison used its own fresh browser processes. Compare builds within each series.
 
+Later studies cover the [4191 paint schedule](midnight-visitor-continuity.md) and [graphics preparation in 4192 through 4196](midnight-visitor-preparation.md). The results below describe the original 4190 release.
+
 ## First study of 4189 against merged main
 
 The longest gap during the first fairy flight fell in all 12 immediate desktop pairs. The median fell from **181 to 76 ms**. The largest benefit came during the rise and crossing. The browser still held some frames for several refresh periods. The median number of opening gaps longer than 50 ms rose from five to seven, while their total time beyond 50 ms fell from 410 to 87 ms. Controls took about 1.48 seconds to become usable on both builds.
