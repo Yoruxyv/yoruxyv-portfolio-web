@@ -83,6 +83,11 @@ describe('static translation catalogs', () => {
     expect(localeFromPath('/id/', '/id/')).toBe('en');
     expect(localePath('/work/', 'zh-Hans')).toBe('/work/zh/');
     expect(localePath('/', 'en')).toBe('/');
+    for (const base of ['/', '/work', '/work/']) {
+      for (const locale of languages) {
+        expect(localeFromPath(localePath(base, locale), base)).toBe(locale);
+      }
+    }
   });
 
   it('keeps interpolated data inert and reads browser placeholders without evaluating them', () => {
