@@ -100,3 +100,30 @@ for (const [locale, path, label] of [
     expect(report.violations).toEqual([]);
   });
 }
+
+test('hero, project and footer controls retain their spacing across 580px', async ({
+  page,
+}) => {
+  await page.goto('./');
+  for (const width of [580, 581]) {
+    const small = width === 580;
+    await page.setViewportSize({ width, height: 800 });
+    const hero = page.locator('.hero-actions');
+    await expect(hero).toHaveCSS('align-items', 'center');
+    await expect(hero.locator('.text-link').first()).toHaveCSS(
+      'padding-top',
+      small ? '12px' : '9px',
+    );
+    const actions = page.locator('.project-actions').first();
+    await expect(actions).toHaveCSS('gap', '16px');
+    const trigger = page.locator('.project-actions .studio-trigger').first();
+    await expect(trigger).toHaveCSS('min-height', '44px');
+    await expect(trigger).toHaveCSS('padding-left', small ? '14px' : '16px');
+    const links = page.locator('.site-footer .footer-links');
+    await expect(links).toHaveCSS('gap', small ? '9px' : '25px');
+    await expect(links.locator('.artwork-source')).toHaveCSS(
+      'max-width',
+      small ? '100%' : '72%',
+    );
+  }
+});

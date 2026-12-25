@@ -183,25 +183,12 @@
     background: #080e25e8;
     backdrop-filter: blur(14px);
   }
-}
-@media (max-width: 800px) {
   .site-footer .footer-links {
     width: 100%;
     justify-content: space-between;
   }
   .site-footer .artwork-source {
     max-width: 72%;
-  }
-}
-@media (max-width: 580px) {
-  .site-footer .footer-links {
-    gap: 19px;
-    align-items: start;
-  }
-  .site-footer .artwork-source {
-    max-width: 70%;
-    line-height: 1.8;
-    font-size: 10px;
   }
 }
 .motion-toggle {
@@ -356,6 +343,8 @@ body.motion-off .footer-to-top img {
   .site-footer .artwork-source {
     max-width: 100%;
     flex: 1 1 190px;
+    line-height: 1.8;
+    font-size: 10px;
   }
   .footer-to-top {
     flex: 0 0 auto;
