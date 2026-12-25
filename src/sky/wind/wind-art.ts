@@ -23,8 +23,8 @@ export function windArt(
     flick: 0,
     lit: 0,
   }));
-  let w = 1,
-    h = 1,
+  let w = 0,
+    h = 0,
     u = 1,
     now = 0,
     wind = 0,
@@ -62,19 +62,21 @@ export function windArt(
       x = max(1, Math.floor(width * ratio));
       y = max(1, Math.floor(height * ratio));
     }
-    if (width === w && height === h && canvas.width === x && canvas.height === y)
-      return false;
+    const sameLayout = width === w && height === h;
+    if (sameLayout && canvas.width === x && canvas.height === y) return;
+    canvas.width = x;
+    canvas.height = y;
+    c.setTransform(x / width, 0, 0, y / height, 0, 0);
+    // Bell targets, the reveal and particles all use CSS coordinates.
+    if (sameLayout) return 'backing';
     w = width;
     h = height;
     u = min(w, h) / 740;
-    canvas.width = x;
-    canvas.height = y;
-    c.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     const narrow = w / h < 0.8;
     for (const b of bells) layout(b, narrow);
     veil = 0;
     dust.length = 0;
-    return true;
+    return 'layout';
   }
   function layout(b: (typeof bells)[number], narrow: boolean) {
     const i = b.i;

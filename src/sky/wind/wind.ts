@@ -79,9 +79,12 @@ export function mount({ scene, signal, dialog, still, ink, control }: Visit) {
       '#portfolio-night-canvas, #living-painting',
     );
     for (const surface of backgrounds) available -= surface.width * surface.height;
-    if (!art.resize(available - sealCanvas.width * sealCanvas.height)) return;
-    cancel();
-    draw();
+    const change = art.resize(available - sealCanvas.width * sealCanvas.height);
+    if (!change) return;
+    if (change === 'layout') cancel();
+    // Repaint a cleared backing store without advancing or restarting a live sweep.
+    if (frame) art.paint(0, fixed());
+    else draw();
   }
   on(motion, 'click', () => {
     paused = !paused;

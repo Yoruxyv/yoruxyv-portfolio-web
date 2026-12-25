@@ -165,6 +165,100 @@ test('rapid continuous sweep and interrupted texture loading', async ({ page }) 
   }
 });
 
+test.describe('Wind on a high-density display', () => {
+  test.use({ viewport: { width: 800, height: 1440 }, deviceScaleFactor: 2 });
+
+  for (const reducedMotion of ['reduce', 'no-preference'] as const)
+    test(`a captured bell sweep survives background resizing and replacement (${reducedMotion})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto('./');
+      await entry(page);
+      await page.locator('.wind-sound').click();
+      const field = page.locator('.wind-field');
+      const hero = page.locator('#living-painting');
+      const stage = page.locator('[data-wind] > canvas');
+      const width = () => stage.evaluate((canvas: HTMLCanvasElement) => canvas.width);
+      const song = page.locator('.wind-song b');
+      const move = async (index: number) => {
+        const box = await field.getByRole('button').nth(index).boundingBox();
+        if (!box) throw new Error('Missing bell');
+        await page.mouse.move(box.x + box.width / 2, box.y + box.width / 3);
+      };
+      await field.evaluate((el) => {
+        el.addEventListener('gotpointercapture', (event) => {
+          if (event instanceof PointerEvent)
+            el.setAttribute('data-pointer', String(event.pointerId));
+        });
+      });
+      const captured = () =>
+        field.evaluate((el) =>
+          el.hasPointerCapture(Number(el.getAttribute('data-pointer'))),
+        );
+
+      // Switch between the software and hardware painting sizes while dragging.
+      await hero.evaluate((canvas: HTMLCanvasElement) => {
+        canvas.width = 640;
+        canvas.height = 511;
+      });
+      const original = await width();
+      const bounds = await field.boundingBox();
+      await move(0);
+      await page.mouse.down();
+      await move(1);
+      await expect(song).toHaveText('Rain with Cappuccino');
+      expect(await captured()).toBe(true);
+
+      await hero.evaluate((canvas: HTMLCanvasElement) => {
+        canvas.width = 1035;
+        canvas.height = 826;
+      });
+      await expect.poll(width).toBeLessThan(original);
+      expect(await field.boundingBox()).toEqual(bounds);
+      expect(await captured()).toBe(true);
+      // Retracing already struck bells must leave the last invitation unchanged.
+      await move(0);
+      await expect(song).toHaveText('Rain with Cappuccino');
+      await move(2);
+      await expect(song).toHaveText('Fireworks Beneath My Shoes');
+
+      await hero.evaluate((canvas) => {
+        const next = document.createElement('canvas');
+        next.id = canvas.id;
+        canvas.replaceWith(next);
+      });
+      await expect.poll(width).toBe(original);
+      expect(await field.boundingBox()).toEqual(bounds);
+      expect(await captured()).toBe(true);
+      await move(1);
+      await expect(song).toHaveText('Fireworks Beneath My Shoes');
+      await move(3);
+      await expect(song).toHaveText('Eat the Wind');
+      await move(4);
+      await expect(song).toHaveText('Ghost In A Flower');
+      await page.mouse.up();
+      await expect(song).toHaveText('Ghost In A Flower');
+      expect(await captured()).toBe(false);
+
+      // A new sweep starts cleanly, and a real field layout change still cancels it.
+      await move(0);
+      await page.mouse.down();
+      await expect(song).toHaveText('Spring Thief');
+      await move(1);
+      await expect(song).toHaveText('Rain with Cappuccino');
+      expect(await captured()).toBe(true);
+      await page.locator('#wind-dialog').evaluate((dialog) => {
+        dialog.style.width = '600px';
+      });
+      await expect.poll(captured).toBe(false);
+      expect(await field.boundingBox()).not.toEqual(bounds);
+      await move(4);
+      await page.mouse.up();
+      await expect(song).toHaveText('Rain with Cappuccino');
+    });
+});
+
 test('wind audio waits for a gesture, survives failed rain, and cancels pending weather', async ({
   page,
 }) => {
