@@ -11,14 +11,6 @@ import NurseryScene from '@/sky/nursery/NurseryScene.astro';
 import VisitorScene from '@/sky/visitor/VisitorScene.astro';
 import AtlasScene from '@/sky/atlas/AtlasScene.astro';
 
-const scenes = {
-  atlas: AtlasScene,
-  wind: WindScene,
-  train: TrainScene,
-  nursery: NurseryScene,
-  visitor: VisitorScene,
-  moonkeeper: MoonkeeperScene,
-};
 export const sceneNames = [
   'nursery',
   'visitor',
@@ -27,13 +19,24 @@ export const sceneNames = [
   'train',
   'atlas',
 ] as const;
+export type SceneName = (typeof sceneNames)[number];
+type SceneComponent = Parameters<AstroContainer['renderToString']>[0];
+
+const scenes = {
+  nursery: NurseryScene,
+  visitor: VisitorScene,
+  moonkeeper: MoonkeeperScene,
+  wind: WindScene,
+  train: TrainScene,
+  atlas: AtlasScene,
+} satisfies Record<SceneName, SceneComponent>;
 
 /**
  * Render the selected scene under its locale URL for static delivery.
  * Regenerate the endpoint and shell together after whitespace changes.
  * @returns Markup, a short URL fingerprint and full Fetch integrity metadata.
  */
-export async function sceneContent(name: keyof typeof scenes, locale: Locale) {
+export async function sceneContent(name: SceneName, locale: Locale) {
   const container = await AstroContainer.create();
   const request = new Request(
     new URL(localePath(import.meta.env.BASE_URL, locale), 'https://localhost'),
