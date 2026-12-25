@@ -88,11 +88,6 @@
   line-height: 1.13;
   margin-block: 15px 24px;
 }
-.about-copy h2 em {
-  font-family: var(--serif);
-  font-weight: 400;
-  color: #c0d2ff;
-}
 .about-copy > p:not(.eyebrow) {
   font-size: 16px;
   color: #b7c9e7;
@@ -189,36 +184,6 @@
 @media (max-width: 360px) {
   .about-copy h2 {
     font-size: 39px;
-  }
-}
-.about-copy h2 em {
-  color: #ddd2b7;
-}
-.about-copy {
-  position: relative;
-  isolation: isolate;
-}
-.about-copy::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -22px -18px;
-  background: radial-gradient(
-    ellipse at center,
-    #080e25db 0%,
-    #080e25b8 60%,
-    transparent 100%
-  );
-  pointer-events: none;
-}
-@media (max-width: 580px) {
-  .about-copy::before {
-    inset: -15px -8px;
-  }
-}
-@media print {
-  .about-copy::before {
-    display: none;
   }
 }
 

@@ -19,11 +19,6 @@
   line-height: 1.12;
   margin-top: 13px;
 }
-.contribution-intro h2 em {
-  font-family: var(--serif);
-  font-weight: 400;
-  color: #bed0ff;
-}
 .contribution-description {
   font-size: 16px;
   color: #b4c6e5;
@@ -493,20 +488,11 @@
     break-inside: avoid;
   }
 }
-.contribution-intro h2 em {
-  color: #ddd2b7;
-}
 .contribution-total strong {
   color: #e8dba9;
 }
 .ledger {
   background: rgba(7, 16, 40, 0.92);
-}
-.contribution-description {
-  position: relative;
-  text-shadow:
-    0 1px 11px #080e25,
-    0 1px 4px #080e25;
 }
 @media print {
   .ledger {
