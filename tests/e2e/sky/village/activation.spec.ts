@@ -4,6 +4,28 @@
 import { expect, test } from '@playwright/test';
 import { clickVillageWindow } from './village-window';
 
+test('each language ships the ordered village shells and their window controls', async ({
+  page,
+}) => {
+  for (const path of ['./', 'id/', 'zh/']) {
+    await page.goto(path);
+    const shells = page.locator('dialog[data-scene]');
+    const ids = await shells.evaluateAll((dialogs) =>
+      dialogs.map((dialog) => dialog.id),
+    );
+    expect(ids).toEqual([
+      'nursery-dialog',
+      'visitor-dialog',
+      'moonkeeper-dialog',
+      'wind-dialog',
+      'train-dialog',
+      'atlas-dialog',
+    ]);
+    for (const id of ids)
+      await expect(page.locator(`[aria-controls="${id}"]`)).toHaveCount(1);
+  }
+});
+
 for (const name of ['train', 'wind', 'moonkeeper']) {
   test(name + ' starts independent resources only on activation', async ({ page }) => {
     const gate = Promise.withResolvers<undefined>();

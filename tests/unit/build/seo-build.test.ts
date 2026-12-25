@@ -3,7 +3,7 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -191,6 +191,28 @@ it.each([
   },
   15_000,
 );
+
+it('pins the Train module under the deployment base on every release page', async () => {
+  const assets = join(output, 'release', '_astro');
+  const modules = (await readdir(assets)).filter((file) =>
+    /^train\.[\w-]+\.js$/.test(file),
+  );
+  expect(modules).toHaveLength(1);
+  const [module] = modules;
+  if (!module) throw new Error('Missing Train module');
+  const integrity = createHash('sha256')
+    .update(await readFile(join(assets, module)))
+    .digest('base64');
+  for (const file of ['index.html', 'id/index.html', 'zh/index.html']) {
+    const elements = nodes(parse(await readOutput('release', file)));
+    const shells = elements.filter((node) => attr(node, 'id') === 'train-dialog');
+    expect(shells).toHaveLength(1);
+    const [shell] = shells;
+    if (!shell) throw new Error('Missing Train shell in ' + file);
+    expect(attr(shell, 'data-prepare')).toBe('/work/_astro/' + module);
+    expect(attr(shell, 'data-prepare-integrity')).toBe('sha256-' + integrity);
+  }
+});
 
 it('offers corresponding source and licensing for the exact build revision', async () => {
   const elements = nodes(parse(await readOutput('release', 'index.html')));

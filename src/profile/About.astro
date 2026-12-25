@@ -294,6 +294,19 @@ const studying = profile.education.status === 'student';
     line-height: 20px;
   }
 
+  /* The selection fallback is appended to body by contact.browser.ts. */
+  .copy-selection {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+    font-size: 16px;
+  }
+
   .contact-status[data-copy-feedback='error'] {
     position: static;
     width: 100%;

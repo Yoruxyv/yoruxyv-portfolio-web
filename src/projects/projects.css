@@ -397,33 +397,6 @@
     break-inside: avoid;
   }
 }
-.project-copy {
-  position: relative;
-  isolation: isolate;
-}
-.project-copy::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -22px -18px;
-  background: radial-gradient(
-    ellipse at center,
-    #080e25db 0%,
-    #080e25b8 60%,
-    transparent 100%
-  );
-  pointer-events: none;
-}
-@media (max-width: 580px) {
-  .project-copy::before {
-    inset: -15px -8px;
-  }
-}
-@media print {
-  .project-copy::before {
-    display: none;
-  }
-}
 .project-actions {
   display: flex;
   align-items: center;

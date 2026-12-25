@@ -189,10 +189,12 @@ svg {
   font-weight: 500;
   margin-top: 12px;
 }
-.section-heading h2 em {
+.section-heading h2 em,
+.contribution-intro h2 em,
+.about-copy h2 em {
   font-family: var(--serif);
   font-weight: 400;
-  color: #bdcfff;
+  color: var(--heading-emphasis);
 }
 .section-heading > p {
   max-width: 335px;
@@ -353,14 +355,43 @@ body {
     radial-gradient(ellipse at 8% 25%, #15234a55, transparent 28%),
     radial-gradient(ellipse at 92% 76%, #19264a44, transparent 30%), #080e25;
 }
-.section-heading h2 em {
-  color: #ddd2b7;
-}
-.section-heading > p {
+.section-heading > p,
+.contribution-description {
   position: relative;
   text-shadow:
-    0 1px 11px #080e25,
-    0 1px 4px #080e25;
+    0 1px 11px var(--ink),
+    0 1px 4px var(--ink);
+}
+.project-copy,
+.about-copy {
+  position: relative;
+  isolation: isolate;
+}
+.project-copy::before,
+.about-copy::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -22px -18px;
+  background: radial-gradient(
+    ellipse at center,
+    #080e25db 0%,
+    #080e25b8 60%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+@media (max-width: 580px) {
+  .project-copy::before,
+  .about-copy::before {
+    inset: -15px -8px;
+  }
+}
+@media print {
+  .project-copy::before,
+  .about-copy::before {
+    display: none;
+  }
 }
 
 [hidden] {
