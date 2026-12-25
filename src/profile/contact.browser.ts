@@ -24,16 +24,20 @@ function copyWithSelection(value: string, label: string): boolean {
   }
 }
 
-async function copyEmail(value: string, label: string): Promise<boolean> {
+async function copyEmail(
+  value: string,
+  label: string,
+  signal: AbortSignal,
+): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(value);
     return true;
   } catch {
-    return copyWithSelection(value, label);
+    return !signal.aborted && copyWithSelection(value, label);
   }
 }
 
-/** Bind the rendered email and announce copy status. The page signal owns the timer. */
+/** The page owns clipboard fallback, copy feedback and its reset timer. */
 export function mountContact(signal: AbortSignal) {
   const button = document.querySelector<HTMLButtonElement>('button[data-copy-email]');
   const status = byId('contact-status');
@@ -44,13 +48,14 @@ export function mountContact(signal: AbortSignal) {
     'abort',
     () => {
       clearTimeout(timer);
+      button.removeAttribute('aria-busy');
     },
     { once: true },
   );
 
   const update = (copied: boolean) => {
-    button.removeAttribute('aria-busy');
     if (signal.aborted) return;
+    button.removeAttribute('aria-busy');
     button.dataset.copyState = copied ? 'copied' : 'idle';
     status.dataset.copyFeedback = copied ? 'success' : 'error';
     status.textContent =
@@ -69,7 +74,7 @@ export function mountContact(signal: AbortSignal) {
       if (button.getAttribute('aria-busy') === 'true') return;
       clearTimeout(timer);
       button.setAttribute('aria-busy', 'true');
-      copyEmail(email, button.dataset.selectionLabel ?? email)
+      copyEmail(email, button.dataset.selectionLabel ?? email, signal)
         .then(update)
         .catch(() => {
           update(false);
