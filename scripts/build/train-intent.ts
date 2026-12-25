@@ -6,6 +6,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
+import { localizedPages } from '#portfolio-site';
 
 /** Pin the optional fetch to the actual Train chunk before inventory capture.
  * The module import itself remains a literal edge in the client graph. */
@@ -24,7 +25,7 @@ export function trainIntent(): AstroIntegration {
         const hash = createHash('sha256')
           .update(readFileSync(join(assets, name)))
           .digest('base64');
-        for (const file of ['index.html', 'id/index.html', 'zh/index.html']) {
+        for (const { file } of localizedPages) {
           const page = join(root, file);
           const html = readFileSync(page, 'utf8');
           const target =

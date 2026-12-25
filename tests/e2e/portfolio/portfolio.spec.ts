@@ -85,6 +85,32 @@ for (const { id, card } of projectContent.projects.filter(
   });
 }
 
+test('archive filters keep their touch targets and leave the printed ledger clear', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const controls = page.locator('.archive-controls');
+  const first = controls.locator('[data-category]').first();
+  for (const [width, font, inset] of [
+    [320, 12, 11],
+    [360, 12, 11],
+    [580, 12, 11],
+    [581, 12, 12],
+    [800, 12, 12],
+    [801, 14, 15],
+    [1100, 14, 15],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(controls).toHaveCSS('display', 'flex');
+    await expect(first).toHaveCSS('min-height', '44px');
+    await expect(first).toHaveCSS('font-size', `${font}px`);
+    await expect(first).toHaveCSS('padding-inline-start', `${inset}px`);
+  }
+  await page.emulateMedia({ media: 'print' });
+  await expect(controls).toBeHidden();
+  await expect(page.locator('.ledger')).toBeVisible();
+});
+
 test('contribution filters and counts reconcile, including a reset', async ({
   page,
 }) => {

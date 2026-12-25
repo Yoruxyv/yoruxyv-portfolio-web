@@ -296,6 +296,21 @@ test('the built site supports narrow layouts, filtering, and Escape focus restor
   await expect(inspect).toBeFocused();
 });
 
+test('About keeps the profile above the biography through 850px', async ({ page }) => {
+  await page.goto('./');
+  const profile = page.locator('.about-grid > .profile');
+  for (const width of [849, 850, 851]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(profile).toHaveCSS('padding-top', width <= 850 ? '0px' : '30px');
+    const stacked = await profile.evaluate((item) => {
+      const bio = document.querySelector('.about-grid > .about-copy');
+      if (!bio) throw new Error('Missing biography');
+      return item.getBoundingClientRect().bottom <= bio.getBoundingClientRect().top;
+    });
+    expect(stacked).toBe(width <= 850);
+  }
+});
+
 test('denied clipboard access shows selectable text and returns keyboard focus', async ({
   page,
 }) => {
@@ -308,6 +323,8 @@ test('denied clipboard access shows selectable text and returns keyboard focus',
         const selection = document.activeElement;
         document.body.dataset.copyFallback = String(
           selection instanceof HTMLTextAreaElement &&
+            getComputedStyle(selection).position === 'fixed' &&
+            getComputedStyle(selection).opacity === '0' &&
             selection.selectionStart === 0 &&
             selection.selectionEnd === selection.value.length,
         );
@@ -326,6 +343,75 @@ test('denied clipboard access shows selectable text and returns keyboard focus',
   await expect(copy).toBeFocused();
   await expect(page.locator('.copy-selection')).toHaveCount(0);
 });
+
+for (const outcome of ['resolve', 'reject', 'resume'] as const) {
+  test(`pending clipboard write respects page lifetime on ${outcome}`, async ({
+    page,
+  }) => {
+    await page.goto('./');
+    const button = page.locator('button[data-copy-email]');
+    const result = await button.evaluate(async (copy, outcome) => {
+      if (!(copy instanceof HTMLButtonElement)) throw new Error('Missing copy button');
+      const pending = Promise.withResolvers<undefined>();
+      let writes = 0;
+      let fallbacks = 0;
+      let focusChanges = 0;
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: () => {
+            writes++;
+            return pending.promise;
+          },
+        },
+      });
+      Object.defineProperty(document, 'execCommand', {
+        value: () => {
+          fallbacks++;
+          return false;
+        },
+      });
+      copy.focus();
+      copy.click();
+      copy.click();
+      const busy = copy.getAttribute('aria-busy');
+      const persisted = outcome === 'resume';
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted }));
+      const afterHide = copy.getAttribute('aria-busy');
+      if (persisted)
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
+      document.addEventListener('focusin', () => {
+        focusChanges++;
+      });
+      if (outcome === 'reject') pending.reject(new Error('Late denial'));
+      else pending.resolve(undefined);
+      // Let both the write and its completion handler settle before observing the page.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return {
+        writes,
+        busy,
+        afterHide,
+        fallbacks,
+        focusChanges,
+        state: copy.dataset.copyState,
+      };
+    }, outcome);
+    expect(result).toEqual({
+      writes: 1,
+      busy: 'true',
+      afterHide: outcome === 'resume' ? 'true' : null,
+      fallbacks: 0,
+      focusChanges: 0,
+      state: outcome === 'resume' ? 'copied' : 'idle',
+    });
+    await expect(button).not.toHaveAttribute('aria-busy');
+    await expect(button).toBeFocused();
+    const status = page.locator('#contact-status');
+    if (outcome === 'resume') await expect(status).toHaveText('Email copied.');
+    await expect(status).toHaveText('');
+    await expect(status).toHaveAttribute('data-copy-feedback', 'idle');
+    await expect(button).toHaveAttribute('data-copy-state', 'idle');
+  });
+}
 
 test('responds to reduced-motion preference changes during a visit', async ({
   page,

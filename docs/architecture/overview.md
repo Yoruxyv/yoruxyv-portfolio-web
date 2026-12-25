@@ -50,7 +50,11 @@ The GitHub shared root owns the API client and atomic JSON publication. [Contrib
 
 [The ordered stylesheet entry](../../src/styles/portfolio.css) imports [semantic tokens](../../src/styles/tokens.css) and [base rules](../../src/styles/base.css) before feature styles. Cross-section selectors and shared typography belong in the base or layout styles. The hero composition, artwork, public archive, evidence and closing each own their responsive rules. About and Project styles are colocated with the components.
 
-Astro scopes the screenshot dialog and copy feedback where their controls are rendered. The `where` strategy keeps the scope marker from adding selector specificity. Keep JavaScript-managed attributes such as `data-copy-feedback`, `data-painting-renderer` and `aria-pressed` aligned with their styles and tests. Responsive, print and reduced-motion rules belong with their feature when they have a single owner.
+The [screenshot dialog](../../src/projects/Lightbox.astro) and [copy feedback](../../src/profile/About.astro) use `<style is:global>`. The timeline, localization preview and language menu do too. These rules participate in the initial cascade. The `where` scoping strategy does not isolate them. Check the emitted order before moving rules across files.
+
+[Studio styles](../../src/evidence/studio.css) own the evidence dialog, the visible story shelf rendered by [Contributions](../../src/contributions/Contributions.astro) and the shared `.studio-trigger`. [Projects](../../src/projects/projects.css) sets the trigger size inside project actions. Keep the shelf and trigger available before the dialog opens. The [localization preview](../../src/evidence/LocalizationPreview.astro) owns its example layout.
+
+Keep JavaScript-managed attributes such as `data-copy-feedback`, `data-painting-renderer` and `aria-pressed` aligned with their styles and tests. Responsive, print and reduced-motion rules belong with their feature when they have a single owner.
 
 Run `npm run style` for native CSS, Astro style blocks and static inline style attributes. The benchmark chart’s dynamic bar width is exercised through the rendered explorer. When changing the cascade, check breakpoint edges, print, reduced motion and interactive states in addition to the approved screenshots.
 
