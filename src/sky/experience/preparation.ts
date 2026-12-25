@@ -93,7 +93,10 @@ export function prepareVisitor(painting: Painting, lifetime: AbortSignal) {
     'webglcontextlost',
   ] as const)
     on(window, name, stop, { capture: true, passive: true });
-  on(window, 'pointermove', () => {
+  on(window, 'pointermove', (event) => {
+    // A moving mouse can otherwise postpone every slot until the pass expires.
+    // Presses still cancel synchronously, and only a painted frame can offer work.
+    if (event.pointerType === 'mouse' && event.buttons === 0) return;
     next = Math.max(next, performance.now() + 410);
   });
   // Mutate after this draw. The browser can pick it up at its next frame

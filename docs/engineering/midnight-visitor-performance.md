@@ -6,7 +6,7 @@ The approved desktop schedule is **4190**. It splits the first SVG paints while 
 
 The numbers identify local release builds. **4188** is merged main, **4189** is the first schedule and **4190** is the [revised room layer schedule](#room-layers-and-the-first-second-of-interaction). Each comparison used its own fresh browser processes. Compare builds within each series.
 
-Later studies cover the [4191 paint schedule](midnight-visitor-continuity.md) and [graphics preparation in 4192 through 4194](midnight-visitor-preparation.md). The results below describe the original 4190 release.
+Later studies cover the [4191 paint schedule](midnight-visitor-continuity.md) and [graphics preparation in 4192 through 4196](midnight-visitor-preparation.md). The results below describe the original 4190 release.
 
 ## First study of 4189 against merged main
 

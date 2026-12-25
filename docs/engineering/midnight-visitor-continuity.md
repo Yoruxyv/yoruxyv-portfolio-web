@@ -1,6 +1,6 @@
 # Midnight Visitor frame continuity
 
-This is the 4191 study. The [follow-up on 4192 through 4194](midnight-visitor-preparation.md) tests the masked graphics preparation proposed at the end of this report.
+This is the 4191 study. The [follow-up on 4192 through 4196](midnight-visitor-preparation.md) tests the masked graphics preparation proposed at the end of this report.
 
 24 December 2026 · **4191 is a local experiment. Keep 4190 in production.**
 

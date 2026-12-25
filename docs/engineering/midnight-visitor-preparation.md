@@ -1,6 +1,8 @@
 # Midnight Visitor graphics preparation
 
-**4194 is the approved rendering reference.** In the December 25 comparison it reduced the total number of prepared in-flight gaps over 50 ms from nine to four across twelve openings. Its sample used 53.9 and 62.3 MiB less peak private memory than 4192 in two matched measurements. The immediate opening still peaks near 69 ms, and one independent repeat showed a slower first fully presented response. This is a prepared-opening improvement with a bounded cost in the measured desktop sessions. There is no guarantee of uninterrupted motion.
+**4196 is the preferred performance candidate.** During [2.5 seconds of mouse movement](#first-glow-during-mouse-movement), all 12 passes completed on 4196 and none completed on 4194. The median worst gap from click through the first interactive second fell from 69.4 to 48.6 ms. Immediate activation still peaked near 69 ms. [Memory qualification](#memory-and-decision) includes a 157.6 MiB excess over 4191 on a fourth visit, above the 96 MiB limit.
+
+**4194 remains the approved rendering reference.** In the December 25 comparison with 4192 it reduced the total number of prepared in-flight gaps over 50 ms from nine to four across twelve openings. Its sample used 53.9 and 62.3 MiB less peak private memory than 4192 in two matched measurements. One independent repeat showed a slower first fully presented response. These results do not guarantee uninterrupted motion.
 
 The [4190 study](midnight-visitor-performance.md) covers the merged first opening. [4191](midnight-visitor-continuity.md) separates more of the concealed SVG paints. The owner preferred its cadence. These local builds share the 4191 scene schedule and load the same four resources on selection.
 
@@ -8,12 +10,13 @@ The [4190 study](midnight-visitor-performance.md) covers the merged first openin
 | ------- | ------------------------------ | ---------------------------------------------------- |
 | 4192    | 254 × 144, 15 steps            | Owner-approved visual and prepared-opening reference |
 | 4193    | Same files as 4192             | Fresh review of the approved build                   |
-| 4194    | 127 × 72, 13 steps, wall last  | Approved rendering reference and source build        |
+| 4194    | 127 × 72, 13 steps, wall last  | Approved rendering reference                         |
 | 4195    | 254 × 144, 13 steps, wall last | Larger experiment, preserved for comparison          |
+| 4196    | Same sample and order as 4194  | Allows idle work during ordinary mouse movement      |
 
 Only the dimensions of the masked sample differ between 4195 and 4194. Both retain the original visible resolution. Measurements in the December 24 sections below follow the **build** to its current port. Older logs use 4193 for the smaller sample on December 24 and then for the larger sample until the December 25 review. During review, 4193 serves the unchanged 4192 fixture. All 88 files matched byte for byte. Its numbers below come from 4192 and count only once.
 
-[Final qualification and outliers](#december-25-confirmation-of-the-approved-sample) · [Memory limits](#december-25-memory-qualification) · [Method](#method-and-reproducibility) · [Delivery](#delivery-and-ownership)
+[Mouse movement](#first-glow-during-mouse-movement) · [Memory decision](#memory-and-decision) · [4194 confirmation](#december-25-confirmation-of-the-approved-sample) · [Method](#method-and-reproducibility) · [Delivery](#delivery-and-ownership)
 
 ## Where the cost comes from
 
@@ -25,10 +28,12 @@ That pass also charged visitors who never selected the kitten. Two idle comparis
 
 ## What runs on a desktop
 
+4196 keeps the graphics work and visible scene from 4194. The [mouse movement follow-up](#first-glow-during-mouse-movement) changes one scheduling condition.
+
 - The initial page carries a [small inert template](../../src/sky/village/VisitorSample.astro). The [controller](../../src/sky/experience/preparation.ts) consumes its contents once. Without eligibility the page releases those nodes. There is no hidden room, extra canvas, extra WebGL context, speculative scene import or added timer on the activation path.
 - A fine hover pointer, normal motion and colors, width over 800 CSS pixels, height of at least 500, pixel ratio at most 1.25, at least 8 reported GiB of memory and eight logical processors are required. The connection must report 4G with no saving preference. Missing idle APIs, hidden or unfocused pages, open dialogs and hovering over Train prevent work. This is a conservative device filter. The page cannot inspect free GPU memory, power supply or driver load.
-- After load plus 260 ms, an actual [WebGL painting draw](../../src/sky/painting/painting.ts) can offer one idle slot. More than 2 ms must remain, with at least 78 ms between steps. Pointer motion pushes the next opportunity back 410 ms. There is no second frame loop or catch-up burst.
-- The [masked box](../../src/sky/village/preparation.css) measures 254 × 144 CSS pixels on 4195 and 127 × 72 on 4194. Thirteen steps cover the panel, wash, light primitives, grain, trim, sill, clipped lines, supports, books, strokes and finally the underlying radial background. Drawing the background last keeps the final two expensive operations on separate paints on the reference machine. Browser scheduling and cache reuse can differ.
+- After load plus 260 ms, an actual [WebGL painting draw](../../src/sky/painting/painting.ts) can offer one idle slot. More than 2 ms must remain, with at least 78 ms between steps. On 4194 every pointer move defers the next opportunity by at least 410 ms. On 4196 a mouse move with no buttons pressed leaves that opportunity intact. There is no second frame loop or catch-up burst.
+- The [masked box](../../src/sky/village/preparation.css) measures 127 × 72 CSS pixels on 4194 and 4196. Thirteen steps cover the panel, wash, light primitives, grain, trim, sill, clipped lines, supports, books, strokes and finally the underlying radial background. Drawing the background last keeps the final two expensive operations on separate paints on the reference machine. Browser scheduling and cache reuse can differ.
 - A press, click, key, focus change, wheel, scroll, lost context, page exit, visibility change, resize or change of the watched preferences cancels work. So does the 4.3 second deadline from initialization. The owner removes the sample, pending idle callback, expiry, listeners and painting hook. Browser caches have their own lifetimes. The common desktop checks and cleanup also serve Train, which keeps its separate trusted pane dwell, network rules and timeout.
 - The real 1,460 ms journey and 460 ms return are independent of preparation. The same four files are requested on selection. The mounted scene retains the 160 ms eligibility check and short fallback. The path, light keyframes, interaction, audio and live SVG geometry use the original inputs. There is no extension, forced wait or dependency on a successful pass.
 
@@ -163,7 +168,7 @@ All warm journeys lasted 460 ms. One candidate return had a 62.5 ms gap. No othe
 
 ## December 25 confirmation of the approved sample
 
-The final artistic and rendering reference is **4194**. The repository matches the smaller sample. The owner tested it after reviewing the other builds. Lock the visible artwork, 1,460 ms first flight, 460 ms return, concealed paint order and sample schedule to this reference. The personal review and measurements answer different questions. The owner perceived smooth motion. A cold process could still miss several presentations in a row.
+The owner chose **4194** for its visible artwork, 1,460 ms first flight, 460 ms return, concealed paint order and smaller sample. The personal review and measurements answer different questions. The owner perceived smooth motion. A cold process could still miss several presentations in a row.
 
 We captured 12 fresh matched triplets per activation time. The six permutations of the approved sample, the earlier reference and the large alternative each ran twice. All 72 first openings are included. The method below uses distinct full and partial presentation timestamps. The earlier reference was measured at 4192. Its copy on 4193 adds no observations. The tables give medians in milliseconds unless marked otherwise. Intervals use the difference in medians, **4194 minus the earlier reference**, from 12,000 resamples of whole matched sets. The largest 4195 sample is included to show what happened when only the masked dimensions increased.
 
@@ -310,3 +315,136 @@ The [page module manifest and template hashes](../../scripts/performance/perform
 These are comparable local builds of the smaller sample and its controls. The frozen 4194 release and its fresh rebuild matched on all 88 files. The local preview differs only by an indexing tag on the three HTML pages. In the release configuration with indexing at the edge, English initial text weighs 58,205 compressed bytes. The largest localized HTML payload is 27,299 of 28,672 bytes and the largest initial text payload is 59,461 of 61,440.
 
 Every visitor downloads the markup and controller. The following costs are for 4194. Relative to 4191, the English initial text grew by 1,763 compressed bytes, including 446 bytes of JavaScript. Relative to 4192, the change saves 300 compressed bytes of text, including 17 bytes of JavaScript. The decoded JS margin recovered 326 bytes and compressed JS has 202 bytes free. Both margins remain tight.
+
+## First glow during mouse movement
+
+The same 4194 build can feel different depending on what happens before the click. A steady stream of mouse moves resets the 410 ms quiet period until the visitor presses the button or the 4.3 second preparation window expires. A stationary pointer usually allows the whole sample to run. Neither pattern explains every interruption. The original personal review did not include a trace of that visit.
+
+The experiment changes only the [pointer movement handler](../../src/sky/experience/preparation.ts). A mouse moving with no buttons down leaves the next idle slot intact. Pen, touch, drag and unidentified input keep the 410 ms postponement. Press, scroll, focus loss, Train exclusion and all other eligibility and disposal rules remain in force. The 260 ms startup guard, 78 ms spacing, real WebGL draw, idle deadline and one-pass limit still apply. Spare CPU time cannot guarantee spare GPU time.
+
+If a press interrupts the pass, the existing owner synchronously releases the invisible sample and cancels future callbacks. The browser can reuse graphics programs that it has already initialized. No graphics handle, extra scene or hidden sample survives under application ownership. Waiting for the remaining work would delay the click. Keeping the sample attached would add resource overlap without guaranteeing cache reuse.
+
+### Matched results
+
+Use the [same release build, hardware and presentation method](#method-and-reproducibility) as above. Compare frozen 4194 at `d29695f` with 4196, a separate release containing the mouse movement change. Run 12 independent pairs per scenario, six starts per order, one fresh visible Chrome process per arm. In each cell the first value is 4194 and the second is 4196. Times are medians in milliseconds. A completed pass means all 13 groups were submitted and the sample was removed before the press. It does not measure completion on the GPU.
+
+| Scenario                             | Completed out of 12 | First full response | Peak in 200 ms from click | Peak in 200 ms from animation start | Flight peak | Complete peak |
+| ------------------------------------ | ------------------: | ------------------: | ------------------------: | ----------------------------------: | ----------: | ------------: |
+| Immediate after WebGL readiness      |               0 / 0 |         74.8 / 71.6 |               55.6 / 62.2 |                         41.7 / 48.5 | 69.4 / 69.4 |   69.4 / 69.4 |
+| Quick approach after visible content |               0 / 0 |         66.3 / 59.3 |               62.5 / 59.0 |                         48.6 / 41.6 | 62.5 / 62.5 |   67.9 / 62.5 |
+| Continuous mouse travel, 2.5 s       |              0 / 12 |         53.5 / 41.8 |               41.7 / 27.8 |                         41.7 / 27.8 | 69.4 / 48.6 |   69.4 / 48.6 |
+| Stationary, 5 s                      |             12 / 12 |         54.7 / 53.4 |               54.1 / 53.4 |                         34.7 / 34.8 | 48.6 / 48.7 |   54.2 / 53.4 |
+
+| Across 12 trials        | Click-window gaps over 50 ms | Flight gaps over 50 ms | Complete gaps over 50 ms | Total excess over 50 ms | Worst complete gap |
+| ----------------------- | ---------------------------: | ---------------------: | -----------------------: | ----------------------: | -----------------: |
+| Immediate               |                      10 / 10 |                17 / 21 |                  27 / 30 |           336.5 / 383.3 |        76.4 / 76.5 |
+| Quick approach          |                        9 / 9 |                22 / 21 |                  29 / 29 |           367.9 / 701.8 |       76.2 / 159.7 |
+| Continuous mouse travel |                        0 / 0 |                 15 / 3 |                   15 / 3 |           243.1 / 113.9 |       83.3 / 118.0 |
+| Stationary              |                       9 / 11 |                  2 / 2 |                  11 / 13 |             58.5 / 64.2 |        63.3 / 69.4 |
+
+Start mouse travel after WebGL readiness. Move at about 60 events per second across the painted sky, then approach the pane during the last 23% of the path. For the quick approach, begin the same path as soon as Chrome reports first contentful paint and travel for 280 ms. The actual median click occurred 521 and 515 ms after the reported paint timestamp. The immediate click used the first opportunity after detecting the ready renderer, about 383 and 381 ms after paint. Test delays model the visitor, with no application delay. An earlier diagnostic that clicked immediately after the load event ran 150–241 ms before visible content in all four trials. It is a separate startup stress case.
+
+The first full response requires a completely presented frame whose sequence began after the click. The gap measures include partial presentations and clip intervals at the window boundaries. Neither establishes the exact first changed pixel. Count all pauses above the threshold, including those on both sides of the start of motion. The complete window runs continuously through the first second after reveal and unlock.
+
+During continuous movement the median complete peak fell by 20.8 ms (nominal 95% paired bootstrap interval −24.3 to −17.3). The initial glow peak fell by 13.9 ms (−20.8 to −10.4). The first fully presented response fell by 11.7 ms (−17.4 to −5.6). Use 12,000 resamples of complete pairs and compute the difference of medians within each resample. Ten flights with a gap above 50 ms became two. Eleven of twelve complete peaks improved. The largest experimental interruption was still 118 ms. Across the other three scenarios the complete peak intervals all included zero.
+
+The main benefit requires time before activation. Under continuous movement the median number of graphics program stores during the opening fell from 76.5 to 68, even though the sample was gone at least 1.16 seconds before the click. Median raster flush overlap during the first 200 ms of motion fell from 116.5 to 88.2 ms. The cost before activation rose from 87.8 to 211.7 ms of flush overlap across the sweep. The pre-click median peak was 34.8 ms on both builds, with no pre-click gap over 50 ms. Median p95 mouse delivery was 7.0 and 6.9 ms. This work can occur even if the visitor never opens the kitten.
+
+The same sweep had usable controls at 1,477.8 and 1,478.0 ms. The first interactive second peaked at 20.9 and 27.8 ms (change interval −3.5 to +6.9). First pointer delivery was 5.8 and 5.9 ms. On immediate clicks it was 2.8 and 6.1 ms (change interval −0.2 to +5.3). The immediate click still had a median of 79 program stores on both builds. The quick approach usually reached the panel and wash, before the light samples at steps three through five. A single experimental trial with a 159.7 ms interruption drove much of its cumulative excess. Excluding that pair solely as a sensitivity check gives 332.8 and 234.7 ms. The full comparison retains it.
+
+An interrupted preliminary series included a 363.3 ms gap on 4194 with delays already present before the click. The resource guard stopped that series. A separate WebGL readiness timeout during the matched series left one unpaired experimental sweep. The trial and failure were retained separately and a fresh full pair replaced the missing comparison. Additional physical cursor input occurred in some trials. Removing entire pairs with extra movement did not reverse the direction of the sweep result. The sample is too small to establish the rate of rare interruptions.
+
+### Quick approach outlier
+
+The 159.7 ms gap started 826.7 ms after the click, during the crossing. The last local response arrived by +15.3 ms, the scene was ready at +41.3 ms and the sample had already been removed before the click. Chrome recorded 23 dropped sequences during the gap. One GPU-process `DXGISwapChainImageBacking::Present` call overlapped 143.3 ms of it with 0.7 ms of thread CPU time. A wait or descheduling is plausible. The trace cannot identify the reason. The longest such call in the paired 4194 opening took 22.6 ms.
+
+The first 69.7 ms of the same opening showed a different pattern. Raster flushes occupied 32.8 ms and there were four graphics program stores. Across all nine gaps over 50 ms in this visit, raster flushes overlapped 685.5 ms of 917.0 ms. No extra pointer movement, focus loss or page long task was observed in flight. A presentation call alone does not explain the entire slow visit.
+
+Four more independent pairs repeated the 280 ms approach, starting each build first twice. Keep this small confirmation separate from the 12 primary pairs. The GPU check before the block passed. Immediately afterward Chrome 3D activity reached 11% and returned to 8% at the next check. The checks cannot rule out short bursts of contention.
+
+| Quick approach repeat           |    4194 |    4196 |
+| ------------------------------- | ------: | ------: |
+| Median peak before click (ms)   |   163.2 |   172.5 |
+| Median first full response (ms) |    62.0 |    79.6 |
+| Median complete peak (ms)       |    69.4 |    70.1 |
+| Complete gaps over 50 ms        |      17 |      11 |
+| Summed excess above 50 ms (ms)  |   211.1 |   441.0 |
+| Worst complete gap (ms)         |    83.3 |   249.9 |
+| Median usable controls (ms)     | 1,481.6 | 1,484.9 |
+
+The 249.9 ms interruption began at +777.5 ms. It included 35 dropped sequences, 56.1 ms of raster flushes and 186.7 ms in presentation calls. The longest such call began at +839.0 ms and lasted 184.6 ms with 0.9 ms of thread CPU time. A separate 152.8 ms gap at +1,069.1 ms included 147.6 ms of raster flushes. The sample was removed 1.6 ms before click, all files arrived by +19.7 ms and the scene was ready at +49.9 ms.
+
+In both severe 4196 cases the longest call started around +840 ms, near the [concealed kitten paint](../../src/sky/visitor/visitor.css). Both had reached the first two sample groups. The timing alone cannot attribute the wait to the kitten, earlier preparation or a driver. Among the 16 quick openings per build, two on 4196 and none on 4194 exceeded 100 ms. The median longest presentation call was 38.9 versus 38.6 ms. The quick-click results leave a risk of rare, materially worse pauses even though the primary median improved.
+
+For comparison, the longest in-flight presentation call across the other 72 primary traces, covering immediate activation, continuous movement and stationary dwell on both builds, lasted 54.5 ms. This comparison uses GPU-process calls beginning between click and the end of the flight. A frame can also wait for rasterization or other work outside those calls.
+
+### Scheduling alternatives and cross-checks
+
+In the 81 trials that started a pass, the first group was unmasked 556–690 ms after load. Removing just the 260 ms wait left one step available on both sides of two immediate pairs. Waiting for the existing WebGL draw was the stronger condition on this machine. In all 96 primary trials the last local scene response finished within 20 ms of the click and the 160 ms mount check admitted the paced schedule. These timings do not establish the state of a hosted visit.
+
+The following screens used two pairs per case and do not qualify a release on their own.
+
+- A separate experiment offered one extra idle callback when Chrome reported first contentful paint. The quick approach advanced from two steps to three, but long complete-opening gaps rose from two to six and the median complete peak rose from 53.7 to 66 ms. Immediate clicks advanced from one step to two with the same 66 ms median peak. Keep the existing startup gate.
+- Putting the wisp and kindle first in the hidden sample cut the median first full response from 74.7 to 60 ms on the quick approach. The glow peak barely moved (45.2 to 45.0 ms), and each build still had five long complete-opening gaps across those two trials. Moving the arch and book strokes earlier also gave inconsistent results during 850 ms of movement. Keep the original order.
+- With that order and the mouse rule alone, a continuous 850 ms approach reached ten steps versus one on 4194. First full response fell from 65.9 to 39.6 ms. A 3.2 second approach with two pauses reached 13 steps versus five and the complete peak fell from 66 to 48.6 ms. These cases illustrate why partial progress can matter even when preparation does not finish.
+- Return flights peaked at 20.8 and 20.9 ms and used the 460 ms clock. Both emulated phone pairs skipped preparation and pacing, with six complete gaps over 50 ms per opening. Complete peaks were 173.6 and 180.6 ms. This is a fallback check on a throttled desktop, with no claim of a mobile speedup.
+
+For the first flight the duration was always 1,460 ms. At 19 timeline positions on each of the desktop, high-density and touch layouts, all 57 scene and trajectory comparisons matched. Fifty-one image pairs matched exactly. Five differed by one channel level in at most 37 pixels. At 550 ms after landing one high-density reference differed in 320,964 pixels. The experimental image matched the archived 4194 release byte for byte. Both builds matched again at 1,210 ms. Four independent captures at 550 ms and a second reading of each held pose all matched the archive. This supports transient capture variation. Both builds disable the sample at this density.
+
+The source build passed the delivery contract without changing limits. Initial JavaScript costs 40,677 decoded and 15,159 Brotli bytes, leaving 283 and 201 bytes respectively. The largest localized initial text costs 59,449 of 61,440 compressed bytes. The visible assets and deferred code match 4194 after accounting for generated names and integrity references. The only executable change is the mouse check. The experiment makes no new network request and adds no allocation to the activation path.
+
+### Memory and decision
+
+Repeat the [private-memory protocol](#december-25-memory-qualification) against 4191, with ordinary mouse movement during preparation. For interrupted preparation, move for 710 ms, approach the pane for 135 ms and scroll. For a complete pass, move for about 1.24 s, then wait until the sample has been released. Align the 4191 control at 1,360 ms. Run each case in both orders. Follow each completed pass with four activations. Include the dismissal interval in each peak. Compare the unrounded sums over the browser, renderer and GPU processes. The table gives maximum paired changes in MiB, with the 30 and 60 second dismissal readings taken after the fourth visit.
+
+| Case                             |      Peak | 10 seconds | 30 seconds | 60 seconds |
+| -------------------------------- | --------: | ---------: | ---------: | ---------: |
+| Hard limits and 60-second target |        96 |         32 |         20 |         10 |
+| Completed preparation            |      55.9 |       11.1 |       18.5 |        9.9 |
+| Interrupted preparation          |      10.9 |        4.7 |        5.0 |        4.4 |
+| Eight visits                     | **157.6** |       27.1 |        3.0 |        3.0 |
+
+On the fourth visit in the first order, the experiment peaked at 1,047.6 MiB against 890.0 MiB. The GPU process accounted for 155.8 MiB of the 157.6 MiB difference. Forty-nine consecutive samples over about four seconds exceeded the control peak plus 96 MiB. The difference between peaks before dismissal alone was 118.9 MiB. Correcting for the blank page still left a 154.4 MiB peak difference. One corrected preparation reading at 60 seconds was 12.0 MiB, above the 10 MiB target.
+
+Reversing the order gave a fourth-visit difference of 14.7 MiB. Across the eight visits the median peak difference was 43.0 MiB. Comparing session maxima instead would give +44.3 and −1.5 MiB, hiding the individual failure. The experiment finished both sessions with 161 listeners, 5,062 nodes and 2.8 MiB of collected JavaScript heap. Neither four-visit sequence showed sustained growth. This does not rule out a longer-term leak or identify a particular driver allocation. The sample was released before the first visit and never re-created on the later visits.
+
+### Matched memory follow-up
+
+The two original fourth visits to **the same 4191 control** peaked at 890.0 and 988.4 MiB. That 98.4 MiB change included a 100.1 MiB increase in GPU-process memory. The corresponding 4196 peaks fell from 1,047.6 to 1,003.1 MiB. Both sides contributed to the swing from +157.6 to +14.7 MiB. The control has no graphics sample or pointer scheduling rule. This demonstrates variability in the existing render path. It cannot establish which native allocation changed or exclude an effect from preparation.
+
+For a direct comparison, rotate the launch order through 4191, 4194 and 4196, then 4194, 4196 and 4191, then 4196, 4191 and 4194. Use the same hardware checks and a fresh browser for each build. After WebGL readiness, move the cursor across the sky for 1.24 seconds. Use the same recovery checkpoints as above. Schedule the first click 64.3 seconds after readiness for every build so the slower preparation also gets a full minute after removal. This wait belongs exclusively to the measurement. Open for 2.15 seconds on the first visit and 1.25 seconds on each return, dismiss with Escape and verify focus and cleanup before continuing.
+
+Each cell below is the largest **paired difference** in MiB for that checkpoint. The first four rows use the agreed 4191 baseline. The last two isolate the difference between the two mouse policies. The three launches per build provide three independent sessions, with four correlated visits in each.
+
+| Fresh comparison               | Peak |     10 s | 30 s | 60 s |
+| ------------------------------ | ---: | -------: | ---: | ---: |
+| 4196 minus 4191, preparation   | 57.7 |     12.1 | 10.5 | 10.8 |
+| 4196 minus 4191, twelve visits | 73.1 |     12.2 |  1.9 |  2.2 |
+| 4194 minus 4191, preparation   | 54.5 |     11.7 | 18.2 | 16.9 |
+| 4194 minus 4191, twelve visits | 92.8 | **44.3** | 11.6 | 11.6 |
+| 4196 minus 4194, preparation   |  6.6 |      2.0 |  2.0 |  1.2 |
+| 4196 minus 4194, twelve visits | 20.7 |     19.7 |  1.2 | −0.4 |
+
+The first set included extra pointer movement on 4191 and 4194 and a key event on 4194 after preparation. In this set 4194 retained 421.7 MiB ten seconds after its first dismissal against 377.3 MiB on 4191. Keep that hard-limit failure, even though the input differed. The other two sets had no additional input between the scripted mouse travel and the first click. Neither repeated this failure. The three 4196 preparation readings at 60 seconds were +10.8, +3.6 and +10.7 MiB against the 10 MiB target.
+
+Across the 12 matched visits, 4196 peaks ranged from 68.0 MiB below to 73.1 MiB above 4191, with a median difference of +3.4 MiB. Relative to 4194 the range was −92.5 to +20.7 MiB with a median of −1.8 MiB. Resampling entire sets of three browsers, including all four visits together, gives descriptive 95% percentile intervals of [+2.4, +6.5] and [−23.6, +1.4] respectively. With only three independent sets these intervals cannot characterize rare failures. The fourth-visit differences against 4191 were +6.2, +2.3 and +73.1 MiB. In that last pair, the GPU process accounted for +74.0 MiB at the two total peaks.
+
+The 4196 pass finished 1,217–1,244 ms after readiness. The 4194 pass finished after 2,654–2,667 ms. Every pass ran once, each document loaded four scene resources only after selection and every dismissal restored focus. The final collected 4196 heaps measured 2.7–2.8 MiB with 5,062 nodes and 168 listeners, including seven measurement listeners. In one 4196 session and one 4191 session extra nodes remained at the first ten-second reading and cleared by the second. No sustained growth appeared in these four-visit sessions.
+
+**4196 is approved for hosted review. Production approval remains open.** The 157.6 MiB peak did not recur in 12 new visits. It remains one hard-limit failure in the 20 measured 4196 visits across the two protocols. The data show substantial browser-managed variability, with no demonstrated accumulating sample or repeatable peak increase caused by the mouse rule. The 96 MiB peak, 32 MiB at ten seconds, 20 MiB at thirty seconds and 10 MiB target at one minute remain unchanged. No historical exception has been granted. The additional ten-second failure on 4194 also matters when considering the fallback.
+
+### Local verification for hosted review
+
+The release build matched all 88 files of the approved 4196 preview. The only executable difference from 4194 is the pointer rule. The [preparation unit tests](../../tests/unit/sky/preparation.test.ts) cover idle timing and cancellation. The [browser cancellation check](../../tests/e2e/sky/village/preparation.spec.ts) supplies eligible device values and idle time so the test can exercise cleanup on a software renderer. The [release procedure](../operations/verification-and-release.md) documents the separate browser, fixture and hosted environments.
+
+| Check                  | Local result                                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source and coverage    | All 494 tests in 35 files passed. Formatting, schema, imports, boundaries, lint, styles and type checks passed with one existing deprecation hint. |
+| Release                | Static links, assets and delivery limits passed using checked-in content. No budget changed.                                                       |
+| Production browsers    | 240 Chromium, 57 Firefox and 63 WebKit cases passed, including keyboard, accessibility, reduced motion, touch, cancellation and recovery.          |
+| Separate browser cases | Full Chrome passed back/forward restoration. Firefox and WebKit intentionally skip that case. Both frozen benchmark cases passed.                  |
+| Visual regression      | Eight Windows checks passed against the existing references. The pinned Linux comparison runs separately in CI.                                    |
+| Lighthouse             | Five measured runs per profile averaged 100 desktop and 98.4 mobile. Accessibility scored 100 throughout.                                          |
+| Security               | The lockfile audit found no vulnerabilities. Workflow lint with ShellCheck and both Gitleaks scans passed.                                         |
+
+The fixture launcher initially failed during module discovery. Both unchanged tests passed with the ES module configuration. The system npm installation failed to load its own dependency before starting the audit. The user-installed npm completed the audit with the same lockfile and severity threshold. These checks do not measure presentation continuity or waive the memory criteria.

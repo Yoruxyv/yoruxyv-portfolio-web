@@ -103,6 +103,60 @@ it('takes at most one idle slot after a draw and releases the final sample', () 
   expect(vi.getTimerCount()).toBe(0);
 });
 
+function move(pointerType: string, buttons: number) {
+  window.dispatchEvent(
+    Object.assign(new Event('pointermove'), { pointerType, buttons }),
+  );
+}
+
+it('permits idle progress during mouse travel without bypassing either draw deadline', () => {
+  const s = setup();
+  for (let i = 0; i < 16; i++) {
+    move('mouse', 0);
+    s.draw(16);
+  }
+  expect(s.reserve).not.toHaveBeenCalled();
+  s.draw(4);
+  move('mouse', 0);
+  s.deliver(2);
+  expect(s.append).not.toHaveBeenCalled();
+  s.draw(16);
+  move('mouse', 0);
+  s.deliver();
+  expect(s.reveal).toHaveBeenCalledOnce();
+  move('mouse', 0);
+  s.draw(77);
+  expect(s.reserve).toHaveBeenCalledTimes(2);
+  s.draw(1);
+  s.deliver();
+  expect(s.painting.afterPaint).toBeUndefined();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each([
+  ['mouse', 1],
+  ['mouse', 2],
+  ['pen', 0],
+  ['touch', 0],
+  ['', 0],
+] as const)(
+  'defers a pending draw for %s movement with buttons %i',
+  (type, buttons) => {
+    const s = setup();
+    s.draw(300);
+    move(type, buttons);
+    s.deliver();
+    expect(s.append).not.toHaveBeenCalled();
+    s.draw(409);
+    move('mouse', 0);
+    expect(s.reserve).toHaveBeenCalledOnce();
+    s.draw(1);
+    s.deliver();
+    expect(s.reveal).toHaveBeenCalledOnce();
+    s.page.abort();
+  },
+);
+
 it.each(['input', 'timeout', 'page', 'network', 'train'])(
   'cannot resume a queued draw after %s',
   (reason) => {
