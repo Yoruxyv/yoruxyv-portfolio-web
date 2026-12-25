@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { pixelRatio, sizeCanvas } from '@/sky/core/starlight';
+import { pixelRatio } from '@/sky/core/starlight';
 
 const { sin, cos, exp, min, max, random, hypot } = Math;
 const clamp = (n: number, f: number) => min(f, max(-f, n));
@@ -49,18 +49,26 @@ export function windArt(
     life: number;
     z: number;
   }[] = [];
-  let density = 0;
-  function resize() {
+  function resize(available: number) {
     const canvas = c.canvas;
     const width = canvas.clientWidth || 1,
       height = canvas.clientHeight || 1;
-    // ResizeObserver also reports the size just measured on mount.
-    if (width === w && height === h && density === devicePixelRatio) return false;
+    // Preserve the original rounded dimensions unless the combined cap binds.
+    const scale = pixelRatio(width, height, 1050000, 2);
+    let x = Math.round(width * scale),
+      y = Math.round(height * scale);
+    if (x * y > available) {
+      const ratio = Math.sqrt(max(1, available) / (width * height));
+      x = max(1, Math.floor(width * ratio));
+      y = max(1, Math.floor(height * ratio));
+    }
+    if (width === w && height === h && canvas.width === x && canvas.height === y)
+      return false;
     w = width;
     h = height;
-    density = devicePixelRatio;
     u = min(w, h) / 740;
-    sizeCanvas(canvas, w, h, pixelRatio(w, h, 1050000, 2));
+    canvas.width = x;
+    canvas.height = y;
     c.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     const narrow = w / h < 0.8;
     for (const b of bells) layout(b, narrow);

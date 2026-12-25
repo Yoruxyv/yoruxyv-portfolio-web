@@ -71,8 +71,15 @@ export function mount({ scene, signal, dialog, still, ink, control }: Visit) {
     motion.setAttribute('aria-pressed', String(!fixed()));
     draw();
   }
+  // Like Train, account for the paused sky even when the field hasn't resized.
+  const backing = new MutationObserver(resize);
   function resize() {
-    if (!art.resize()) return;
+    let available = innerWidth <= 800 ? 4_000_000 : 6_000_000;
+    const backgrounds = document.querySelectorAll<HTMLCanvasElement>(
+      '#portfolio-night-canvas, #living-painting',
+    );
+    for (const surface of backgrounds) available -= surface.width * surface.height;
+    if (!art.resize(available - sealCanvas.width * sealCanvas.height)) return;
     cancel();
     draw();
   }
@@ -222,10 +229,21 @@ export function mount({ scene, signal, dialog, still, ink, control }: Visit) {
     });
   });
   onAbort(signal, () => {
+    backing.disconnect();
     cancel();
     if (card.open) card.close();
     sealCanvas.width = sealCanvas.height = 1;
     art.release();
   });
+  // The painting can replace its canvas when WebGL falls back to 2D.
+  for (const surface of document.querySelectorAll(
+    '#portfolio-night-canvas, .painting-surface',
+  ))
+    backing.observe(surface, {
+      attributeFilter: ['width', 'height'],
+      childList: true,
+      subtree: true,
+    });
+  on(window, 'resize', resize);
   return { sync, resize, cancel, surface: field };
 }

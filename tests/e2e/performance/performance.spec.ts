@@ -51,6 +51,59 @@ async function allocation(page: Page) {
     );
 }
 
+test.describe('Wind on high-density displays', () => {
+  test.use({ deviceScaleFactor: 3 });
+  test('responds to changed backing stores without a field resize', async ({
+    page,
+  }) => {
+    // Software WebGL uses a smaller hero. Supply the measured high-density stores
+    // independently of the test machine's graphics adapter.
+    await page.setViewportSize({ width: 800, height: 2400 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('./');
+    await page.locator('[aria-controls="wind-dialog"]').press('Enter');
+    const stage = page.locator('[data-wind] > canvas');
+    await expect(stage).toBeVisible();
+    const dimensions = () =>
+      stage.evaluate((node: HTMLCanvasElement) => [
+        node.width,
+        node.height,
+        node.clientWidth,
+        node.clientHeight,
+      ]);
+    const hero = page.locator('#living-painting');
+    await page
+      .locator('#portfolio-night-canvas')
+      .evaluate((canvas: HTMLCanvasElement) => {
+        canvas.width = 894;
+        canvas.height = 2683;
+      });
+    await hero.evaluate((canvas: HTMLCanvasElement) => {
+      canvas.width = 640;
+      canvas.height = 511;
+    });
+    const original = [1010, 1039, 758, 780];
+    await expect.poll(dimensions).toEqual(original);
+    await hero.evaluate((canvas: HTMLCanvasElement) => {
+      canvas.width = 1035;
+      canvas.height = 826;
+    });
+    await expect.poll(() => allocation(page)).toBeLessThanOrEqual(4_000_000);
+    const reduced = await dimensions();
+    expect(reduced.slice(2)).toEqual(original.slice(2));
+    expect(reduced[0]).toBeGreaterThanOrEqual(758);
+    expect(reduced[1]).toBeGreaterThanOrEqual(780);
+    await hero.evaluate((canvas) => {
+      const next = document.createElement('canvas');
+      next.id = canvas.id;
+      canvas.replaceWith(next);
+    });
+    await expect.poll(dimensions).toEqual(original);
+    await page.keyboard.press('Escape');
+    await expect(stage).toHaveCount(0);
+  });
+});
+
 // The release is immutable for this worker. Only the read-only asset inventory
 // is reused. Each permutation still observes a fresh page and request history.
 let inventory: Ownership | undefined;
