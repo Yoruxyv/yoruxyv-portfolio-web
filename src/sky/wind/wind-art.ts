@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { pixelRatio, sizeCanvas } from '@/sky/core/starlight';
+import { pixelRatio } from '@/sky/core/starlight';
 
 const { sin, cos, exp, min, max, random, hypot } = Math;
 const clamp = (n: number, f: number) => min(f, max(-f, n));
@@ -23,8 +23,8 @@ export function windArt(
     flick: 0,
     lit: 0,
   }));
-  let w = 1,
-    h = 1,
+  let w = 0,
+    h = 0,
     u = 1,
     now = 0,
     wind = 0,
@@ -49,24 +49,34 @@ export function windArt(
     life: number;
     z: number;
   }[] = [];
-  let density = 0;
-  function resize() {
+  function resize(available: number) {
     const canvas = c.canvas;
     const width = canvas.clientWidth || 1,
       height = canvas.clientHeight || 1;
-    // ResizeObserver also reports the size just measured on mount.
-    if (width === w && height === h && density === devicePixelRatio) return false;
+    // Preserve the original rounded dimensions unless the combined cap binds.
+    const scale = pixelRatio(width, height, 1050000, 2);
+    let x = Math.round(width * scale),
+      y = Math.round(height * scale);
+    if (x * y > available) {
+      const ratio = Math.sqrt(max(1, available) / (width * height));
+      x = max(1, Math.floor(width * ratio));
+      y = max(1, Math.floor(height * ratio));
+    }
+    const sameLayout = width === w && height === h;
+    if (sameLayout && canvas.width === x && canvas.height === y) return;
+    canvas.width = x;
+    canvas.height = y;
+    c.setTransform(x / width, 0, 0, y / height, 0, 0);
+    // Bell targets, the reveal and particles all use CSS coordinates.
+    if (sameLayout) return 'backing';
     w = width;
     h = height;
-    density = devicePixelRatio;
     u = min(w, h) / 740;
-    sizeCanvas(canvas, w, h, pixelRatio(w, h, 1050000, 2));
-    c.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     const narrow = w / h < 0.8;
     for (const b of bells) layout(b, narrow);
     veil = 0;
     dust.length = 0;
-    return true;
+    return 'layout';
   }
   function layout(b: (typeof bells)[number], narrow: boolean) {
     const i = b.i;

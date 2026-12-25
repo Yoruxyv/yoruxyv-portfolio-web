@@ -71,10 +71,20 @@ export function mount({ scene, signal, dialog, still, ink, control }: Visit) {
     motion.setAttribute('aria-pressed', String(!fixed()));
     draw();
   }
+  // Like Train, account for the paused sky even when the field hasn't resized.
+  const backing = new MutationObserver(resize);
   function resize() {
-    if (!art.resize()) return;
-    cancel();
-    draw();
+    let available = innerWidth <= 800 ? 4_000_000 : 6_000_000;
+    const backgrounds = document.querySelectorAll<HTMLCanvasElement>(
+      '#portfolio-night-canvas, #living-painting',
+    );
+    for (const surface of backgrounds) available -= surface.width * surface.height;
+    const change = art.resize(available - sealCanvas.width * sealCanvas.height);
+    if (!change) return;
+    if (change === 'layout') cancel();
+    // Repaint a cleared backing store without advancing or restarting a live sweep.
+    if (frame) art.paint(0, fixed());
+    else draw();
   }
   on(motion, 'click', () => {
     paused = !paused;
@@ -222,10 +232,21 @@ export function mount({ scene, signal, dialog, still, ink, control }: Visit) {
     });
   });
   onAbort(signal, () => {
+    backing.disconnect();
     cancel();
     if (card.open) card.close();
     sealCanvas.width = sealCanvas.height = 1;
     art.release();
   });
+  // The painting can replace its canvas when WebGL falls back to 2D.
+  for (const surface of document.querySelectorAll(
+    '#portfolio-night-canvas, .painting-surface',
+  ))
+    backing.observe(surface, {
+      attributeFilter: ['width', 'height'],
+      childList: true,
+      subtree: true,
+    });
+  on(window, 'resize', resize);
   return { sync, resize, cancel, surface: field };
 }
