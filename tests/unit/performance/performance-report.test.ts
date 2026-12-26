@@ -4,6 +4,8 @@
 import {
   audioIssues,
   budgetIssues,
+  desktopPeakLimit,
+  startupCosts,
   checkFragment,
   encounterIssues,
 } from '../../../scripts/performance/performance-contract';
@@ -67,6 +69,45 @@ function measure(html: string, assets: Record<string, string>) {
     rmSync(directory, { recursive: true, force: true });
   }
 }
+
+it('charges automatic First Light and eligible Train scripts to every localized startup', () => {
+  const stage = 'export const film = true;';
+  const train = 'export const prepare = true;';
+  const main =
+    'import("./_astro/stage.12345678.js");import("./_astro/train.abcdefgh.js");';
+  const tag = '<script type="module" src="/portfolio/start.js"></script>';
+  const files = {
+    'start.js': main,
+    '_astro/stage.12345678.js': stage,
+    '_astro/train.abcdefgh.js': train,
+  };
+  const report = measure(tag, files);
+  const startup = startupCosts(report);
+  expect(startup).toHaveLength(9);
+  const expected = [main, stage, train];
+  for (const [index, route] of startup.entries()) {
+    const included = expected.slice(0, (index % 3) + 1);
+    const zipped = included.reduce((n, s) => n + brotliCompressSync(s).length, 0);
+    expect(route.javascript.raw).toBe(included.join('').length);
+    expect(route.javascript.brotli).toBe(zipped);
+    expect(route.text.brotli).toBe(zipped + brotliCompressSync(tag).length);
+  }
+  expect(report.routes.map((r) => r.javascript.raw)).toEqual([
+    main.length,
+    main.length,
+    main.length,
+  ]);
+  expect(() =>
+    startupCosts(measure(tag, { ...files, '_astro/train.12345678.js': train })),
+  ).toThrow('ambiguous');
+  expect(() => startupCosts(measure(tag, { 'start.js': 'export {}' }))).toThrow(
+    'Missing',
+  );
+  const stagePath = Object.keys(files).find((name) => name.startsWith('_astro/stage.'));
+  if (!stagePath) throw new Error('Missing stage fixture');
+  const eager = '<link rel="modulepreload" href="/portfolio/' + stagePath + '">' + tag;
+  expect(() => startupCosts(measure(eager, files))).toThrow('conditional');
+});
 
 it('follows re-exports, cycles and preloads once per URL, while charging duplicate files separately', () => {
   const html =
@@ -403,10 +444,10 @@ it('accepts every exact limit and flags every one-byte overrun independently', (
     const route = routes[1];
     const activation = scene.routes[1];
     if (!route || !activation) throw new Error('Missing second locale');
-    route.text.brotli = 61440 + extra;
-    route.html.brotli = 28672 + extra;
-    route.javascript.brotli = 15360 + extra;
-    route.javascript.raw = 40960 + extra;
+    route.text.brotli = 64512 + extra;
+    route.html.brotli = 29696 + extra;
+    route.javascript.brotli = 17408 + extra;
+    route.javascript.raw = 47104 + extra;
     route.stylesheets.brotli = 17408 + extra;
     route.stylesheets.raw = 84992 + extra;
     Object.assign(activation, {
@@ -422,19 +463,77 @@ it('accepts every exact limit and flags every one-byte overrun independently', (
   }
 });
 
+it('keeps each cumulative startup limit independent in every locale', () => {
+  const report = measure('<script type="module" src="/portfolio/start.js"></script>', {
+    'start.js':
+      'import("./_astro/stage.12345678.js");import("./_astro/train.abcdefgh.js");',
+    '_astro/stage.12345678.js': 'export const film=true',
+    '_astro/train.abcdefgh.js': 'export const train=true',
+  });
+  const [owner] = performanceAccounting(approved, chunks, ownership).distribution;
+  if (!owner) throw new Error('Missing distribution');
+  const limits = [
+    [64512, 17408, 47104],
+    [73728, 26624, 67584],
+    [84992, 37888, 96256],
+  ] as const;
+  const startup = startupCosts(report);
+  for (const [i, route] of startup.entries()) {
+    const limit = limits[i % 3];
+    if (!limit) throw new Error('Missing limit');
+    const [text, js, raw] = limit;
+    route.text.brotli = text;
+    route.javascript.brotli = js;
+    route.javascript.raw = raw;
+    route.html.brotli = 29696;
+    expect(budgetIssues(startup, owner)).toEqual([]);
+    for (const [cost, field, label] of [
+      [route.text, 'brotli', 'initial text'],
+      [route.javascript, 'brotli', 'JS'],
+      [route.javascript, 'raw', 'decoded JS'],
+    ] as const) {
+      const cap = cost[field]++;
+      expect(budgetIssues(startup, owner)).toEqual([
+        `${route.file} ${label} ${cap + 1} / ${cap} bytes`,
+      ]);
+      cost[field] = cap;
+    }
+    if (i % 3 === 0) {
+      // The three startup paths share a single document per locale.
+      route.html.brotli++;
+      expect(budgetIssues(startup, owner)).toEqual(
+        startup.slice(i, i + 3).map((r) => r.file + ' HTML 29697 / 29696 bytes'),
+      );
+      route.html.brotli--;
+    }
+  }
+});
+
+it('bounds the temporary memory exception to admitted desktop pre-selection samples', () => {
+  const normal = { admitted: true, at: 0, completedAt: 3800, selectedAt: null };
+  expect(desktopPeakLimit(normal)).toBe(112);
+  expect(desktopPeakLimit({ ...normal, at: 5800 })).toBe(112);
+  expect(desktopPeakLimit({ ...normal, at: 5800.01 })).toBe(96);
+  expect(desktopPeakLimit({ ...normal, at: 3910, selectedAt: 3910 })).toBe(96);
+  expect(desktopPeakLimit({ ...normal, at: 3910, selectedAt: 3900 })).toBe(96);
+  expect(desktopPeakLimit({ ...normal, admitted: false })).toBe(96);
+  expect(desktopPeakLimit({ ...normal, completedAt: null })).toBe(96);
+  expect(desktopPeakLimit({ ...normal, completedAt: Infinity })).toBe(96);
+});
+
 it('keeps the HTML activity allowance independent of unused script and style bytes', () => {
   const { distribution } = performanceAccounting(approved, chunks, ownership);
   const owner = distribution.find((item) => item.owner === 'scene');
   const route = structuredClone(approved.routes[0]);
   if (!owner || !route) throw new Error('Missing route or scene');
-  route.html.brotli = 28672;
+  route.html.brotli = 29696;
   route.text.brotli =
     route.html.brotli + route.javascript.brotli + route.stylesheets.brotli;
   expect(budgetIssues([route], owner)).toEqual([]);
   route.html.brotli++;
   route.text.brotli++;
   expect(budgetIssues([route], owner)).toEqual([
-    route.file + ' HTML 28673 / 28672 bytes',
+    route.file + ' HTML 29697 / 29696 bytes',
   ]);
 });
 

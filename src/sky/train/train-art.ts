@@ -119,7 +119,12 @@ let take: ((key: string) => Layer[] | undefined) | undefined;
 
 // Advance the same generators that a cold visit consumes. A selected visit
 // takes exclusive ownership even when the last layer has only partly run.
-export function prepare(dialog: HTMLDialogElement, owner: AbortController) {
+export function prepare(
+  dialog: HTMLDialogElement,
+  owner: AbortController,
+  driven = false,
+) {
+  if (owner.signal.aborted || dialog.open) return;
   const border = parseFloat(getComputedStyle(dialog).borderTopWidth) * 2;
   const width = min(1220, innerWidth * 0.96) - border;
   const height = min(860, innerHeight * 0.92) - border;
@@ -132,7 +137,10 @@ export function prepare(dialog: HTMLDialogElement, owner: AbortController) {
     owner.abort();
     return;
   }
-  const items: Layer[] = [];
+  // A trusted hover takes over the exact generators from the entrance.
+  // No duplicate canvases and no second frame loop during the film.
+  const items = take?.([W, H, D].join()) ?? [];
+  const turns = [0, 0];
   let timer = 0,
     job = 0,
     pad: Brush | undefined;
@@ -150,30 +158,41 @@ export function prepare(dialog: HTMLDialogElement, owner: AbortController) {
         ? items.splice(0)
         : undefined;
     owner.abort();
+    if (driven && result?.length)
+      performance.mark('first-light-handoff', { detail: turns });
     return result;
   };
 
+  function watch({ g }: Layer) {
+    g.canvas.addEventListener(
+      'contextlost',
+      () => {
+        owner.abort();
+      },
+      { signal: owner.signal },
+    );
+  }
+  items.forEach(watch);
   function* paintAhead() {
-    for (const layer of [coast, droplets]) {
-      const g = paint(W * D, H * D);
-      const item: Layer = { g, steps: layer(g, view, 0) };
-      items.push(item);
-      g.canvas.addEventListener(
-        'contextlost',
-        () => {
-          owner.abort();
-        },
-        {
-          signal: owner.signal,
-        },
-      );
+    for (const [index, layer] of [coast, droplets].entries()) {
+      let item = items[index];
+      if (!item) {
+        const g = paint(W * D, H * D);
+        item = { g, steps: layer(g, view, 0) };
+        items.push(item);
+        watch(item);
+      }
       let done;
       do {
         done = item.steps.next().done;
-        g.createPattern(g.canvas, 'no-repeat');
+        turns[index] = (turns[index] ?? 0) + 1;
+        item.g.createPattern(item.g.canvas, 'no-repeat');
         yield;
       } while (!done);
     }
+    // The opaque scratch and foreground were never handed off in the eight
+    // confirmed Train openings. Leave them to dwell and actual selection.
+    if (driven) return;
     const [back, rain] = items;
     if (!back || !rain) return;
     yield* prime(view, back.g.canvas, rain.g.canvas, (p) => {
@@ -182,6 +201,16 @@ export function prepare(dialog: HTMLDialogElement, owner: AbortController) {
     pad = undefined;
   }
   const steps = paintAhead();
+  if (driven)
+    return () => {
+      if (owner.signal.aborted || dialog.open) return true;
+      try {
+        return steps.next().done === true;
+      } catch {
+        owner.abort();
+        return true;
+      }
+    };
   let last = 0,
     next = 0;
   // Leave a recovery interval after a slow frame. Idle time is a
@@ -208,6 +237,7 @@ export function prepare(dialog: HTMLDialogElement, owner: AbortController) {
     });
   }
   timer = requestAnimationFrame(frame);
+  return undefined;
 }
 
 function* prime(

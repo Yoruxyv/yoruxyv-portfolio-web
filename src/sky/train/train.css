@@ -161,13 +161,7 @@
   min-height: 0;
   border-radius: clamp(27px, 5cqw, 92px);
   background: #081729;
-  box-shadow:
-    0 0 0 4px #03090f,
-    0 -4px 0 6px #62706b,
-    0 3px 1px 6px #4a585c,
-    0 5px 1px 8px #0a1118,
-    0 9px 1px 7px #60635f,
-    0 15px 20px 4px #03090e8c;
+  box-shadow: var(--glass-trim);
 }
 .train-pane:after {
   content: '';
@@ -264,20 +258,12 @@
   align-items: center;
   gap: 15px;
   transform: rotate(-1deg);
-  background: linear-gradient(109deg, #e8c598, #fff1c9 55%, #f1d2a2);
+  background: var(--ticket-stock);
   padding: 12px 24px 12px 15px;
   border-radius: 5px;
   color: #273339;
-  -webkit-mask:
-    radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100%
-      no-repeat,
-    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100%
-      no-repeat;
-  mask:
-    radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100%
-      no-repeat,
-    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100%
-      no-repeat;
+  -webkit-mask: var(--ticket-edge);
+  mask: var(--ticket-edge);
   text-decoration: none;
 }
 .train-ticket svg {

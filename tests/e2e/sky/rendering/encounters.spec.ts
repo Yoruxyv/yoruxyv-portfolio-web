@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { expect, test, type Page } from '@playwright/test';
+import { settledPage } from '../../entrance';
 
 const canvas = '#portfolio-night-canvas';
 const star = '.sky-whisper';
@@ -10,6 +11,7 @@ const rings = /Three gold orbits/;
 
 async function visit(page: Page) {
   await page.goto('./');
+  await settledPage(page);
   await page.evaluate(() => {
     document.addEventListener('portfolio:sky-discovery', (e) => {
       if (!(e instanceof CustomEvent) || !Object.isFrozen(e.detail)) return;

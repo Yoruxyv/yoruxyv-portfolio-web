@@ -65,13 +65,17 @@ Each linked entry exports `mount`. Its sibling scene template and deferred CSS o
 
 [Memories](../../src/sky/core/memories.ts) validates fourteen absent, unread or read slots plus the pet count and hexadecimal train mask. Preserve slot order across languages. Blocked storage falls back to document state. Storage and pageshow refresh the belfry. The [book controller](../../src/sky/atlas/atlas.ts) keeps the last page index in module memory for this document. Reopening starts at the cover and uses the bookmark when opening the book. A new document loses that position even when the saved memories remain. Confirmed reset clears both. The desk note is independent of progress.
 
+## First Light
+
+The [entrance gate](../../src/sky/entrance/gate.ts) owns the optional first-tab film, its independent deadline and restoration of the underlying page. The [engineering record](../engineering/first-light.md) describes its clock, desktop admission, handoff, delivery cost and validation. The existing window journeys still belong to the experience loader.
+
 ## Midnight Visitor first paint
 
 [Visitor](../../src/sky/visitor/visitor.ts) reads the wisp clock once at mount on fine, hover-capable pointers. If the flight is less than 160 ms old, the scene can use [smaller SVG paint groups](../../src/sky/visitor/visitor.css) above 800 px wide and at least 500 px tall. Smaller screens, coarse pointers and late responses keep the short schedule. No Visitor request starts on hover.
 
 During the first seconds after load, [one optional pass](../../src/sky/experience/preparation.ts) can initialize graphics on a qualifying desktop. A WebGL draw can reserve one idle callback. Only that callback may advance the [inert sample](../../src/sky/village/VisitorSample.astro). The [transparent mask](../../src/sky/village/preparation.css) keeps it outside the visible composition. This has a cost even when the visitor never opens the window. It makes no scene requests.
 
-Moving the mouse with no buttons down leaves the next slot available. Other pointer movement postpones it by at least 410 ms. A press cancels the pass immediately. Scrolling, keyboard input, focus changes, page cancellation, loss of eligibility and the 4.3 second deadline also release the callback, listeners and sample. Activation never waits for preparation. See the [mouse movement comparison](../engineering/midnight-visitor-preparation.md#first-glow-during-mouse-movement) for the measured benefit and memory cost.
+Moving the mouse with no buttons down leaves the next slot available. Other pointer movement postpones it by at least 410 ms. Outside the inert entrance a press cancels the pass immediately. A connected cover absorbs accidental input for this pass alone. Escape still cancels. Scrolling, keyboard input, focus changes, page cancellation, loss of eligibility and the 4.3 second deadline also release the callback, listeners and sample. Activation never waits for preparation. See the [mouse movement comparison](../engineering/midnight-visitor-preparation.md#first-glow-during-mouse-movement) for the measured benefit and memory cost.
 
 While the room is concealed, the panel shadow paints separately. The title and ornament enter on different frames, and the first book on each shelf paints before the rest of the row. At 714 ms after mount a zero-distance transform requests a separate room layer. The kitten, head and face paint in stages. Both eyes inherit the same timing through their SVG instances, with the last highlight scheduled at 959 ms. Landing restores the usual layers for the crossfade. Skipping clears every hold immediately. See the [preparation measurements](../engineering/midnight-visitor-preparation.md) and [handoff tests](../../tests/e2e/sky/village/adaptive.spec.ts).
 
@@ -81,7 +85,9 @@ The [build hook](../../scripts/build/train-intent.ts) records the fingerprinted 
 
 [Preparation](../../src/sky/train/train-art.ts) advances the original coast and rain generators only when frames and idle deadlines allow. The foreground stays on the visit path because separating its overlapping strokes across idle callbacks changes antialiasing at some display scales. It rejects estimates above 1.5 million glass pixels or a reduced backing scale. A small temporary composition never touches the displayed glass. A mouse selection can take matching, healthy layers mid-generator and finish them in the visit. Selection never awaits the dwell or an idle callback. The original readiness signal still requires a complete first draw.
 
-The 6.4 second lifetime starts on entry. Leaving before selection, changing focus, visibility or dimensions, scrolling, keyboard input, context loss and teardown can retire the attempt. Abort shrinks every unclaimed surface. Once the request starts, another hover cannot restart it. This work is separate from the completed visit's PNG cache.
+On a qualifying first visit, the entrance can instead preflight that same Train script. It borrows the existing painting callbacks and preparation work, requests no other scene assets and transfers at most one matching set of generators to an actual visit or later dwell. Its passive hold expires after 35 seconds at the latest.
+
+The 6.4 second hover lifetime starts on entry. Leaving before selection, changing focus, visibility or dimensions, scrolling, keyboard input, context loss and teardown can retire the attempt. Abort shrinks every unclaimed surface. Once the request starts, another hover cannot restart it. This work is separate from the completed visit's PNG cache.
 
 ### Measured trade-offs
 

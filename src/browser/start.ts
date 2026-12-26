@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { listeners } from '@/shared/listen';
+import { enter } from '@/sky/entrance/gate';
 import { mountDiscovery } from '@/sky/village/discovery';
 import { listen, preference } from '@/sky/audio/cues';
 import { byId } from '@/shared/by-id';
@@ -29,6 +30,7 @@ function mountOptional<T>(name: string, mount: () => T): T | undefined {
 function mountPage() {
   const lifetime = new AbortController();
   const { signal } = lifetime;
+  mountOptional('entrance', enter);
   const on = listeners(signal);
   const reduced = matchMedia(reducedMotionQuery);
 

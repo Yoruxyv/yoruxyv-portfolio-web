@@ -3,6 +3,7 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { returningTab } from '../../entrance';
 import { clickVillageWindow, expectVillageFocus } from '../village/village-window';
 
 const key = 'hans-valerie:atlas:v1';
@@ -103,6 +104,8 @@ test('the unmarked belfry retains its touch target and keyboard focus', async ({
 test('the belfry glints after three seconds and follows the Atlas discovery state', async ({
   page,
 }) => {
+  // Measure the unoccluded first three seconds of the normal homepage.
+  await returningTab(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('./');
   const button = page.locator(tower);

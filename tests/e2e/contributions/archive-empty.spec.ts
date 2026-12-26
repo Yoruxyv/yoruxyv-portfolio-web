@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { expect, test } from '@playwright/test';
+import { settledPage } from '../entrance';
 
 test('an empty category explains the available filters and supports reset', async ({
   page,
@@ -23,6 +24,7 @@ test('an empty category explains the available filters and supports reset', asyn
     await route.fulfill({ response, body: html });
   });
   await page.goto('./');
+  await settledPage(page);
   const rows = page.locator('.pr-row:visible');
   const all = page.locator('button[data-category="all"]');
   const count = await rows.count();

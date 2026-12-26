@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { expect, test } from '@playwright/test';
+import { settledPage } from '../entrance';
 import profile from '@/content/profile.json' with { type: 'json' };
 import { expectVillageFocus } from '../sky/village/village-window';
 
@@ -333,6 +334,7 @@ test('denied clipboard access shows selectable text and returns keyboard focus',
     });
   });
   await page.goto('./');
+  await settledPage(page);
   const copy = page.locator('button[data-copy-email]');
   await copy.focus();
   await page.keyboard.press('Enter');
@@ -349,6 +351,7 @@ for (const outcome of ['resolve', 'reject', 'resume'] as const) {
     page,
   }) => {
     await page.goto('./');
+    await settledPage(page);
     const button = page.locator('button[data-copy-email]');
     const result = await button.evaluate(async (copy, outcome) => {
       if (!(copy instanceof HTMLButtonElement)) throw new Error('Missing copy button');

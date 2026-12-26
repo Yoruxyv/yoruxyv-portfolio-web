@@ -42,6 +42,37 @@ type Distribution = ReturnType<typeof performanceAccounting>['distribution'][num
 
 export const windTextureLimit = 256 * 1024;
 
+const htmlLimit = 29696;
+const cssLimit = 17408;
+const startupLimits = {
+  linked: { js: 17408, decoded: 47104 },
+  entrance: { js: 26624, decoded: 67584 },
+  'eligible desktop': { js: 37888, decoded: 96256 },
+};
+type Phase = keyof typeof startupLimits;
+type StartupRoute = Route & { phase?: Phase };
+
+/** Matched desktop private-commit samples in MiB, with navigation-relative
+ * times in ms. Only a normally completed, admitted film can use the grace
+ * period. Abandonment, bypass and scene peaks keep their original limit. */
+export function desktopPeakLimit(sample: {
+  at: number;
+  admitted: boolean;
+  completedAt: number | null;
+  selectedAt: number | null;
+}) {
+  const { at, admitted, completedAt, selectedAt } = sample;
+  return admitted &&
+    completedAt !== null &&
+    Number.isFinite(completedAt) &&
+    completedAt >= 0 &&
+    at >= 0 &&
+    at <= completedAt + 2000 &&
+    (selectedAt === null || at < selectedAt)
+    ? 112
+    : 96;
+}
+
 // Charge the shared scene runtime in full on every cold activation.
 function activationScriptLimit(owner: string) {
   if (owner === 'train') return 12800;
@@ -49,20 +80,62 @@ function activationScriptLimit(owner: string) {
   return 5120;
 }
 
+/** Report automatic dynamic transfers alongside linked entry costs. Keep the
+ * original Train activation fully charged as well. Its integrity preflight
+ * and literal import use the same immutable response. */
+export function startupCosts(report: Report): StartupRoute[] {
+  const scripts = report.files.filter((f) =>
+    /^_astro\/(?:stage|train)\.[\w-]{8}\.js$/.test(f.path),
+  );
+  const stage = scripts.find((f) => f.path.startsWith('_astro/stage.'));
+  const train = scripts.find((f) => f.path.startsWith('_astro/train.'));
+  if (!stage || !train || scripts.length !== 2)
+    throw Error('Missing or ambiguous entrance dependency');
+  return report.routes.flatMap((route) => {
+    if (scripts.some((file) => route.entry.includes(file.path)))
+      throw new Error('Entrance and Train must remain conditional');
+    const extra = (phase: Exclude<Phase, 'linked'>, files: typeof scripts) => {
+      const charge = (cost: Route['javascript']) => {
+        const total = { ...cost };
+        for (const file of files) {
+          total.raw += file.raw;
+          total.gzip += file.gzip;
+          total.brotli += file.brotli;
+        }
+        return total;
+      };
+      return {
+        ...route,
+        phase,
+        file: route.file + ' ' + phase,
+        entry: [...route.entry, ...files.map((f) => f.path)],
+        text: charge(route.text),
+        javascript: charge(route.javascript),
+      };
+    };
+    return [
+      route,
+      extra('entrance', [stage]),
+      extra('eligible desktop', [stage, train]),
+    ];
+  });
+}
+
 /** Collect byte-limit violations for the routes and one deferred distribution. */
-export function budgetIssues(routes: Route[], owner: Distribution) {
+export function budgetIssues(routes: StartupRoute[], owner: Distribution) {
   const issues: string[] = [];
   const check = (label: string, value: number, limit: number) => {
     if (!Number.isSafeInteger(value) || value < 0 || value > limit)
       issues.push(`${label} ${value} / ${limit} bytes`);
   };
   for (const r of routes) {
-    // Initial text includes HTML. Both limits include the same 2 KiB for activity.
-    check(r.file + ' initial text', r.text.brotli, 60 * 1024);
-    check(r.file + ' HTML', r.html.brotli, 28 * 1024);
-    check(r.file + ' JS', r.javascript.brotli, 15360);
-    check(r.file + ' CSS', r.stylesheets.brotli, 17408);
-    check(r.file + ' decoded JS', r.javascript.raw, 40960);
+    // Every step is cumulative. The linked route is always checked separately.
+    const limits = startupLimits[r.phase ?? 'linked'];
+    check(r.file + ' initial text', r.text.brotli, htmlLimit + cssLimit + limits.js);
+    check(r.file + ' HTML', r.html.brotli, htmlLimit);
+    check(r.file + ' JS', r.javascript.brotli, limits.js);
+    check(r.file + ' CSS', r.stylesheets.brotli, cssLimit);
+    check(r.file + ' decoded JS', r.javascript.raw, limits.decoded);
     check(r.file + ' decoded CSS', r.stylesheets.raw, 84992);
   }
   const wind = owner.owner === 'wind',
@@ -265,7 +338,10 @@ function ownership(
   assign(one(paths, /^_astro\/kitten\.[\w-]{8}\.wav$/), 'soundscape');
   const colophon = one(paths, /^_astro\/colophon\.[\w-]{8}\.js$/);
   assign(colophon, 'colophon');
+  const stage = one(paths, /^_astro\/stage\.[\w-]{8}\.js$/);
+  assign(stage);
   const scripts = new Set([
+    stage,
     colophon,
     soundscape,
     common,
@@ -489,16 +565,18 @@ export function inspectPerformance(
     issues.push('Deferred soundscape exceeds budget');
   if (!sky) throw new Error('Missing lower-sky encounters');
   issues.push(...encounterIssues(sky.total));
+  const startup = startupCosts(report);
   const activations = [...experiences, 'colophon'].map((name) => {
     const owner = distribution.find((item) => item.owner === name);
     if (!owner) throw new Error('Missing ' + name + ' distribution');
-    issues.push(...budgetIssues(report.routes, owner));
+    issues.push(...budgetIssues(name === experiences[0] ? startup : [], owner));
     return owner;
   });
   return {
     issues,
     report,
     activations,
+    startup,
     review,
     audio,
     trainAudio,

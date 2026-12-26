@@ -1,0 +1,39 @@
+/* Copyright (c) 2026 Hans Valerie (Yoruxyv)
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Original implementation only. See docs/licensing.md for exclusions.
+ */
+:host {
+  cursor: default;
+}
+canvas,
+.veil {
+  display: block;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.veil {
+  background:
+    linear-gradient(
+      90deg,
+      #080f25 0%,
+      #080f25 21%,
+      #080f25c4 34%,
+      #07102733 65%,
+      #080e2522
+    ),
+    linear-gradient(#060c21a6, transparent 27%, transparent 58%, #060d2380 94%, #080e25);
+}
+@media (max-width: 800px) {
+  .veil {
+    background: linear-gradient(
+      #080e25 0%,
+      #080e25 12%,
+      #07102a38 23%,
+      #07122a42 36%,
+      #080e25 60%
+    );
+  }
+}

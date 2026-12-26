@@ -10,26 +10,71 @@ import { verified } from '@/sky/core/verified';
 
 type Module = {
   mount: Setup;
-  prepare?: (dialog: HTMLDialogElement, owner: AbortController) => void;
 };
+const loadTrain = () => import('@/sky/train/train');
+// The document module map already retains the imported code. A subsequent
+// trusted dwell borrows it without a second speculative network transaction.
+const prepared = new WeakMap<
+  HTMLDialogElement,
+  Awaited<ReturnType<typeof loadTrain>>
+>();
 const scenes: Record<string, () => Promise<Module>> = {
   'atlas-dialog': () => import('@/sky/atlas/atlas'),
   'nursery-dialog': () => import('@/sky/nursery/nursery'),
   'visitor-dialog': () => import('@/sky/visitor/visitor'),
-  'train-dialog': () => import('@/sky/train/train'),
+  'train-dialog': loadTrain,
   'wind-dialog': () => import('@/sky/wind/wind'),
   'moonkeeper-dialog': () => import('@/sky/moonkeeper/moonkeeper'),
 };
+
+// Share the same integrity preflight and literal import. The module contains
+// no scene template, audio, styles or side effects that start a live visit.
+export async function warmTrain(
+  dialog: HTMLDialogElement,
+  signal: AbortSignal,
+  eligible: () => boolean,
+) {
+  const { prepare, prepareIntegrity } = dialog.dataset;
+  const root = dialog.dataset.scene?.match(
+    /^(\/(?:(?!\.{1,2}\/)[\w.-]+\/)*_astro\/)train\.[\w-]{8}\.txt$/,
+  )?.[1];
+  if (
+    !root ||
+    !prepare?.startsWith(root) ||
+    !/^train\.[\w-]{8}\.js$/.test(prepare.slice(root.length)) ||
+    !prepareIntegrity ||
+    !/^sha256-[\w+/]{43}=$/.test(prepareIntegrity)
+  )
+    return;
+  const ready = prepared.get(dialog);
+  if (ready) return !signal.aborted && eligible() ? ready : undefined;
+  const response = await verified(prepare, prepareIntegrity, signal);
+  const cache = response.headers.get('cache-control') ?? '';
+  if (
+    !/(^|,)\s*immutable\s*(,|$)/i.test(cache) ||
+    !/(^|,)\s*max-age=[1-9]\d*\s*(,|$)/i.test(cache) ||
+    /no-store|no-cache/i.test(cache) ||
+    response.url !== location.origin + prepare ||
+    response.status !== 200 ||
+    !/^(text|application)\/javascript\s*(?:;|$)/i.test(
+      response.headers.get('content-type') ?? '',
+    ) ||
+    !eligible()
+  )
+    return;
+  const module = await loadTrain();
+  prepared.set(dialog, module);
+  return module;
+}
 
 // One attempt per document. Only the exact pane and a trusted mouse can
 // start the dwell. Selection never waits for this optional preparation.
 function intent(
   button: HTMLButtonElement,
   dialog: HTMLDialogElement,
-  load: () => Promise<Module>,
   lifetime: AbortSignal,
 ) {
-  const { prepare, prepareIntegrity } = dialog.dataset;
+  const { prepare } = dialog.dataset;
   const pane = button.querySelector('.pane');
   if (!prepare || !pane) return;
   const gate = desktop(lifetime, 'train');
@@ -61,19 +106,9 @@ function intent(
       spent = true;
       // A rejected speculative import can poison the document module map.
       // Check the immutable response before using the same literal import.
-      verified(prepare, prepareIntegrity, signal)
-        .then(async (response) => {
-          if (
-            !eligible() ||
-            !/(^|,)\s*immutable\s*(,|$)/i.test(
-              response.headers.get('cache-control') ?? '',
-            )
-          ) {
-            stop();
-            return;
-          }
-          const module = await load();
-          if (eligible()) module.prepare?.(dialog, owner);
+      warmTrain(dialog, signal, eligible)
+        .then((module) => {
+          if (module && eligible()) module.prepare(dialog, owner);
           else stop();
         })
         .catch(stop);
@@ -127,7 +162,7 @@ export function bindExperience(
   if (!load || !(progress instanceof HTMLElement) || !(retry instanceof HTMLElement))
     return;
   const train = dialog.id === 'train-dialog';
-  if (train) intent(button, dialog, load, lifetime);
+  if (train) intent(button, dialog, lifetime);
   const data = dialog.dataset;
   let cached: Package | undefined;
   let style: HTMLLinkElement | undefined;
@@ -180,16 +215,24 @@ export function bindExperience(
     retry.hidden = true;
     progress.textContent = progress.dataset.loading ?? '';
     timer = window.setTimeout(fail, 8000);
-    const show = pointer && !arrived ? journey(dialog, button, signal) : undefined;
-    if (!show && pointer) dialog.setAttribute('data-window-flight', '');
-    Promise.all([
+    // Only an active selection reaches this point. Start its transfers before
+    // measuring the pane and generating keyframes. Mount stays asynchronous.
+    const delivery = Promise.all([
       import('./experience'),
       load(),
       cached ?? verified(data.scene, data.integrity, signal),
       data.texture && !cached ? verified(data.texture, data.digest, signal) : undefined,
       data.sound ? import('@/sky/audio/sound') : undefined,
       loadStyle(signal),
-    ])
+    ]);
+    let show: ReturnType<typeof journey>;
+    try {
+      if (pointer && !arrived) show = journey(dialog, button, signal);
+    } catch {
+      // Failure to create the optional overlay must not strand a live visit.
+    }
+    if (!show && pointer) dialog.setAttribute('data-window-flight', '');
+    delivery
       .then(async ([{ present }, { mount }, resource, texture, sound]) => {
         if (!active()) return;
         const ready = await present(

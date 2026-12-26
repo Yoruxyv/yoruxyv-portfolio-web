@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { returningTab, settledPage } from '../entrance';
 import { expect, test, type Page } from '@playwright/test';
 import {
   checkPerformance,
@@ -61,6 +62,7 @@ test.describe('Wind on high-density displays', () => {
     await page.setViewportSize({ width: 800, height: 2400 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('./');
+    await settledPage(page);
     await page.locator('[aria-controls="wind-dialog"]').press('Enter');
     const stage = page.locator('[data-wind] > canvas');
     await expect(stage).toBeVisible();
@@ -127,6 +129,7 @@ async function approachTrain(page: Page, memory: number | undefined) {
       connection: { value: { saveData: false, effectiveType: '4g' } },
     });
   }, memory);
+  await returningTab(page);
   await page.goto('./', { waitUntil: 'networkidle' });
   const pane = page.locator('[aria-controls="train-dialog"] .pane');
   const box = await pane.boundingBox();
@@ -152,6 +155,42 @@ for (const memory of [undefined, 4]) {
     },
   );
 }
+
+test('a rejected Train integrity preflight cannot poison a real selection', async ({
+  page,
+}) => {
+  const path = /\/_astro\/train\.[\w-]{8}\.js$/;
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (path.test(request.url())) requests.push(request.resourceType());
+  });
+  await page.route(
+    path,
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/javascript',
+        headers: { 'cache-control': 'public, max-age=31536000, immutable' },
+        body: 'document.documentElement.dataset.unverified="executed";',
+      }),
+    { times: 1 },
+  );
+  // A successful transport can still fail the browser's integrity check.
+  const failed = page.waitForEvent(
+    'console',
+    (message) =>
+      message.type() === 'error' &&
+      message.text().includes('/_astro/train.') &&
+      /integrity|digest/i.test(message.text()),
+  );
+  await approachTrain(page, 8);
+  await failed;
+  expect(requests).toEqual(['fetch']);
+  await page.locator('[aria-controls="train-dialog"]').press('Enter');
+  await expect(page.locator('.train-field')).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-unverified', 'executed');
+  expect(requests).toEqual(['fetch', 'script']);
+});
 
 test('only Train code may arrive during a qualified pane dwell', async ({
   page,
@@ -233,6 +272,7 @@ for (const order of orders)
       });
       await page.setViewportSize({ width: 412, height: 823 });
       await page.goto('./');
+      await settledPage(page);
       // Observe delayed startup work once, then check all cold permutations.
       if (order === orders[0])
         await page.waitForFunction(() => performance.now() >= 10000);
@@ -323,6 +363,7 @@ for (const [name, width, height, maximum] of [
     test('bound combined allocation across resize and disposal', async ({ page }) => {
       await page.setViewportSize({ width: 412, height: 823 });
       await page.goto('./');
+      await settledPage(page);
       await expect(page.locator('#living-painting')).toHaveAttribute(
         'data-motion',
         'running',

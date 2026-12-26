@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { settledPage } from '../../entrance';
 import { expect, type Locator } from '@playwright/test';
 
 /** Assert keyboard focus on the painted pane within one CSS pixel of its center. */
@@ -48,6 +49,7 @@ export async function expectVillageFocus(button: Locator) {
  * stationary bounding box would stall while the painting translates the village.
  */
 export async function clickVillageWindow(button: Locator) {
+  await settledPage(button.page());
   await expect(button).toBeVisible();
   await expect(button).toBeEnabled();
   const { x, y, clear } = await button.evaluate((element) => {

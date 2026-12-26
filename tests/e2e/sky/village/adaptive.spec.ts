@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { returningTab, settledPage } from '../../entrance';
 import { expect, test, type Locator } from '@playwright/test';
 import { clickVillageWindow } from './village-window';
 
@@ -177,6 +178,7 @@ for (const [name, elapsed, touch, paced] of [
     test('stages only with enough time and releases the complete room', async ({
       page,
     }) => {
+      await returningTab(page);
       await page.clock.install({ time: new Date(0) });
       await page.clock.pauseAt(new Date(60_000));
       if (name === 'small desktop')
@@ -404,6 +406,7 @@ test.describe('coarse pointers', () => {
           await route.continue();
         });
         await page.goto('./');
+        await settledPage(page);
         const dialog = page.locator('#' + name + '-dialog');
         const button = page.locator('[aria-controls="' + name + '-dialog"]');
         try {

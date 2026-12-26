@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { returningTab } from '../../entrance';
 import { expect, test } from '@playwright/test';
 
 test('a focused Visitor trigger reclaims the inert sample before keyboard activation', async ({
@@ -9,7 +10,7 @@ test('a focused Visitor trigger reclaims the inert sample before keyboard activa
   await page.setViewportSize({ width: 1036, height: 703 });
   const requests: string[] = [];
   page.on('request', (request) => {
-    if (/\/(visitor|experience|train)\./.test(request.url()))
+    if (/\/(stage|visitor|experience|train)\./.test(request.url()))
       requests.push(request.url());
   });
   await page.addInitScript(() => {
@@ -45,7 +46,9 @@ test('a focused Visitor trigger reclaims the inert sample before keyboard activa
     });
     observe.observe(document, { childList: true, subtree: true });
   });
+  await returningTab(page);
   await page.goto('./');
+  await expect(page.locator('#first-light,[data-light-sample]')).toHaveCount(0);
   const button = page.locator('[aria-controls="visitor-dialog"]');
   await expect(button).toHaveAttribute('data-released', 'true');
   await expect(button).toBeFocused();

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { returningTab, settledPage } from '../../entrance';
 import { expect, test } from '@playwright/test';
 import { clickVillageWindow } from './village-window';
 
@@ -48,6 +49,7 @@ for (const name of ['train', 'wind', 'moonkeeper']) {
       await page.clock.install({ time: new Date(0) });
       await page.clock.pauseAt(new Date(60_000));
     }
+    await returningTab(page);
     await page.goto('./', { waitUntil: 'networkidle' });
     const button = page.locator('[aria-controls="' + name + '-dialog"]');
     await button.focus();
@@ -566,6 +568,7 @@ test('a decoded bitmap belongs only to the visit that requested it', async ({
   page,
 }) => {
   await page.goto('./');
+  await settledPage(page);
   const button = page.locator('[aria-controls="moonkeeper-dialog"]');
   const pending = await page.evaluateHandle(() => {
     const gate = Promise.withResolvers<undefined>();
