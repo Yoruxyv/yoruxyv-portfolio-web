@@ -16,7 +16,7 @@ function stroke<K extends keyof SVGElementTagNameMap>(
 
 /** One masked sample, only after the real Visitor pass has relinquished
  * its layer. Share the live SVG inputs without parsing a scene or sound. */
-export function* sample(signal: AbortSignal) {
+export function* sample(signal: AbortSignal, sealOnly = false) {
   if (
     signal.aborted ||
     !CSS.supports('mask-image:linear-gradient(transparent,transparent)')
@@ -29,6 +29,8 @@ export function* sample(signal: AbortSignal) {
   host.setAttribute('aria-hidden', 'true');
   const paper = document.createElement('div');
   paper.className = 'stock';
+  // On a direct visit only the stamp needs paint. Keep its inherited styles.
+  if (sealOnly) paper.style.display = 'contents';
   const svg = stroke('svg', { viewBox: stamp.view });
   paper.append(svg);
   host.append(paper);
@@ -44,6 +46,7 @@ export function* sample(signal: AbortSignal) {
     yield;
     svg.append(stroke('path', stamp.wave));
     yield;
+    if (sealOnly) return;
     paper.remove();
     const pane = document.createElement('div');
     pane.className = 'trim';

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { sample as ticket } from '@/sky/entrance/sample';
 import { listeners, onAbort } from '@/shared/listen';
 
 // First Light, 2026-12-25. Shadow input is retargeted
@@ -43,7 +44,7 @@ export function desktop(lifetime: AbortSignal, scene: 'visitor' | 'train') {
     !saving.matches &&
     !connection?.saveData &&
     (connection?.effectiveType === '4g' || (!visitor && !connection?.effectiveType));
-  function claim() {
+  function claim(navigation?: (e: Event) => void) {
     const owner = new AbortController();
     const { signal } = owner;
     const on = listeners(signal);
@@ -58,9 +59,9 @@ export function desktop(lifetime: AbortSignal, scene: 'visitor' | 'train') {
     const input = (event: Event & { key?: string }) => {
       if (!visitor || event.key === 'Escape' || !insideEntrance(event)) stop();
     };
-    on(window, 'keydown', input);
+    on(window, 'keydown', navigation ?? input);
     for (const type of ['pagehide', 'blur', 'resize'] as const) on(window, type, stop);
-    on(window, 'scroll', stop, { capture: true });
+    on(window, 'scroll', navigation ?? stop, { capture: true });
     on(document, 'visibilitychange', stop);
     on(media, 'change', stop);
     on(saving, 'change', stop);
@@ -95,7 +96,41 @@ export function prepareVisitor(painting: Painting, lifetime: AbortSignal) {
     !document.querySelector('[aria-controls=train-dialog]:hover');
   if (!eligible()) return;
 
-  const { signal, on, stop, input } = gate.claim();
+  // Reuse the pass after dismissal without renewing its original deadline.
+  let cover = document.querySelector('#first-light');
+  const { signal, on, stop, input } = gate.claim(rest);
+  function rest(e: Event & { ctrlKey?: boolean; key?: string }) {
+    // The gate releases focus, cancels the film and removes its host before
+    // the handled Escape bubbles here. No other key can reopen a pass.
+    if (e.type === 'keydown') {
+      if (
+        e.key !== 'Escape' ||
+        !e.defaultPrevented ||
+        !cover ||
+        e.target !== cover ||
+        cover.isConnected
+      ) {
+        input(e);
+        return;
+      }
+      cover = null;
+    }
+    if (e.type === 'wheel' && insideEntrance(e)) return;
+    if (
+      cover ||
+      !e.isTrusted ||
+      e.ctrlKey ||
+      (e.type === 'scroll' && e.target !== document && e.target !== window) ||
+      scrollY > innerHeight * 0.55
+    ) {
+      stop();
+      return;
+    }
+    next = Math.max(next, performance.now() + 320);
+    cancelIdleCallback(idle);
+    idle = 0;
+  }
+  let strokes: ReturnType<typeof ticket> | undefined;
   let idle = 0,
     step = 0,
     next = 0;
@@ -107,7 +142,8 @@ export function prepareVisitor(painting: Painting, lifetime: AbortSignal) {
   });
   const capture = { capture: true, passive: true };
   on(window, 'webglcontextlost', stop, capture);
-  for (const name of ['pointerdown', 'click', 'focusin', 'wheel'] as const)
+  on(window, 'wheel', rest, capture);
+  for (const name of ['pointerdown', 'click', 'focusin'] as const)
     on(window, name, input, capture);
   on(window, 'pointermove', (event) => {
     // A moving mouse can otherwise postpone every slot until the pass expires.
@@ -125,10 +161,32 @@ export function prepareVisitor(painting: Painting, lifetime: AbortSignal) {
       return;
     }
     const now = performance.now();
-    if (now < next || deadline.timeRemaining() <= 2) return;
+    if (now < next || deadline.didTimeout) return;
+    const fits = deadline.timeRemaining() > 2;
+    if (!fits) return;
+    if (strokes) {
+      try {
+        if (strokes.next().done) stop();
+        else next = now + 85;
+      } catch {
+        stop();
+      }
+      return;
+    }
     const group = sample.querySelectorAll(`[data-v="${++step}"]`);
     if (!group.length) {
       visitorPass.complete = step > 1;
+      if (
+        !cover &&
+        visitorPass.complete &&
+        scrollY > 0 &&
+        scrollY <= innerHeight * 0.55
+      ) {
+        sample.remove();
+        strokes = ticket(signal, true);
+        next = now + 94;
+        return;
+      }
       stop();
       return;
     }

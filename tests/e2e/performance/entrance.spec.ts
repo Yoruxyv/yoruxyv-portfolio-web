@@ -11,7 +11,7 @@ import {
 
 // This is an ownership test. The controlled device and idle grant exercise the
 // otherwise optional path on software CI. Keep the HTTP cache and SRI real.
-async function admission(page: Page) {
+async function admission(page: Page, downlink = 10) {
   await page.setViewportSize({ width: 1036, height: 703 });
   // Playwright's virtual performance object has no navigation or resource
   // timing buffer. Forward these calls to the real browser timeline.
@@ -20,7 +20,7 @@ async function admission(page: Page) {
   });
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(60000));
-  await page.addInitScript(() => {
+  await page.addInitScript((speed) => {
     const native: unknown = Reflect.get(window, 'nativeTimeline');
     if (!(native instanceof Performance)) throw Error('No browser timeline');
     Object.defineProperties(performance, {
@@ -35,7 +35,7 @@ async function admission(page: Page) {
         value: Object.assign(new EventTarget(), {
           saveData: false,
           effectiveType: '4g',
-          downlink: 10,
+          downlink: speed,
         }),
       },
     });
@@ -46,7 +46,7 @@ async function admission(page: Page) {
     window.cancelIdleCallback = (id) => {
       clearTimeout(id);
     };
-  });
+  }, downlink);
 }
 
 test('a first visit warms only Train and reuses the verified body on dwell and selection', async ({
@@ -180,4 +180,224 @@ test('Escape frees unclaimed Train sheets without creating a timed hold', async 
   } finally {
     await server.close();
   }
+});
+
+// A native scroll event runs on the browser clock. Advancing virtual time
+// directly after scrollTo can run idle callbacks before Chrome delivers it.
+async function scrollToPosition(page: Page, top: number) {
+  const position = await page.evaluate(async (y) => {
+    const scrolled = new Promise<Event>((resolve) => {
+      document.addEventListener('scroll', resolve, { once: true });
+    });
+    window.scrollTo({ top: y, behavior: 'instant' });
+    const event = await scrolled;
+    return { trusted: event.isTrusted, y: window.scrollY };
+  }, top);
+  expect(position).toEqual({ trusted: true, y: top });
+}
+
+test('Escape releases the cover before the same idle pass can resume', async ({
+  page,
+}) => {
+  const attempts: string[] = [];
+  page.on('request', (request) => {
+    if (/\/(train|visitor|experience|sound)\./.test(request.url()))
+      attempts.push(request.url());
+  });
+  // Permit the existing room pass, but give the film no network permission.
+  await admission(page, 0);
+  await page.goto('./', { waitUntil: 'networkidle' });
+  const probe = await page.evaluateHandle(() => {
+    let rooms = 0,
+      stamps = 0,
+      changes = 0,
+      masked = false;
+    const watch = new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.type === 'attributes') changes++;
+        for (const node of r.addedNodes) {
+          if (!(node instanceof HTMLElement) || !node.matches('.vsample')) continue;
+          if (!node.hasAttribute('data-light-sample')) {
+            rooms++;
+            continue;
+          }
+          stamps++;
+          masked =
+            node.inert &&
+            node.ariaHidden === 'true' &&
+            getComputedStyle(node).maskImage !== 'none' &&
+            getComputedStyle(node).pointerEvents === 'none';
+          document
+            .querySelector<HTMLElement>('.skip-link')
+            ?.focus({ preventScroll: true });
+        }
+      }
+    });
+    watch.observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-v'],
+      childList: true,
+    });
+    return () => ({ rooms, stamps, changes, masked });
+  });
+  await page.clock.runFor(80);
+  await page.waitForLoadState('networkidle');
+  await page.clock.runFor(540);
+  const first = await probe.evaluate((read) => read());
+  expect(first.rooms).toBe(1);
+  expect(first.changes).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(
+    page.locator('#first-light, html.first-light-lock, .site[inert]'),
+  ).toHaveCount(0);
+  await expect(page.locator('.vsample')).toHaveCount(1);
+  const saved = await page.evaluate(() => localStorage.getItem('first-light.played'));
+  // admission() pauses at 60 seconds after the Unix epoch.
+  expect(Number(saved)).toBeGreaterThanOrEqual(60000);
+  expect(Number(saved)).toBeLessThanOrEqual(60620);
+  expect(String(Number(saved))).toBe(saved);
+  await page.clock.runFor(270);
+  expect(await probe.evaluate((read) => read())).toEqual(first);
+  await scrollToPosition(page, 140);
+  expect(await probe.evaluate((read) => read())).toEqual(first);
+  await page.clock.runFor(270);
+  expect(await probe.evaluate((read) => read())).toEqual(first);
+  await page.clock.runFor(2900);
+  const resumed = await probe.evaluate((read) => read());
+  expect(resumed).toMatchObject({ rooms: 1, stamps: 1, masked: true });
+  expect(resumed.changes).toBeGreaterThan(first.changes);
+  await expect(page.locator('.skip-link')).toBeFocused();
+  await expect(page.locator('.vsample, [data-light-sample], dialog[open]')).toHaveCount(
+    0,
+  );
+  await page.clock.runFor(500);
+  expect(await probe.evaluate((read) => read())).toEqual(resumed);
+  expect(await page.evaluate(() => localStorage.getItem('first-light.played'))).toBe(
+    saved,
+  );
+  expect(
+    await page.evaluate(() => performance.getEntriesByName('first-light-held').length),
+  ).toBe(0);
+  expect(attempts).toEqual([]);
+});
+
+test('a persisted page transition releases First Light and its unfinished room pass', async ({
+  page,
+}) => {
+  await admission(page, 0);
+  await page.goto('./', { waitUntil: 'networkidle' });
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(80);
+        return page.locator('.vsample [data-v]').count();
+      },
+      { intervals: [25] },
+    )
+    .toBeGreaterThan(0);
+  await expect(page.locator('#first-light')).toBeFocused();
+  const saved = await page.evaluate(() => {
+    const stamp = localStorage.getItem('first-light.played');
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    return stamp;
+  });
+  expect(saved).toMatch(/^\d+$/);
+  const held = page.locator(
+    '#first-light, html.first-light-lock, .site[inert], .vsample',
+  );
+  await expect(held).toHaveCount(0);
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+  );
+  await page.clock.runFor(600);
+  await expect(held).toHaveCount(0);
+  await expect(page.locator('.painting-map')).toHaveCSS('visibility', 'visible');
+  await page.clock.fastForward(5000);
+  const restored = await page.evaluate(() => ({
+    stamp: localStorage.getItem('first-light.played'),
+    starts: performance.getEntriesByName('first-light-start').length,
+    ends: performance
+      .getEntriesByName('first-light-end')
+      .map((entry) =>
+        entry instanceof PerformanceMark && typeof entry.detail === 'string'
+          ? entry.detail
+          : 'missing',
+      ),
+    holds: performance.getEntriesByName('first-light-held').length,
+  }));
+  expect(restored).toEqual({ stamp: saved, starts: 1, ends: ['pagehide'], holds: 0 });
+  await page.locator('.skip-link').focus();
+  await expect(page.locator('.skip-link')).toBeFocused();
+});
+
+test('continued shallow scrolling never renews the preparation deadline', async ({
+  page,
+}) => {
+  await admission(page);
+  await page.addInitScript(() => {
+    sessionStorage.setItem('first-light.entered', '1');
+  });
+  await page.goto('./', { waitUntil: 'networkidle' });
+  // Poster decoding and the real shader request run outside the virtual clock.
+  // Interleave clock ticks with browser tasks until the first accepted draw.
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(80);
+        return page.locator('.vsample').count();
+      },
+      { intervals: [25] },
+    )
+    .toBe(1);
+  await expect(page.locator('.vsample')).toHaveCount(1);
+  for (let i = 0; i < 18; i++) {
+    await scrollToPosition(page, i % 2 ? 100 : 140);
+    await page.clock.runFor(230);
+  }
+  await expect(page.locator('.vsample')).toHaveCount(0);
+  await page.clock.runFor(1300);
+  await expect(page.locator('.vsample, [data-light-sample]')).toHaveCount(0);
+});
+
+test('Train interrupts an untouched or active pass without promoting the ticket', async ({
+  page,
+}) => {
+  await admission(page);
+  await page.addInitScript(() => {
+    sessionStorage.setItem('first-light.entered', '1');
+  });
+  await page.goto('./', { waitUntil: 'networkidle' });
+  const trigger = page.locator('[aria-controls="train-dialog"] .pane');
+  const open = async () => {
+    const box = await trigger.boundingBox();
+    if (!box) throw Error('Missing pane');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  const dialog = page.locator('#train-dialog');
+  await open();
+  await expect(dialog).toHaveClass(/boarding/);
+  await expect(dialog.locator('.train-ticket svg')).toHaveCSS('will-change', 'auto');
+  await expect(page.locator('.vsample')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toHaveClass(/boarding/);
+  await expect(dialog).not.toHaveAttribute('open');
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(80);
+        return page.locator('.vsample').count();
+      },
+      { intervals: [25] },
+    )
+    .toBe(1);
+  await open();
+  await expect(dialog).toHaveClass(/boarding/);
+  await expect(page.locator('.vsample')).toHaveCount(0);
+  await expect(dialog.locator('.train-ticket svg')).toHaveCSS('will-change', 'auto');
+  await page.clock.resume();
+  await expect(dialog).not.toHaveClass(/boarding/);
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toHaveAttribute('open');
 });

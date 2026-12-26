@@ -20,6 +20,7 @@ async function unlocked(page: Page) {
   await expect(page.getByRole('main')).toBeVisible();
   await expect(page.locator('.site')).toHaveJSProperty('inert', false);
   await expect(page.locator('.site')).toHaveCSS('visibility', 'visible');
+  await expect(page.locator('.painting-map')).toHaveCSS('visibility', 'visible');
 }
 
 async function released(page: Page, reason: RegExp) {
@@ -58,6 +59,28 @@ test('the page keeps its layout and resumes painting behind the opaque sky', asy
         return { width, height, visible: getComputedStyle(site).visibility };
       };
       const before = sample();
+      const map = document.querySelector('.painting-map');
+      if (!map) throw Error('Missing window map');
+      const bounds = map.getBoundingClientRect();
+      const showMap = new MutationObserver(() => {
+        showMap.disconnect();
+        const sky = portal.shadowRoot?.querySelector('canvas');
+        const current = map.getBoundingClientRect();
+        performance.mark('covered-map-check', {
+          detail: {
+            site: sample().visible,
+            map: getComputedStyle(map).visibility,
+            sameSize:
+              current.width > 0 &&
+              current.height > 0 &&
+              current.width === bounds.width &&
+              current.height === bounds.height,
+            opaque: sky && getComputedStyle(sky).opacity === '1',
+            inert: document.querySelector<HTMLElement>('.site')?.inert,
+          },
+        });
+      });
+      showMap.observe(portal, { attributeFilter: ['data-map'] });
       const restore = new MutationObserver(() => {
         restore.disconnect();
         const sky = portal.shadowRoot?.querySelector('canvas');
@@ -66,6 +89,9 @@ test('the page keeps its layout and resumes painting behind the opaque sky', asy
           detail: {
             before: before.visible,
             after: after.visible,
+            mapGated:
+              portal.hasAttribute('data-map') ||
+              getComputedStyle(map).visibility === 'hidden',
             sized: before.width > 0 && before.height > 0,
             sameSize: before.width === after.width && before.height === after.height,
             opaque: sky && getComputedStyle(sky).opacity === '1',
@@ -89,7 +115,23 @@ test('the page keeps its layout and resumes painting behind the opaque sky', asy
   expect(result).toEqual({
     before: 'hidden',
     after: 'visible',
+    mapGated: true,
     sized: true,
+    sameSize: true,
+    opaque: true,
+    inert: true,
+  });
+  await page.waitForFunction(
+    () => performance.getEntriesByName('covered-map-check').length,
+  );
+  const restored = await page.evaluate((): unknown => {
+    const sample = performance.getEntriesByName('covered-map-check')[0];
+    if (!(sample instanceof PerformanceMark)) throw Error('Missing map transition');
+    return sample.detail;
+  });
+  expect(restored).toEqual({
+    site: 'visible',
+    map: 'visible',
     sameSize: true,
     opaque: true,
     inert: true,
@@ -166,7 +208,7 @@ test('Escape restores owned inert state, keyboard and scrolling for this tab', a
   await neverStarted(page);
 });
 
-test('refresh and language navigation skip while an independent tab plays again', async ({
+test('refresh, language navigation and a new tab skip until a week has elapsed', async ({
   page,
   context,
 }) => {
@@ -186,6 +228,24 @@ test('refresh and language navigation skip while an independent tab plays again'
   await neverStarted(page);
   expect(requests).toEqual([]);
 
+  const saved = await page.evaluate(() => localStorage.getItem('first-light.played'));
+  expect(saved).toMatch(/^\d{13}$/);
+  const returning = await context.newPage();
+  const loads: string[] = [];
+  returning.on('request', (request) => {
+    if (stage.test(request.url())) loads.push(request.url());
+  });
+  await returning.goto('./');
+  await unlocked(returning);
+  await neverStarted(returning);
+  expect(loads).toEqual([]);
+  expect(
+    await returning.evaluate(() => localStorage.getItem('first-light.played')),
+  ).toBe(saved);
+  await returning.close();
+  await page.evaluate(() => {
+    localStorage.setItem('first-light.played', String(Date.now() - 604800000));
+  });
   const independent = await context.newPage();
   await start(independent);
   await expect(independent.locator('#first-light')).toBeFocused();
@@ -202,6 +262,9 @@ test('a blocked stage releases the gate without a first animation frame', async 
   await page.route(stage, (route) => route.abort());
   await page.goto('./');
   await released(page, /^initialization$/);
+  expect(
+    await page.evaluate(() => localStorage.getItem('first-light.played')),
+  ).toBeNull();
   await neverStarted(page);
 });
 
@@ -253,11 +316,12 @@ for (const mode of ['reduced motion', 'forced colors', 'fragment', 'denied stora
     }
     if (mode === 'denied storage')
       await page.addInitScript(() => {
-        Object.defineProperty(window, 'sessionStorage', {
-          get() {
-            throw new DOMException('Storage disabled', 'SecurityError');
-          },
-        });
+        for (const name of ['sessionStorage', 'localStorage'])
+          Object.defineProperty(window, name, {
+            get() {
+              throw new DOMException('Storage disabled', 'SecurityError');
+            },
+          });
       });
     const requests: string[] = [];
     page.on('request', (request) => {
@@ -267,6 +331,10 @@ for (const mode of ['reduced motion', 'forced colors', 'fragment', 'denied stora
     await unlocked(page);
     await neverStarted(page);
     expect(requests).toEqual([]);
+    if (mode !== 'denied storage')
+      expect(
+        await page.evaluate(() => localStorage.getItem('first-light.played')),
+      ).toBeNull();
     if (mode !== 'denied storage')
       expect(
         await page.evaluate(() => sessionStorage.getItem('first-light.entered')),
@@ -320,4 +388,178 @@ test.describe('touch entrance', () => {
     await page.keyboard.press('Escape');
     await released(page, /^escape$/);
   });
+});
+
+const played = 'first-light.played';
+const today = 1800000000000;
+for (const [label, raw, expected] of [
+  ['one millisecond remaining', String(today - 604799999), false],
+  ['exact expiry', String(today - 604800000), true],
+  ['clock moved backwards', String(today + 1), true],
+  ['malformed', '1.800e12', true],
+  ['leading whitespace', ' 1800000000000', true],
+] as const) {
+  test('independent tab with ' + label, async ({ page }) => {
+    await page.addInitScript(
+      ({ key, value, now }) => {
+        Date.now = () => now;
+        localStorage.setItem(key, value);
+        localStorage.setItem('unrelated', 'intact');
+      },
+      { key: played, value: raw, now: today },
+    );
+    if (expected) {
+      await start(page);
+      await page.keyboard.press('Escape');
+      await released(page, /^escape$/);
+    } else {
+      await page.goto('./');
+      await unlocked(page);
+      await neverStarted(page);
+    }
+    expect(
+      await page.evaluate(
+        (key) => [localStorage.getItem(key), localStorage.getItem('unrelated')],
+        played,
+      ),
+    ).toEqual([expected ? String(today) : raw, 'intact']);
+  });
+}
+
+for (const fault of ['read', 'write', 'session'] as const) {
+  test(
+    'playback survives denied ' + fault + ' with the other store',
+    async ({ page }) => {
+      await page.addInitScript(
+        ({ kind, key }) => {
+          if (kind === 'session') {
+            Object.defineProperty(window, 'sessionStorage', {
+              get() {
+                throw new DOMException('Blocked', 'SecurityError');
+              },
+            });
+          } else if (kind === 'read') {
+            Object.defineProperty(window, 'localStorage', {
+              get() {
+                throw new DOMException('Blocked', 'SecurityError');
+              },
+            });
+          } else {
+            const put = localStorage.setItem.bind(localStorage);
+            const putTab = sessionStorage.setItem.bind(sessionStorage);
+            Storage.prototype.setItem = function (k: string, v: string) {
+              if (k === key) throw new DOMException('Full', 'QuotaExceededError');
+              (this === localStorage ? put : putTab)(k, v);
+            };
+          }
+        },
+        { kind: fault, key: played },
+      );
+      await start(page);
+      await page.keyboard.press('Escape');
+      await released(page, /^escape$/);
+      if (fault === 'session')
+        expect(await page.evaluate((key) => localStorage.getItem(key), played)).toMatch(
+          /^\d{13}$/,
+        );
+      else
+        expect(
+          await page.evaluate(() => sessionStorage.getItem('first-light.entered')),
+        ).toBe('1');
+      await page.goto('./id/');
+      await unlocked(page);
+      await neverStarted(page);
+    },
+  );
+}
+
+test('rechecks a competing playback before the first tick', async ({ page }) => {
+  const held = Promise.withResolvers<undefined>();
+  await page.route(stage, async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto('./', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#first-light')).toHaveCount(1);
+    const recent = await page.evaluate((key) => {
+      const value = String(Date.now() - 5000);
+      localStorage.setItem(key, value);
+      return value;
+    }, played);
+    held.resolve(undefined);
+    await released(page, /^bypass$/);
+    await neverStarted(page);
+    expect(await page.evaluate((key) => localStorage.getItem(key), played)).toBe(
+      recent,
+    );
+  } finally {
+    held.resolve(undefined);
+  }
+});
+
+test('Escape before the stage arrives consumes the week without starting late', async ({
+  page,
+}) => {
+  const held = Promise.withResolvers<undefined>();
+  await page.route(stage, async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto('./', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#first-light')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await released(page, /^escape$/);
+    expect(await page.evaluate((key) => localStorage.getItem(key), played)).toMatch(
+      /^\d{13}$/,
+    );
+    const response = page.waitForResponse(stage);
+    held.resolve(undefined);
+    await response;
+    await neverStarted(page);
+  } finally {
+    held.resolve(undefined);
+  }
+});
+
+test('a quota failure in both stores releases the lock without starting', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const put = localStorage.setItem.bind(localStorage);
+    const putTab = sessionStorage.setItem.bind(sessionStorage);
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === 'first-light.entered' || key === 'first-light.played')
+        throw new DOMException('Full', 'QuotaExceededError');
+      (this === localStorage ? put : putTab)(key, value);
+    };
+  });
+  await page.goto('./');
+  await released(page, /^bypass$/);
+  await neverStarted(page);
+  expect(await page.evaluate((key) => localStorage.getItem(key), played)).toBeNull();
+  await page.locator('.skip-link').focus();
+  await expect(page.locator('.skip-link')).toBeFocused();
+});
+
+test('a first deep link consumes only this tab’s opportunity', async ({
+  page,
+  context,
+}) => {
+  await page.goto('./#projects');
+  await unlocked(page);
+  await neverStarted(page);
+  expect(await page.evaluate((key) => localStorage.getItem(key), played)).toBeNull();
+  await page.goto('./id/');
+  await unlocked(page);
+  await neverStarted(page);
+  const next = await context.newPage();
+  await start(next);
+  await next.keyboard.press('Escape');
+  await released(next, /^escape$/);
+  expect(await page.evaluate((key) => localStorage.getItem(key), played)).toMatch(
+    /^\d{13}$/,
+  );
+  await next.close();
 });

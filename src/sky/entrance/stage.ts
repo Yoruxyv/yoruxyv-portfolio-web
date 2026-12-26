@@ -14,6 +14,7 @@ export interface Entrance {
   signal: AbortSignal;
   finish: (reason: string) => void;
   limit: (ms: number) => void;
+  remember: () => boolean;
 }
 
 function geometry(height: number) {
@@ -205,7 +206,7 @@ function reveal(
   return offset;
 }
 
-function begin({ portal, shadow, signal, finish, limit }: Entrance) {
+function begin({ portal, shadow, signal, finish, limit, remember }: Entrance) {
   const w = portal.clientWidth,
     h = portal.clientHeight;
   if (w < 270 || h < 250) {
@@ -260,6 +261,10 @@ function begin({ portal, shadow, signal, finish, limit }: Entrance) {
         return;
       }
       if (first === undefined) {
+        if (!remember()) {
+          finish('bypass');
+          return;
+        }
         first = time;
         performance.mark('first-light-start');
         for (const a of layers) {
@@ -268,10 +273,11 @@ function begin({ portal, shadow, signal, finish, limit }: Entrance) {
         }
       }
       const t = (time - first) / duration;
-      // Start the covered page paint halfway through the opening glow.
-      // The sky is still fully opaque through lift and until its own fade.
-      if (t >= lift / 2 && !portal.hasAttribute('data-backdrop'))
+      // Split covered painting across the end of the opening glow. Keep
+      // the window map for lift, when the journey is still accelerating.
+      if (t >= lift * 0.85 && !portal.hasAttribute('data-backdrop'))
         portal.dataset.backdrop = '';
+      if (t >= lift && !portal.hasAttribute('data-map')) portal.dataset.map = '';
       if (t >= 1) {
         finish('complete');
         return;

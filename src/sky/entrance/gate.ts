@@ -4,24 +4,58 @@
 // First Light integration, 25 December 2026.
 import { listeners } from '@/shared/listen';
 
+// Revised 26 December 2026. A tab consumes its
+// opportunity on navigation. Only actual playback or Escape sets the week.
 const key = 'first-light.entered';
+const played = 'first-light.played';
 
-/** The first navigation consumes the opportunity even if accessibility settings
- * or a fragment skip the film. No storage means no entrance. */
-function firstVisit() {
+function recent(now: number) {
+  const raw = localStorage.getItem(played);
+  const t = Number(raw);
+  return (
+    Number.isSafeInteger(t) &&
+    t > 0 &&
+    String(t) === raw &&
+    now >= t &&
+    now - t < 604_800_000
+  );
+}
+
+function opportunity() {
+  let tab = false;
   try {
-    if (sessionStorage.getItem(key)) return false;
+    if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, '1');
-    const entry = performance.getEntriesByType('navigation')[0];
-    return entry instanceof PerformanceNavigationTiming && entry.type === 'navigate';
+    tab = true;
   } catch {
-    return false;
+    // A usable origin store still remembers independent navigations.
   }
+  const entry = performance.getEntriesByType('navigation')[0];
+  if (!(entry instanceof PerformanceNavigationTiming) || entry.type !== 'navigate')
+    return;
+  try {
+    if (recent(Date.now())) return;
+  } catch {
+    if (!tab) return;
+  }
+  let started = false;
+  return () => {
+    if (started) return true;
+    const now = Date.now();
+    try {
+      // A second tab may have started while the module was in flight.
+      if (recent(now)) return false;
+      localStorage.setItem(played, String(now));
+    } catch {
+      if (!tab) return false;
+    }
+    started = true;
+    return true;
+  };
 }
 
 function eligible() {
   return (
-    firstVisit() &&
     !location.hash &&
     !document.hidden &&
     scrollY <= 1 &&
@@ -70,7 +104,8 @@ function keys(event: KeyboardEvent, finish: (reason: string) => void) {
 }
 
 export function enter() {
-  if (!eligible()) return;
+  const remember = opportunity();
+  if (!remember || !eligible()) return;
   const preference = matchMedia(
     '(prefers-reduced-motion:reduce),(forced-colors:active),(prefers-reduced-transparency:reduce),print',
   );
@@ -104,6 +139,7 @@ export function enter() {
   let timer = 0;
   function finish(reason: string) {
     if (signal.aborted) return;
+    if (reason === 'escape') remember?.();
     clearTimeout(timer);
     watch.disconnect();
     owner.abort(reason);
@@ -158,7 +194,8 @@ export function enter() {
     }
     import('./stage')
       .then(async ({ mount }) => {
-        if (!signal.aborted) await mount({ portal, shadow, signal, finish, limit });
+        if (!signal.aborted)
+          await mount({ portal, shadow, signal, finish, limit, remember });
       })
       .catch(() => {
         finish('initialization');

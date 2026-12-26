@@ -12,6 +12,7 @@ html.first-light-gutter {
 /* The sky is opaque until 27.2%. Preserve layout and the painting clock
    but avoid rasterizing the entire covered page alongside its first frame. */
 @media (hover: hover) and (pointer: fine) and (width > 800px) {
+  #first-light:not([data-map]) ~ .site .painting-map,
   #first-light:not([data-backdrop]) ~ .site {
     visibility: hidden;
   }
