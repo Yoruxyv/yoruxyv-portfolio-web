@@ -202,15 +202,13 @@ function night(c: Brush, w: number, h: number, route: Route, glow: Glow) {
   starField(c, w, h, route, glow, random);
 }
 
-function starField(
+function distantStars(
   c: Brush,
   w: number,
   h: number,
-  route: Route,
   glow: Glow,
   random: () => number,
 ) {
-  const { unit } = route;
   for (let i = 0; i < min(1550, (w * h) / 1050); i++) {
     const x = w * random(),
       y = h * random(),
@@ -222,6 +220,18 @@ function starField(
     c.arc(x, y, r, 0, tau);
     c.fill();
   }
+}
+
+function starField(
+  c: Brush,
+  w: number,
+  h: number,
+  route: Route,
+  glow: Glow,
+  random: () => number,
+) {
+  const { unit } = route;
+  distantStars(c, w, h, glow, random);
   for (let i = 0; i < (w <= 800 ? 11 : 22); i++) {
     const x = w * random(),
       y = h * random(),

@@ -41,22 +41,24 @@ function spline(knots: Point[]) {
   };
 }
 
-// Time costs more per painted pixel on a bend. Smooth those costs before
-// inversion so the fairy banks into the spiral and gathers speed on its exit.
-function flightClock(curve: (t: number) => Point, scale: number) {
-  const n = 480;
+function flightSamples(curve: (t: number) => Point, n: number) {
   const points = Array.from({ length: n + 1 }, (_, i) => ({
     point: curve(i / n),
     cost: 0,
     arc: 0,
     time: 0,
   }));
-  function sample(i: number) {
+  return function sample(i: number) {
     const entry = points[i];
     if (!entry) throw new Error('Missing flight sample');
     return entry;
-  }
-  const angle = (a: Point, b: Point) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  };
+}
+
+type ReadSample = ReturnType<typeof flightSamples>;
+const angle = (a: Point, b: Point) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+
+function measureBends(sample: ReadSample, n: number, scale: number) {
   const dist = (a: Point, b: Point) => hypot(b[0] - a[0], b[1] - a[1]);
   for (let i = 1; i <= n; i++) {
     const prior = sample(i - 1),
@@ -72,6 +74,9 @@ function flightClock(curve: (t: number) => Point, scale: number) {
     current.cost = d * (1 + 0.54 * clamp(curvature * 53 * scale));
     current.arc = prior.arc + d;
   }
+}
+
+function smoothTiming(sample: ReadSample, n: number) {
   for (let i = 1; i <= n; i++) {
     let sum = 0,
       weight = 0;
@@ -82,6 +87,15 @@ function flightClock(curve: (t: number) => Point, scale: number) {
     }
     sample(i).time = sample(i - 1).time + sum / weight;
   }
+}
+
+// Time costs more per painted pixel on a bend. Smooth those costs before
+// inversion so the fairy banks into the spiral and gathers speed on its exit.
+function flightClock(curve: (t: number) => Point, scale: number) {
+  const n = 480;
+  const sample = flightSamples(curve, n);
+  measureBends(sample, n, scale);
+  smoothTiming(sample, n);
   const total = sample(n).time;
   return (u: number) => {
     const target = clamp(u) * total;
