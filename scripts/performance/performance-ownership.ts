@@ -137,9 +137,9 @@ export const modules = new Map<string, string>([
 // Review serialized content for each locale before updating these locks.
 export const templates = {
   authored: {
-    'index.html': '42edc69598488afce49e49709972e4f75c760ead2461bbea69def5e6e0a669a5',
-    'id/index.html': 'db202afffaa58b95a17ff6987d765de8352ed52efb7a47eca57f93361e60e318',
-    'zh/index.html': '5250046017dadd5d096ac57ac40c207979d22ae4afedb104d5d744ac24657345',
+    'index.html': '3bf297d7e75c330d50e59214ec42e0a49a9aa5a883fb38f46a7ac6e26f99c7b8',
+    'id/index.html': 'f67c07f9a1db52f6c1a4d27ae1cb9299193a55bb591df9cc5d47a5cc3744977b',
+    'zh/index.html': 'fb1c54dcf2528e80c6250821908e2e4f780fa30543abc3e43170e19a8a2c1aac',
   },
   fixture: {
     'index.html': 'a12f361021b74b7fa9f7a94c488ebed6b5ac5e3a770023fd0b596bb792aeffe6',
