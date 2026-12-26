@@ -152,6 +152,22 @@ export function prepareVisitor(painting: Painting, lifetime: AbortSignal) {
       return;
     next = Math.max(next, performance.now() + 410);
   });
+  // Release the room before the same pass can paint the stamp.
+  const finishRoom = (now: number) => {
+    visitorPass.complete = step > 1;
+    if (
+      !cover &&
+      visitorPass.complete &&
+      scrollY > 0 &&
+      scrollY <= innerHeight * 0.55
+    ) {
+      sample.remove();
+      strokes = ticket(signal, true);
+      next = now + 94;
+      return;
+    }
+    stop();
+  };
   // Mutate after this draw. The browser can pick it up at its next frame
   // without a second animation loop, forced layout or a synchronous flush.
   const paint = (deadline: IdleDeadline) => {
@@ -175,19 +191,7 @@ export function prepareVisitor(painting: Painting, lifetime: AbortSignal) {
     }
     const group = sample.querySelectorAll(`[data-v="${++step}"]`);
     if (!group.length) {
-      visitorPass.complete = step > 1;
-      if (
-        !cover &&
-        visitorPass.complete &&
-        scrollY > 0 &&
-        scrollY <= innerHeight * 0.55
-      ) {
-        sample.remove();
-        strokes = ticket(signal, true);
-        next = now + 94;
-        return;
-      }
-      stop();
+      finishRoom(now);
       return;
     }
     if (step === 1) document.body.append(sample);

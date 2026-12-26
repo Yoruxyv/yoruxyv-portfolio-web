@@ -107,6 +107,27 @@ it('takes at most one idle slot after a draw and releases the final sample', () 
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it('releases the room before reserving a stamp draw and cancels it on pagehide', () => {
+  const s = setup();
+  vi.stubGlobal('scrollY', 396); // 55% of the 720 px viewport
+  s.draw(260);
+  s.deliver();
+  s.draw(78);
+  s.deliver();
+  expect(visitorPass.complete).toBe(true);
+  expect(s.remove).toHaveBeenCalledTimes(2);
+  s.draw(93);
+  expect(s.reserve).toHaveBeenCalledTimes(2);
+  s.draw(1);
+  expect(s.reserve).toHaveBeenCalledTimes(3);
+  window.dispatchEvent(new Event('pagehide'));
+  expect(s.cancel).toHaveBeenCalledWith(7);
+  s.deliver();
+  expect(s.append).toHaveBeenCalledOnce();
+  expect(s.painting.afterPaint).toBeUndefined();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 function move(pointerType: string, buttons: number) {
   window.dispatchEvent(
     Object.assign(new Event('pointermove'), { pointerType, buttons }),
