@@ -1,0 +1,323 @@
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+import { expect, test, type Page } from '@playwright/test';
+
+const stage = /\/_astro\/stage\.[\w-]+\.js$/;
+
+async function start(page: Page) {
+  await page.goto('./', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => performance.getEntriesByName('first-light-start').length === 1,
+  );
+  return page.getByRole('dialog', { name: /First Light.*Escape/ });
+}
+
+async function unlocked(page: Page) {
+  await expect(
+    page.locator('#first-light,html.first-light-lock,html.first-light-gutter'),
+  ).toHaveCount(0, { timeout: 6500 });
+  await expect(page.getByRole('main')).toBeVisible();
+  await expect(page.locator('.site')).toHaveJSProperty('inert', false);
+  await expect(page.locator('.site')).toHaveCSS('visibility', 'visible');
+}
+
+async function released(page: Page, reason: RegExp) {
+  await unlocked(page);
+  const ends = await page.evaluate(() =>
+    performance
+      .getEntriesByName('first-light-end')
+      .map((entry) =>
+        entry instanceof PerformanceMark && typeof entry.detail === 'string'
+          ? entry.detail
+          : '',
+      ),
+  );
+  expect(ends).toHaveLength(1);
+  expect(ends[0]).toMatch(reason);
+}
+
+async function neverStarted(page: Page) {
+  expect(
+    await page.evaluate(() => performance.getEntriesByName('first-light-start').length),
+  ).toBe(0);
+}
+
+test('the page keeps its layout and resumes painting behind the opaque sky', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const watch = new MutationObserver(() => {
+      const portal = document.getElementById('first-light');
+      const site = document.querySelector('.site');
+      const surface = document.querySelector('.painting-surface');
+      if (!portal || !site || !surface) return;
+      watch.disconnect();
+      const sample = () => {
+        const { width, height } = surface.getBoundingClientRect();
+        return { width, height, visible: getComputedStyle(site).visibility };
+      };
+      const before = sample();
+      const restore = new MutationObserver(() => {
+        restore.disconnect();
+        const sky = portal.shadowRoot?.querySelector('canvas');
+        const after = sample();
+        performance.mark('covered-page-check', {
+          detail: {
+            before: before.visible,
+            after: after.visible,
+            sized: before.width > 0 && before.height > 0,
+            sameSize: before.width === after.width && before.height === after.height,
+            opaque: sky && getComputedStyle(sky).opacity === '1',
+            inert: document.querySelector<HTMLElement>('.site')?.inert,
+          },
+        });
+      });
+      restore.observe(portal, { attributeFilter: ['data-backdrop'] });
+    });
+    watch.observe(document, { subtree: true, childList: true });
+  });
+  await start(page);
+  await page.waitForFunction(
+    () => performance.getEntriesByName('covered-page-check').length,
+  );
+  const result = await page.evaluate((): unknown => {
+    const sample = performance.getEntriesByName('covered-page-check')[0];
+    if (!(sample instanceof PerformanceMark)) throw Error('Missing paint transition');
+    return sample.detail;
+  });
+  expect(result).toEqual({
+    before: 'hidden',
+    after: 'visible',
+    sized: true,
+    sameSize: true,
+    opaque: true,
+    inert: true,
+  });
+  await released(page, /^complete$/);
+});
+
+test('the first painted sky runs on a 3640 ms clock and releases both surfaces', async ({
+  page,
+}) => {
+  const portal = await start(page);
+  const paint = await portal.evaluateHandle((node) => {
+    const [sky, light] = node.shadowRoot?.querySelectorAll('canvas') ?? [];
+    const animation = sky?.getAnimations()[0];
+    if (!sky || !light || !animation?.effect) throw Error('Missing entrance layers');
+    const pixel = sky.getContext('2d')?.getImageData(0, 0, 1, 1);
+    return {
+      painted: (pixel?.data[2] ?? 0) > 0 && light.width > 0 && light.height > 0,
+      duration: animation.effect.getTiming().duration,
+      rate: animation.playbackRate,
+      sizes: () => [sky.width, sky.height, light.width, light.height],
+    };
+  });
+  try {
+    expect(
+      await paint.evaluate(({ painted, duration, rate }) => [painted, duration, rate]),
+    ).toEqual([true, 3640, 1]);
+    await released(page, /^complete$/);
+    expect(await paint.evaluate((sample) => sample.sizes())).toEqual([0, 0, 0, 0]);
+    await expect(page.locator('.vsample[data-light-sample]')).toHaveCount(0);
+  } finally {
+    await paint.dispose();
+  }
+});
+
+test('Escape restores owned inert state, keyboard and scrolling for this tab', async ({
+  page,
+}) => {
+  const portal = await start(page);
+  await expect(portal).toBeFocused();
+  await expect(portal).toHaveAttribute('aria-modal', 'true');
+  await expect(portal).toHaveAttribute('aria-keyshortcuts', 'Escape');
+  await expect(portal.getByRole('button')).toHaveCount(0);
+  await expect(page.locator('html.first-light-lock')).toHaveCSS('overflow-y', 'hidden');
+  await expect(page.locator('.site')).toHaveJSProperty('inert', true);
+  await page.evaluate(() => {
+    for (const id of ['late', 'already-inert']) {
+      const node = document.createElement('button');
+      node.id = id;
+      node.inert = id === 'already-inert';
+      document.body.append(node);
+    }
+  });
+  await expect(page.locator('#late')).toHaveJSProperty('inert', true);
+  await page.mouse.click(60, 42);
+  await page.mouse.wheel(0, 320);
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('Tab');
+  await expect(portal).toBeFocused();
+  expect(await page.evaluate(() => [scrollY, location.hash])).toEqual([0, '']);
+  await page.keyboard.press('Escape');
+  await released(page, /^escape$/);
+  await expect(page.locator('#late')).toHaveJSProperty('inert', false);
+  await expect(page.locator('#already-inert')).toHaveJSProperty('inert', true);
+  await page.locator('.skip-link').focus();
+  await expect(page.locator('.skip-link')).toBeFocused();
+  await page.mouse.wheel(0, 320);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('first-light.entered'))).toBe(
+    '1',
+  );
+  await page.goto('./');
+  await unlocked(page);
+  await neverStarted(page);
+});
+
+test('refresh and language navigation skip while an independent tab plays again', async ({
+  page,
+  context,
+}) => {
+  await start(page);
+  await page.keyboard.press('Escape');
+  await released(page, /^escape$/);
+
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (stage.test(request.url())) requests.push(request.url());
+  });
+  await page.reload();
+  await unlocked(page);
+  await neverStarted(page);
+  await page.goto('./id/');
+  await unlocked(page);
+  await neverStarted(page);
+  expect(requests).toEqual([]);
+
+  const independent = await context.newPage();
+  await start(independent);
+  await expect(independent.locator('#first-light')).toBeFocused();
+  await independent.keyboard.press('Escape');
+  await released(independent, /^escape$/);
+  expect(
+    await independent.evaluate(() => sessionStorage.getItem('first-light.entered')),
+  ).toBe('1');
+});
+
+test('a blocked stage releases the gate without a first animation frame', async ({
+  page,
+}) => {
+  await page.route(stage, (route) => route.abort());
+  await page.goto('./');
+  await released(page, /^initialization$/);
+  await neverStarted(page);
+});
+
+test('the independent timeout releases a stalled import and rejects a late mount', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const held = Promise.withResolvers<undefined>();
+  await page.route(stage, async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto('./', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#first-light')).toBeFocused();
+    const bottom = await page
+      .locator('#top')
+      .evaluate((node) => node.getBoundingClientRect().bottom);
+    await page.mouse.click(24, Math.min(955, bottom + 24));
+    await expect(page.locator('#portfolio-night')).toHaveAttribute(
+      'data-launch-count',
+      '0',
+    );
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await released(page, /^timeout$/);
+    const loaded = page.waitForResponse(stage);
+    held.resolve(undefined);
+    const response = await loaded;
+    expect(response.ok()).toBe(true);
+    expect(await response.finished()).toBeNull();
+    await page.waitForLoadState('load');
+    await page.keyboard.press('Tab');
+    await released(page, /^timeout$/);
+    await neverStarted(page);
+  } finally {
+    held.resolve(undefined);
+  }
+});
+
+for (const mode of ['reduced motion', 'forced colors', 'fragment', 'denied storage']) {
+  test(mode + ' bypasses the film without requesting the stage', async ({ page }) => {
+    if (mode === 'reduced motion') await page.emulateMedia({ reducedMotion: 'reduce' });
+    if (mode === 'forced colors') {
+      await page.emulateMedia({ forcedColors: 'active' });
+      test.skip(
+        !(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)),
+        'Forced colors unavailable',
+      );
+    }
+    if (mode === 'denied storage')
+      await page.addInitScript(() => {
+        Object.defineProperty(window, 'sessionStorage', {
+          get() {
+            throw new DOMException('Storage disabled', 'SecurityError');
+          },
+        });
+      });
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      if (stage.test(request.url())) requests.push(request.url());
+    });
+    await page.goto(mode === 'fragment' ? './#projects' : './');
+    await unlocked(page);
+    await neverStarted(page);
+    expect(requests).toEqual([]);
+    if (mode !== 'denied storage')
+      expect(
+        await page.evaluate(() => sessionStorage.getItem('first-light.entered')),
+      ).toBe('1');
+  });
+}
+
+test('a live reduced-motion preference releases the entrance immediately', async ({
+  page,
+}) => {
+  await start(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await released(page, /^preference$/);
+  await expect(page.locator('#motion-toggle')).toBeDisabled();
+});
+
+test('an in-page jump cancels the entrance and preserves the destination', async ({
+  page,
+}) => {
+  await start(page);
+  await page.evaluate(() => {
+    location.hash = 'projects';
+  });
+  await released(page, /^(hashchange|popstate)$/);
+  await expect(page).toHaveURL(/#projects$/);
+  await expect(page.locator('#projects')).toBeInViewport();
+});
+
+test.describe('touch entrance', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('a tap stays on the cover while the zoom gestures stay available', async ({
+    page,
+  }) => {
+    const portal = await start(page);
+    await page.touchscreen.tap(40, 40);
+    await expect(portal).toBeFocused();
+    // Check cancellation policy without changing system/browser zoom.
+    const policy = await portal.evaluate((node) => {
+      const move = (count: number) => {
+        const event = new Event('touchmove', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'touches', { value: { length: count } });
+        return node.dispatchEvent(event);
+      };
+      const wheel = (ctrlKey: boolean) =>
+        node.dispatchEvent(
+          new WheelEvent('wheel', { ctrlKey, bubbles: true, cancelable: true }),
+        );
+      return [move(1), move(2), wheel(false), wheel(true)];
+    });
+    expect(policy).toEqual([false, true, false, true]);
+    await page.keyboard.press('Escape');
+    await released(page, /^escape$/);
+  });
+});

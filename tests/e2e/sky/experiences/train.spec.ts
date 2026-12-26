@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import en from '@/i18n/locales/en/home.json' with { type: 'json' };
 import id from '@/i18n/locales/id/home.json' with { type: 'json' };
 import zh from '@/i18n/locales/zh/home.json' with { type: 'json' };
+import { settledPage } from '../../entrance';
 
 const opener = '[aria-controls="train-dialog"]';
 const stops = [
@@ -164,6 +165,7 @@ test('a cancelled mark, a closed loop and quick changes animate the flock and wh
     };
   });
   await page.goto('./');
+  await settledPage(page);
   const glass = await board(page),
     ticket = page.locator('.train-ticket');
   await page.locator('.train-sound').click();

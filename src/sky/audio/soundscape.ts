@@ -135,6 +135,8 @@ function standby(button: HTMLElement, lifetime: AbortSignal) {
   });
   button.ariaPressed = 'true';
   const start = (event: Event) => {
+    // Keep remembered sound armed until the page can accept a gesture.
+    if (button.closest('[inert]')) return;
     if (!event.isTrusted || document.hidden || event.composedPath().includes(button))
       return;
     starting = true;

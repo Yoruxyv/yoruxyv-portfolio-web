@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { settledPage } from '../../entrance';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import en from '@/i18n/locales/en/home.json' with { type: 'json' };
 import id from '@/i18n/locales/id/home.json' with { type: 'json' };
@@ -82,6 +83,7 @@ for (const [path, copy] of [
       await page.setViewportSize({ width: 320, height: 568 });
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.goto(path);
+      await settledPage(page);
       const group = page.locator('#top .painting-tools');
       await expect(group).toHaveAccessibleName(copy.paintingTitle);
       const control = group.locator('#motion-toggle:has(+ #listen)');

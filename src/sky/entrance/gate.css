@@ -1,0 +1,67 @@
+/* Copyright (c) 2026 Hans Valerie (Yoruxyv)
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Original implementation only. See docs/licensing.md for exclusions.
+ */
+html.first-light-lock {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html.first-light-gutter {
+  scrollbar-gutter: stable;
+}
+/* The sky is opaque until 27.2%. Preserve layout and the painting clock
+   but avoid rasterizing the entire covered page alongside its first frame. */
+@media (hover: hover) and (pointer: fine) and (width > 800px) {
+  #first-light:not([data-backdrop]) ~ .site {
+    visibility: hidden;
+  }
+}
+#first-light {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483640;
+  overflow: clip;
+  touch-action: pinch-zoom;
+  outline: none;
+  background: #060d22;
+}
+/* Reused by the selected carriage and its representative paint. */
+:root {
+  --ticket-stock: linear-gradient(109deg, #e8c598, #fff1c9 55%, #f1d2a2);
+  --ticket-edge:
+    radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100%
+      no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100%
+      no-repeat;
+  --glass-trim:
+    0 0 0 4px #03090f, 0 -4px 0 6px #62706b, 0 3px 1px 6px #4a585c,
+    0 5px 1px 8px #0a1118, 0 9px 1px 7px #60635f, 0 15px 20px 4px #03090e8c;
+}
+.vsample .stock {
+  display: flex;
+  align-items: center;
+  width: 112px;
+  height: 67px;
+  padding: 12px 24px 12px 15px;
+  background: var(--ticket-stock);
+  border-radius: 5px;
+  transform: rotate(-1deg);
+  mask: var(--ticket-edge);
+}
+.vsample .stock svg {
+  width: 49px;
+  height: 47px;
+  stroke: #963d29;
+  stroke-width: 1.5;
+  fill: none;
+  transform: rotate(-13deg);
+}
+.vsample .trim {
+  isolation: isolate;
+  background: #081729;
+  box-shadow: var(--glass-trim);
+  border-radius: 22px;
+  width: 100px;
+  height: 51px;
+  margin: 10px 12px;
+}

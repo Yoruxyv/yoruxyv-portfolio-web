@@ -3,6 +3,16 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { listeners, onAbort } from '@/shared/listen';
 
+// First Light, 2026-12-25. Shadow input is retargeted
+// to the locked host. A detached host cannot shield late or subsequent input.
+function insideEntrance(event: Event) {
+  // The target can also be a document or window.
+  const target:
+    (EventTarget & Partial<Pick<HTMLElement, 'id' | 'isConnected'>>) | null =
+    event.target;
+  return target?.id === 'first-light' && target.isConnected;
+}
+
 /** Common capability checks. Train also requires trusted pane intent. */
 export function desktop(lifetime: AbortSignal, scene: 'visitor' | 'train') {
   const visitor = scene === 'visitor';
@@ -45,17 +55,25 @@ export function desktop(lifetime: AbortSignal, scene: 'visitor' | 'train') {
     onAbort(signal, () => {
       clearTimeout(expiry);
     });
-    for (const type of ['pagehide', 'blur', 'resize', 'keydown'] as const)
-      on(window, type, stop);
+    const input = (event: Event & { key?: string }) => {
+      if (!visitor || event.key === 'Escape' || !insideEntrance(event)) stop();
+    };
+    on(window, 'keydown', input);
+    for (const type of ['pagehide', 'blur', 'resize'] as const) on(window, type, stop);
     on(window, 'scroll', stop, { capture: true });
     on(document, 'visibilitychange', stop);
     on(media, 'change', stop);
     on(saving, 'change', stop);
     if (connection instanceof EventTarget) on(connection, 'change', stop);
-    return { owner, signal, on, stop };
+    return { owner, signal, on, stop, input };
   }
   return { media, available, claim };
 }
+
+// Updated by the original pass. Never infer readiness from elapsed time or
+// observe the sample's private subtree. A partial pass cannot admit a stamp.
+const initialPass = { group: 0, last: 0, removed: 0, complete: false };
+export const visitorPass = { ...initialPass };
 
 type Painting = { afterPaint?: ((now: number) => void) | undefined };
 
@@ -64,6 +82,7 @@ type Painting = { afterPaint?: ((now: number) => void) | undefined };
  * The page never awaits this work and starting a visit always relinquishes it.
  */
 export function prepareVisitor(painting: Painting, lifetime: AbortSignal) {
+  Object.assign(visitorPass, initialPass);
   const sample =
     document.querySelector<HTMLTemplateElement>('#vsample')?.content.firstElementChild;
   // Consume the inert source once. An ineligible page need not retain its nodes.
@@ -76,7 +95,7 @@ export function prepareVisitor(painting: Painting, lifetime: AbortSignal) {
     !document.querySelector('[aria-controls=train-dialog]:hover');
   if (!eligible()) return;
 
-  const { signal, on, stop } = gate.claim();
+  const { signal, on, stop, input } = gate.claim();
   let idle = 0,
     step = 0,
     next = 0;
@@ -84,19 +103,17 @@ export function prepareVisitor(painting: Painting, lifetime: AbortSignal) {
     painting.afterPaint = undefined;
     cancelIdleCallback(idle);
     sample.remove();
+    visitorPass.removed = performance.now();
   });
-  for (const name of [
-    'pointerdown',
-    'click',
-    'focusin',
-    'wheel',
-    'webglcontextlost',
-  ] as const)
-    on(window, name, stop, { capture: true, passive: true });
+  const capture = { capture: true, passive: true };
+  on(window, 'webglcontextlost', stop, capture);
+  for (const name of ['pointerdown', 'click', 'focusin', 'wheel'] as const)
+    on(window, name, input, capture);
   on(window, 'pointermove', (event) => {
     // A moving mouse can otherwise postpone every slot until the pass expires.
-    // Presses still cancel synchronously, and only a painted frame can offer work.
-    if (event.pointerType === 'mouse' && event.buttons === 0) return;
+    // Outside the locked entrance, presses still cancel synchronously.
+    if ((event.pointerType === 'mouse' && event.buttons === 0) || insideEntrance(event))
+      return;
     next = Math.max(next, performance.now() + 410);
   });
   // Mutate after this draw. The browser can pick it up at its next frame
@@ -111,11 +128,14 @@ export function prepareVisitor(painting: Painting, lifetime: AbortSignal) {
     if (now < next || deadline.timeRemaining() <= 2) return;
     const group = sample.querySelectorAll(`[data-v="${++step}"]`);
     if (!group.length) {
+      visitorPass.complete = step > 1;
       stop();
       return;
     }
     if (step === 1) document.body.append(sample);
     for (const node of group) node.removeAttribute('data-v');
+    visitorPass.group = step;
+    visitorPass.last = performance.now();
     next = now + 78;
   };
   on(window, 'load', () => {

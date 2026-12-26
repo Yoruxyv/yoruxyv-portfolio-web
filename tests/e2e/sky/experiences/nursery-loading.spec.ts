@@ -3,6 +3,7 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { existsSync } from 'node:fs';
 import { chromium, expect, test, type Page } from '@playwright/test';
+import { returningTab, settledPage } from '../../entrance';
 
 const trigger = '[aria-controls="nursery-dialog"]';
 const field = '.nursery-field';
@@ -41,6 +42,7 @@ for (const [route, title, loading] of [
       await r.continue();
     });
     await page.goto(route, { waitUntil: 'networkidle' });
+    await settledPage(page);
     const button = page.locator(trigger);
     // The village moves continuously, so hover its current center.
     const hit = await button.boundingBox();
@@ -100,6 +102,7 @@ for (const extension of ['js', 'css', 'txt']) {
         else await route.continue();
       });
       await page.goto('./');
+      await settledPage(page);
       await page.locator(trigger).press('Enter');
       for (let i = 1; i <= 2; i++) {
         await expect(page.locator(progress)).toHaveText('The stardust couldn’t load.');
@@ -135,6 +138,7 @@ test('a late response and a queued close cannot replace the next visit', async (
     { times: 1 },
   );
   await page.goto('./');
+  await settledPage(page);
   await page.locator(trigger).press('Enter');
   await intercepted.promise;
   await page.evaluate(() => {
@@ -157,6 +161,7 @@ test('a late response and a queued close cannot replace the next visit', async (
 test('a timed out scene finishing after retry cannot replace the new creation', async ({
   page,
 }) => {
+  await returningTab(page);
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(60_000));
   await page.goto('./');
@@ -209,6 +214,7 @@ test('a timed out scene finishing after retry cannot replace the new creation', 
 });
 
 test('reopening during the exit fade retires only the old scene', async ({ page }) => {
+  await returningTab(page);
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(60_000));
   await page.goto('./');
@@ -240,6 +246,7 @@ test('a timed out visit cannot reclaim a closed dialog', async ({ page }) => {
     { times: 1 },
   );
   await page.goto('./');
+  await settledPage(page);
   await page.locator(trigger).press('Enter');
   await expect(page.locator(progress)).toHaveText('Loading stardust…');
   await expect(page.locator(retry)).toBeFocused({ timeout: 12000 });
@@ -252,6 +259,7 @@ test('a timed out visit cannot reclaim a closed dialog', async ({ page }) => {
 
 test('failed setup releases the partial scene before retry', async ({ page }) => {
   await page.goto('./');
+  await settledPage(page);
   await page.evaluate(() => {
     const prototype = CanvasRenderingContext2D.prototype;
     const descriptor = Object.getOwnPropertyDescriptor(prototype, 'setTransform');
@@ -290,6 +298,7 @@ test('a keyboard release can precede the first painting intersection', async ({
     };
   });
   await page.goto('./');
+  await settledPage(page);
   await open(page);
   await create(page);
   await page.keyboard.press('Enter');
@@ -310,6 +319,7 @@ test('release definitions expire even when the animation cannot finish', async (
 }) => {
   await page.clock.install();
   await page.goto('./');
+  await settledPage(page);
   await open(page);
   await create(page);
   await page.keyboard.press('Enter');
@@ -351,6 +361,7 @@ test('a real back/forward restoration preserves the creation and active controls
   try {
     const page = await browser.newPage({ baseURL });
     await page.goto('./');
+    await settledPage(page);
     const home = page.url();
     await open(page);
     await create(page);

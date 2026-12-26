@@ -8,6 +8,7 @@ import {
   approvedBrandMarks,
   approvedTechnologies,
 } from '../../fixtures/approved-technologies';
+import { settledPage } from '../entrance';
 import { clickVillageWindow } from '../sky/village/village-window';
 
 for (const { id, card } of projectContent.projects.filter(
@@ -115,6 +116,7 @@ test('contribution filters and counts reconcile, including a reset', async ({
   page,
 }) => {
   await page.goto('./');
+  await settledPage(page);
   const buttons = page.locator('[data-category]');
   const allCount = await page.locator('.pr-row').count();
   for (const button of await buttons.all()) {
@@ -328,6 +330,7 @@ test('staggered reveals re-enter after clearing the viewport and yield to focus'
 }) => {
   await page.setViewportSize({ width: 1100, height: 720 });
   await page.goto('./');
+  await settledPage(page);
   const cards = page.locator('.project-grid .project');
   const card = cards.nth(1);
   const scrollToCard = (offset: number) =>
@@ -397,6 +400,7 @@ test('empty sky beside the hero launches a star while links keep their own actio
 }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('./');
+  await settledPage(page);
   const sky = page.locator('#portfolio-night');
   await expect(sky).toHaveAttribute('data-running', 'true');
   const hero = await page.locator('#top').boundingBox();
@@ -415,6 +419,7 @@ test('painted sky exposes pointer and shooting-star interactions and suspends of
 }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('./');
+  await settledPage(page);
   const art = page.locator('#living-painting');
   await expect(art).toHaveAttribute('data-motion', 'running');
   const scene = await page.locator('.painting-surface').boundingBox();
@@ -563,6 +568,7 @@ for (const mode of ['webgl', 'canvas2d'] as const) {
 test('the moon and window discoveries preserve keyboard access', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('./');
+  await settledPage(page);
   const moon = page.getByRole('button', { name: 'Stir the moonlight' });
   await moon.focus();
   await page.keyboard.press('Enter');

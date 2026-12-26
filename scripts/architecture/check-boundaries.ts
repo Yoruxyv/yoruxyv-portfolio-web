@@ -122,6 +122,8 @@ function checkReachable(
 }
 
 function clientViolation(edge: Edge, from: string) {
+  if (from === 'src/sky/entrance/stage.ts' && edge.to === 'src/sky/entrance/stage.css')
+    return;
   if (!edge.authored && edge.to !== 'astro:env/client')
     return 'Unapproved browser dependency';
   if (
@@ -169,6 +171,7 @@ const skyOwners = new Set([
   'audio',
   'build',
   'core',
+  'entrance',
   'experience',
   'night',
   'painting',
@@ -177,6 +180,7 @@ const skyOwners = new Set([
 const loader = 'experience/experience-loader.ts';
 const deferred = new Map<string, string>([
   ...scenes.map((name) => [name + '/' + name + '.ts', loader] as const),
+  ['entrance/stage.ts', 'entrance/gate.ts'],
   ['experience/experience.ts', loader],
   ['audio/sound.ts', loader],
   ['audio/environment.ts', 'audio/sound.ts'],

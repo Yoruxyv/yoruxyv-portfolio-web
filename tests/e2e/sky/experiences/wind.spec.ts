@@ -3,6 +3,7 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
+import { settledPage } from '../../entrance';
 
 const opener = '[aria-controls="wind-dialog"]';
 const titles = [
@@ -174,6 +175,7 @@ test.describe('Wind on a high-density display', () => {
     }) => {
       await page.emulateMedia({ reducedMotion });
       await page.goto('./');
+      if (reducedMotion === 'no-preference') await settledPage(page);
       await entry(page);
       await page.locator('.wind-sound').click();
       const field = page.locator('.wind-field');
@@ -329,6 +331,7 @@ test('motion, interrupted audio startup and a blocked device', async ({ page }) 
     });
   });
   await page.goto('./');
+  await settledPage(page);
   await entry(page);
   const dialog = page.locator('#wind-dialog'),
     motion = dialog.locator('.wind-motion'),

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { returningTab, settledPage } from '../../entrance';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { clickVillageWindow, expectVillageFocus } from './village-window';
@@ -12,6 +13,7 @@ const release = '.nursery-release';
 
 async function visitVillage(page: Page) {
   await page.goto('./');
+  await settledPage(page);
   await expect(page.locator('#motion-toggle')).toHaveAttribute(
     'data-sky-playing',
     /^(true|false)$/,
@@ -294,6 +296,7 @@ test('keyboard steering makes a comet, and Escape restores focus and clears a vi
   page,
 }) => {
   await page.goto('./');
+  await settledPage(page);
   const windowButton = page.locator(opener);
   await windowButton.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'The Star Nursery' });
@@ -364,6 +367,7 @@ test('without Canvas the same keyboard input gives a static creation', async ({
   page,
 }) => {
   await page.goto('./');
+  await settledPage(page);
   await page.evaluate(() => {
     const get: unknown = Object.getOwnPropertyDescriptor(
       HTMLCanvasElement.prototype,
@@ -444,6 +448,7 @@ test.describe('touch with still skies', () => {
     test(`${name} supports localized touch and a still reward`, async ({ page }) => {
       if (path === 'id/') await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto(`./${path}`);
+      await settledPage(page);
       if (path === 'zh/') await page.locator('#motion-toggle').tap();
       await page.locator(opener).tap();
       const dialog = page.getByRole('dialog', { name });
@@ -488,6 +493,7 @@ test.describe('touch with still skies', () => {
 test('settled dust keeps a low cadence and respects visibility, motion and teardown', async ({
   page,
 }) => {
+  await returningTab(page);
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(60_000));
   await page.goto('./');

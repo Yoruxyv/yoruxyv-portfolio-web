@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { returningTab, settledPage } from '../../entrance';
 import { expect, test, type Page } from '@playwright/test';
 import { clickVillageWindow } from '../village/village-window';
 
@@ -63,6 +64,7 @@ test('the lower sky coalesces resize and visibility redraws', async ({ page }) =
     };
   });
   await page.goto('./');
+  await settledPage(page);
   await page.evaluate(() => {
     scrollTo({ top: 1440, behavior: 'instant' });
   });
@@ -96,6 +98,7 @@ test('lower sky draws temporary constellations with different paths', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
+  await returningTab(page);
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(60_000));
   await page.addInitScript(() => {
@@ -144,6 +147,7 @@ test('automatic and footer shooting stars use varied lower-sky origins', async (
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
+  await returningTab(page);
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(60_000));
   await page.addInitScript(() => {

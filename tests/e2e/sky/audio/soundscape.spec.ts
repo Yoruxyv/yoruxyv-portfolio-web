@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { settledPage } from '../../entrance';
 import { expect, test, type Page } from '@playwright/test';
 import { clickVillageWindow } from '../village/village-window';
 
@@ -66,6 +67,7 @@ test('the seven bars follow playback, motion settings and keyboard focus', async
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('./');
+  await settledPage(page);
   const button = page.locator(speaker);
   const motion = page.locator('#motion-toggle');
   await motion.focus();
@@ -132,11 +134,34 @@ test('the seven bars follow playback, motion settings and keyboard focus', async
   await expect(slash).toBeVisible();
 });
 
+test('the cover cannot start remembered sound before an intentional homepage gesture', async ({
+  page,
+}) => {
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, 'on');
+  }, preference);
+  await page.goto('./', { waitUntil: 'domcontentloaded' });
+  const portal = page.locator('#first-light');
+  await expect(portal).toBeFocused();
+  await expect(page.locator(speaker)).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.click(50, 50);
+  await page.keyboard.press('Space');
+  await expect(portal).toBeFocused();
+  await page.keyboard.press('Escape');
+  await settledPage(page);
+  expect(
+    await page.evaluate(() => document.documentElement.dataset.devices),
+  ).toBeUndefined();
+  await open(page, 'atlas');
+  await expect(page.locator('html')).toHaveAttribute('data-devices', '1');
+});
+
 test('refresh remembers sound without autoplay and allows immediate mute', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('./');
+  await settledPage(page);
   const root = page.locator('html');
   const button = page.locator(speaker);
   await arm(page);
@@ -261,6 +286,7 @@ test('one starlight sound follows the real cinematic backdrop and stops on close
     await route.continue();
   });
   await page.goto('./');
+  await settledPage(page);
   await arm(page);
   const root = page.locator('html');
   const opener = page.locator('[aria-controls="moonkeeper-dialog"]');
@@ -325,6 +351,7 @@ test('a second gesture cancels a pending device and storage is optional', async 
     };
   });
   await page.goto('./');
+  await settledPage(page);
   const button = page.locator(speaker);
   await button.click();
   await expect(button).toHaveAttribute('aria-busy', 'true');

@@ -3,6 +3,7 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { returningTab, settledPage } from '../../entrance';
 
 const opener = '[aria-controls="visitor-dialog"]';
 const field = '.visitor-field';
@@ -153,6 +154,7 @@ test('the story follows play, a slow blink and sleep without moving the sill', a
   page,
 }) => {
   // Drive the actual animation clock, including the cat's quiet interval.
+  await returningTab(page);
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(60_000));
   await page.setViewportSize({ width: 320, height: 560 });
@@ -183,6 +185,7 @@ test('a failed common import and a tampered window are recoverable', async ({
   await page.route('**/experience.*.js', (r) => r.abort(), { times: 1 });
 
   await page.goto('./');
+  await settledPage(page);
   await page.locator(opener).press('Enter');
   const retry = page.locator('#visitor-dialog [data-retry]');
   for (let i = 0; i < 2; i++) {
@@ -215,6 +218,7 @@ test('a cancelled visitor cannot take focus or mount over the Nursery', async ({
     { times: 1 },
   );
   await page.goto('./');
+  await settledPage(page);
   const sent = page.waitForRequest('**/visitor.*.txt');
   await page.locator(opener).press('Enter');
   await sent;
@@ -234,7 +238,20 @@ test.describe('touch and lifecycle', () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 786 } });
   test('the kitten responds to touch and rests while paused', async ({ page }) => {
     await page.goto('./');
-    await page.locator(opener).tap();
+    await settledPage(page);
+    // The painted window moves with the sky. Hit-test the current center and
+    // send a real touch without waiting for the parallax to stop in WebKit.
+    const trigger = page.locator(opener);
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toBeEnabled();
+    const point = await trigger.evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      return { x, y, hit: button.contains(document.elementFromPoint(x, y)) };
+    });
+    expect(point.hit).toBe(true);
+    await page.touchscreen.tap(point.x, point.y);
     const status = page.locator('[data-pet]');
     await expect(status).toContainText('moth hovers');
     const area = await page.locator(field).boundingBox();

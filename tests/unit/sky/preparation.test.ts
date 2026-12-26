@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { afterEach, expect, it, vi } from 'vitest';
-import { desktop, prepareVisitor } from '@/sky/experience/preparation';
+import { desktop, prepareVisitor, visitorPass } from '@/sky/experience/preparation';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -94,11 +94,13 @@ it('takes at most one idle slot after a draw and releases the final sample', () 
   s.deliver();
   expect(s.append).toHaveBeenCalledOnce();
   expect(s.reveal).toHaveBeenCalledWith('data-v');
+  expect(visitorPass.complete).toBe(false);
   s.draw(77);
   expect(s.reserve).toHaveBeenCalledTimes(3);
   s.draw(1);
   s.deliver();
   expect(s.remove).toHaveBeenCalledTimes(2);
+  expect(visitorPass.complete).toBe(true);
   expect(s.painting.afterPaint).toBeUndefined();
   expect(vi.getTimerCount()).toBe(0);
 });
@@ -206,4 +208,78 @@ it('keeps the Train capability and expiry independent of Visitor', () => {
   expect(attempt?.signal.aborted).toBe(false);
   vi.advanceTimersByTime(1);
   expect(attempt?.signal.aborted).toBe(true);
+});
+
+// First Light guard regressions. Capture is emulated by assigning
+// the target shape to the listening EventTarget in the existing DOM fixture.
+it('keeps eligible idle work only for the connected entrance and still expires', () => {
+  const s = setup();
+  const target = Object.assign(window, {
+    id: 'first-light',
+    isConnected: true,
+  });
+  s.draw(260);
+  move('mouse', 1);
+  move('touch', 0);
+  for (const event of ['pointerdown', 'click', 'wheel', 'focusin', 'keydown'])
+    window.dispatchEvent(new Event(event));
+  s.deliver();
+  expect(s.append).toHaveBeenCalledOnce();
+  s.draw(78);
+  expect(s.reserve).toHaveBeenCalledTimes(2);
+  target.isConnected = false;
+  window.dispatchEvent(new Event('wheel'));
+  expect(s.cancel).toHaveBeenCalledWith(7);
+  s.deliver();
+  expect(s.reveal).toHaveBeenCalledOnce();
+  expect(s.painting.afterPaint).toBeUndefined();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each([
+  'Escape',
+  'blur',
+  'webglcontextlost',
+  'resize',
+  'pagehide',
+  'scroll',
+  'expiry',
+])('keeps %s cancellation during a locked entrance', (type) => {
+  const s = setup();
+  Object.assign(window, { id: 'first-light', isConnected: true });
+  s.draw(260);
+  if (type === 'expiry') s.draw(4040);
+  else if (type === 'Escape')
+    window.dispatchEvent(Object.assign(new Event('keydown'), { key: type }));
+  else window.dispatchEvent(new Event(type));
+  expect(s.cancel).toHaveBeenCalledWith(7);
+  s.deliver();
+  expect(s.append).not.toHaveBeenCalled();
+  expect(s.painting.afterPaint).toBeUndefined();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each(['pointerdown', 'click', 'wheel', 'focusin', 'keydown'])(
+  'retains outside %s cancellation while work is pending',
+  (type) => {
+    const s = setup();
+    Object.assign(window, { id: 'main', isConnected: true });
+    s.draw(260);
+    window.dispatchEvent(new Event(type));
+    expect(s.cancel).toHaveBeenCalledWith(7);
+    s.deliver();
+    expect(s.append).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  },
+);
+
+it('does not change Train cancellation during the entrance', () => {
+  const s = setup();
+  const train = desktop(s.page.signal, 'train')?.claim();
+  Object.assign(window, { id: 'first-light', isConnected: true });
+  window.dispatchEvent(new Event('keydown'));
+  expect(train?.signal.aborted).toBe(true);
+  expect(s.painting.afterPaint).toBeDefined();
+  s.page.abort();
+  expect(vi.getTimerCount()).toBe(0);
 });

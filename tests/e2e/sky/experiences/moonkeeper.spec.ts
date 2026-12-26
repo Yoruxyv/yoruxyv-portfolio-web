@@ -3,6 +3,7 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { returningTab, settledPage } from '../../entrance';
 
 const opener = '[aria-controls="moonkeeper-dialog"]';
 const stage = '.moonkeeper-field';
@@ -118,6 +119,7 @@ test('tampered textures and partial canvas setup recover on the same page', asyn
     { times: 1 },
   );
   await page.goto('./');
+  await settledPage(page);
   await page.evaluate(() => {
     const prototype = CanvasRenderingContext2D.prototype;
     const descriptor = Object.getOwnPropertyDescriptor(prototype, 'setTransform');
@@ -155,6 +157,7 @@ test('closing during texture delivery leaves the next visit alone', async ({
     { times: 1 },
   );
   await page.goto('./');
+  await settledPage(page);
   const sent = page.waitForRequest('**/moonkeeper.*.webp');
   await page.locator(opener).press('Enter');
   await sent;
@@ -173,6 +176,7 @@ test('a queued Visitor close preserves focus moved to the next window', async ({
   page,
 }) => {
   await page.goto('./');
+  await settledPage(page);
   await page.locator('[aria-controls="visitor-dialog"]').press('Enter');
   await expect(page.locator('.visitor-field')).toBeVisible();
   const next = page.locator(opener);
@@ -204,6 +208,7 @@ test('a queued Visitor close preserves focus moved to the next window', async ({
 });
 
 test('sustained slow frames reduce only the animated buffer', async ({ page }) => {
+  await returningTab(page);
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(60_000));
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -237,6 +242,7 @@ test('a drag uses the observed stage and cancels capture on suspension', async (
   page,
 }) => {
   await page.goto('./');
+  await settledPage(page);
   await page.locator(opener).press('Enter');
   const field = page.locator(stage);
   const dialog = page.locator('#moonkeeper-dialog');

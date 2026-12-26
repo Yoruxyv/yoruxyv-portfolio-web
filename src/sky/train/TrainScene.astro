@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { stamp } from '@/shared/stamp';
 import { pageLanguage } from '@/i18n/index';
 const { t } = pageLanguage(Astro.url.pathname, import.meta.env.BASE_URL);
 const songs = [
@@ -130,10 +131,10 @@ const songs = [
       data-seat={t('home.trainSeat')}
       data-listen={t('home.windListen')}
     >
-      <svg viewBox="0 0 48 48" aria-hidden="true">
-        <circle cx="24" cy="24" r="21" />
-        <circle cx="24" cy="24" r="18" stroke-dasharray="1 2" />
-        <path d="M7 27Q14 24 18 27T30 27T41 27M10 31Q14 28 18 31T30 31T38 31M14 35Q16 34 19 35T30 35T34 35M16 26A8 8 0 0 1 32 26M24 11V15M12 21L15 22M33 22L36 21M15 15L18 18M30 18L33 15" />
+      <svg viewBox={stamp.view} aria-hidden="true">
+        <circle {...stamp.rim} />
+        <circle {...stamp.dash} />
+        <path {...stamp.wave} />
       </svg>
 
       <span>

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { returningTab, settledPage } from '../../entrance';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { expectVillageFocus } from '../village/village-window';
@@ -105,6 +106,7 @@ test('all seven lights and targets follow the rendered openings through steering
   );
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('./');
+  await settledPage(page);
   await expect(page.locator('.painted-scene')).toHaveAttribute(
     'data-painting-renderer',
     'webgl',
@@ -181,6 +183,7 @@ async function delayMotionNotification(page: Page) {
 }
 
 async function firstPosterFrame(page: Page) {
+  await returningTab(page);
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(60_000));
   await page.goto('./');
