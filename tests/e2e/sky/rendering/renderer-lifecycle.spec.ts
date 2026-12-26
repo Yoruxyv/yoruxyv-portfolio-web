@@ -18,26 +18,139 @@ async function ambientSky(page: Page, until: number) {
   await page.clock.runFor(until - 3500);
 }
 
+function observeAnimationFrames({ watchPaint = false } = {}) {
+  const request = window.requestAnimationFrame.bind(window);
+  const cancel = window.cancelAnimationFrame.bind(window);
+  const pending = new Map<number, FrameRequestCallback>();
+  const executed = new WeakMap<FrameRequestCallback, number>();
+  let batch = 0;
+  let inCallback = false;
+  window.requestAnimationFrame = (callback) => {
+    // Chromium can reuse a timeline timestamp. The browser snapshots the queue
+    // before dispatch, so requests made during a callback belong to the next batch.
+    const next = batch + 1;
+    const handle = request((time) => {
+      pending.delete(handle);
+      batch = next;
+      if (executed.get(callback) === batch)
+        document.documentElement.dataset.duplicateFrame = 'true';
+      executed.set(callback, batch);
+      inCallback = true;
+      try {
+        callback(time);
+      } finally {
+        inCallback = false;
+      }
+    });
+    for (const [other, owner] of pending) {
+      if (owner === callback) {
+        const name = callback.name || 'anonymous';
+        const { dataset } = document.documentElement;
+        dataset.duplicateRequest ??= `${name} (${other}, ${handle})`;
+      }
+    }
+    pending.set(handle, callback);
+    return handle;
+  };
+  window.cancelAnimationFrame = (handle) => {
+    pending.delete(handle);
+    cancel(handle);
+  };
+
+  if (!watchPaint) return;
+  const prototype = CanvasRenderingContext2D.prototype;
+  const clearRect: unknown = Object.getOwnPropertyDescriptor(
+    prototype,
+    'clearRect',
+  )?.value;
+  if (typeof clearRect !== 'function') throw new Error('Canvas clearRect missing');
+  let lastPaint: number | undefined;
+  prototype.clearRect = function (this: CanvasRenderingContext2D, x, y, w, h) {
+    if (this.canvas.id === 'portfolio-night-canvas' && inCallback) {
+      if (lastPaint === batch) this.canvas.dataset.duplicatePaint = 'true';
+      lastPaint = batch;
+      this.canvas.dataset.paintFrame = String(batch);
+    }
+    Reflect.apply(clearRect, this, [x, y, w, h]);
+  };
+}
+
+async function expectSingleFrames(page: Page) {
+  const root = page.locator('html');
+  await expect(root).not.toHaveAttribute('data-duplicate-frame', 'true');
+  await expect(root).not.toHaveAttribute('data-duplicate-request');
+}
+
+test('the frame probe distinguishes equal timestamps from duplicate scheduling', async ({
+  page,
+}) => {
+  // Keep the native queue, cancellation and dispatch order. Only freeze its timestamp.
+  await page.evaluate(() => {
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      request(() => {
+        callback(42);
+      });
+  });
+  await page.evaluate(observeAnimationFrames, { watchPaint: true });
+  const result = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.id = 'portfolio-night-canvas';
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Missing canvas context');
+    const times: number[] = [];
+    const tick = (time: number) => {
+      times.push(time);
+      context.clearRect(0, 0, 1, 1);
+      if (times.length === 1) requestAnimationFrame(tick);
+    };
+    const root = document.documentElement.dataset;
+    const sample = () => ({
+      overlap: !!root.duplicateRequest,
+      duplicateFrame: root.duplicateFrame === 'true',
+      duplicatePaint: canvas.dataset.duplicatePaint === 'true',
+      times: [...times],
+    });
+    cancelAnimationFrame(requestAnimationFrame(tick));
+    requestAnimationFrame(tick);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const separate = sample();
+
+    requestAnimationFrame(tick);
+    cancelAnimationFrame(requestAnimationFrame(tick));
+    await new Promise(requestAnimationFrame);
+    const cancelled = sample();
+
+    requestAnimationFrame(tick);
+    requestAnimationFrame(tick);
+    await new Promise(requestAnimationFrame);
+    return { separate, cancelled, duplicate: sample() };
+  });
+  expect(result.separate).toEqual({
+    overlap: false,
+    duplicateFrame: false,
+    duplicatePaint: false,
+    times: [42, 42],
+  });
+  expect(result.cancelled).toEqual({
+    overlap: true,
+    duplicateFrame: false,
+    duplicatePaint: false,
+    times: [42, 42, 42],
+  });
+  expect(result.duplicate).toEqual({
+    overlap: true,
+    duplicateFrame: true,
+    duplicatePaint: true,
+    times: [42, 42, 42, 42, 42],
+  });
+});
+
 test('the lower sky coalesces resize and visibility redraws', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
+  await page.addInitScript(observeAnimationFrames, { watchPaint: true });
   await page.addInitScript(() => {
-    const request = window.requestAnimationFrame.bind(window);
-    let timestamp: number | undefined;
-    window.requestAnimationFrame = (callback) =>
-      request((time) => {
-        timestamp = time;
-        try {
-          callback(time);
-        } finally {
-          timestamp = undefined;
-        }
-      });
-    const prototype = CanvasRenderingContext2D.prototype;
-    const clearRect: unknown = Object.getOwnPropertyDescriptor(
-      prototype,
-      'clearRect',
-    )?.value;
-    if (typeof clearRect !== 'function') throw new Error('Canvas clearRect missing');
     new MutationObserver((records) => {
       for (const { target } of records) {
         if (
@@ -53,15 +166,6 @@ test('the lower sky coalesces resize and visibility redraws', async ({ page }) =
       attributes: true,
       attributeFilter: ['width'],
     });
-    let previous: number | undefined;
-    prototype.clearRect = function (this: CanvasRenderingContext2D, x, y, w, h) {
-      if (this.canvas.id === 'portfolio-night-canvas' && timestamp !== undefined) {
-        if (timestamp === previous) this.canvas.dataset.duplicatePaint = 'true';
-        previous = timestamp;
-        this.canvas.dataset.paintFrame = String(timestamp);
-      }
-      Reflect.apply(clearRect, this, [x, y, w, h]);
-    };
   });
   await page.goto('./');
   await settledPage(page);
@@ -92,6 +196,7 @@ test('the lower sky coalesces resize and visibility redraws', async ({ page }) =
 
   await page.setViewportSize({ width: 1280, height: 960 });
   await expect(canvas).toHaveAttribute('width', '1280');
+  await expectSingleFrames(page);
 });
 
 test('lower sky draws temporary constellations with different paths', async ({
@@ -373,17 +478,7 @@ for (const selector of ['.site', '.painting-surface']) {
 test('visibility and persisted page transitions pause and resume the same painting', async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    const request = window.requestAnimationFrame.bind(window);
-    const frames = new WeakMap<FrameRequestCallback, number>();
-    window.requestAnimationFrame = (callback) =>
-      request((time) => {
-        if (frames.get(callback) === time)
-          document.documentElement.dataset.duplicateFrame = 'true';
-        frames.set(callback, time);
-        callback(time);
-      });
-  });
+  await page.addInitScript(observeAnimationFrames);
   await page.goto('./');
   const canvas = page.locator('#living-painting');
   await expect(canvas).toHaveAttribute('data-motion', 'running');
@@ -444,10 +539,7 @@ test('visibility and persisted page transitions pause and resume the same painti
       });
     });
   });
-  await expect(page.locator('html')).not.toHaveAttribute(
-    'data-duplicate-frame',
-    'true',
-  );
+  await expectSingleFrames(page);
 });
 
 test('a failed responsive texture upload releases WebGL resources and leaves one renderer', async ({
