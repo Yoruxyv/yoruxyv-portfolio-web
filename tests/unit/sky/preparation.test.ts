@@ -48,16 +48,18 @@ function setup(options = { memory: 8, cores: 8, density: 1.25 }) {
   vi.stubGlobal('devicePixelRatio', options.density);
   vi.stubGlobal('requestIdleCallback', reserve);
   vi.stubGlobal('cancelIdleCallback', cancel);
+  vi.stubGlobal('scrollY', 0);
+  vi.stubGlobal('innerHeight', 720);
   prepareVisitor(painting, page.signal);
   window.dispatchEvent(new Event('load'));
   function draw(ms: number) {
     vi.advanceTimersByTime(ms);
     painting.afterPaint?.(performance.now());
   }
-  function deliver(ms = 5) {
+  function deliver(ms = 5, didTimeout = false) {
     const callback = reserve.mock.calls.at(-1)?.[0];
     if (!callback) throw new Error('Missing idle callback');
-    callback({ didTimeout: false, timeRemaining: () => ms });
+    callback({ didTimeout, timeRemaining: () => ms });
   }
   return {
     page,
@@ -101,6 +103,27 @@ it('takes at most one idle slot after a draw and releases the final sample', () 
   s.deliver();
   expect(s.remove).toHaveBeenCalledTimes(2);
   expect(visitorPass.complete).toBe(true);
+  expect(s.painting.afterPaint).toBeUndefined();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('releases the room before reserving a stamp draw and cancels it on pagehide', () => {
+  const s = setup();
+  vi.stubGlobal('scrollY', 396); // 55% of the 720 px viewport
+  s.draw(260);
+  s.deliver();
+  s.draw(78);
+  s.deliver();
+  expect(visitorPass.complete).toBe(true);
+  expect(s.remove).toHaveBeenCalledTimes(2);
+  s.draw(93);
+  expect(s.reserve).toHaveBeenCalledTimes(2);
+  s.draw(1);
+  expect(s.reserve).toHaveBeenCalledTimes(3);
+  window.dispatchEvent(new Event('pagehide'));
+  expect(s.cancel).toHaveBeenCalledWith(7);
+  s.deliver();
+  expect(s.append).toHaveBeenCalledOnce();
   expect(s.painting.afterPaint).toBeUndefined();
   expect(vi.getTimerCount()).toBe(0);
 });
@@ -281,5 +304,30 @@ it('does not change Train cancellation during the entrance', () => {
   expect(train?.signal.aborted).toBe(true);
   expect(s.painting.afterPaint).toBeDefined();
   s.page.abort();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('rejects expired and invalid idle grants and can use the next idle draw', () => {
+  const s = setup();
+  s.draw(300);
+  s.deliver(10, true);
+  s.draw(40);
+  s.deliver(Number.NaN);
+  expect(s.append).not.toHaveBeenCalled();
+  s.draw(40);
+  s.deliver();
+  expect(s.reveal).toHaveBeenCalledOnce();
+  s.page.abort();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('does not resume after a synthetic scroll or a late callback', () => {
+  const s = setup();
+  s.draw(380);
+  window.dispatchEvent(new Event('scroll'));
+  s.deliver();
+  expect(s.reveal).not.toHaveBeenCalled();
+  expect(s.painting.afterPaint).toBeUndefined();
+  expect(s.cancel).toHaveBeenCalledWith(7);
   expect(vi.getTimerCount()).toBe(0);
 });

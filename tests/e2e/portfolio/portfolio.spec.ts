@@ -359,6 +359,17 @@ test('staggered reveals re-enter after clearing the viewport and yield to focus'
 
   await scrollToCard(-((await card.boundingBox())?.height ?? 0) - 160);
   await expect(card).not.toHaveClass(/\bin-view\b/);
+  // Hold the real animation before the round trips for the CSS assertions.
+  // Under load those can outlast the 370 ms re-entry.
+  await card.evaluate((element) => {
+    element.addEventListener(
+      'animationstart',
+      (event) => {
+        if (event.target === element) element.getAnimations()[0]?.pause();
+      },
+      { once: true },
+    );
+  });
   await scrollToCard(200);
   await expect(card).toHaveClass(/\breveal-up\b/);
   await expect(card).toHaveCSS('animation-duration', '0.37s');
