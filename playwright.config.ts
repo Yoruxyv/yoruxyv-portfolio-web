@@ -10,6 +10,7 @@ const compatibilitySpecs = [
   '**/sky/village/entrance.spec.ts',
   '**/portfolio/compatibility.spec.ts',
   '**/sky/experiences/nursery-loading.spec.ts',
+  '**/sky/experiences/portrait.spec.ts',
   '**/sky/experiences/visitor.spec.ts',
   '**/sky/experiences/moonkeeper.spec.ts',
   '**/sky/experiences/wind.spec.ts',

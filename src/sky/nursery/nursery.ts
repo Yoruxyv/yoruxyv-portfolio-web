@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { onAbort } from '@/shared/listen';
+import { prepareDepth } from './nursery-depth';
 import { formFrom, guideTrace, startTrace } from './nursery-formation';
 import type { Visit } from '@/sky/experience/experience';
 import type { Point, Trace } from './nursery-formation';
@@ -113,7 +114,17 @@ export function mount({ dialog, opener, launch, signal, scene, still }: Visit) {
   // The first sync owns the still frame. Resizes during suspension only
   // prepare the backing store and geometry for the next visible frame.
   let suspended = true;
+  let initial = true;
+  let restoreDepth: ReturnType<typeof prepareDepth>;
   const sync = (paused: boolean) => {
+    if (
+      restoreDepth &&
+      (document.hidden ||
+        still() ||
+        !dialog.dataset.windowFlight ||
+        (paused && !dialog.classList.contains('boarding')))
+    )
+      restoreDepth();
     suspended = paused;
     cancelAnimationFrame(frame);
     previous = 0;
@@ -126,6 +137,10 @@ export function mount({ dialog, opener, launch, signal, scene, still }: Visit) {
   const resize = () => {
     width = Math.max(1, field.clientWidth);
     height = Math.max(1, field.clientHeight);
+    if (initial) {
+      initial = false;
+      restoreDepth = prepareDepth({ scene, dialog, signal });
+    } else restoreDepth?.();
     const scale = Math.min(devicePixelRatio, 1000 / width, 640 / height);
     if (ctx) {
       sizeCanvas(canvas, width, height, scale);

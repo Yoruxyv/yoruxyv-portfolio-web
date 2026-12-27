@@ -1,0 +1,166 @@
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+import { expect, test, type Page } from '@playwright/test';
+import { returningTab } from '../../entrance';
+import { clickVillageWindow } from '../village/village-window';
+
+test.use({
+  viewport: { width: 392, height: 740 },
+  hasTouch: true,
+  deviceScaleFactor: 2.75,
+});
+
+const opener = '[aria-controls="nursery-dialog"]';
+const inline = 'svg.nursery-depth';
+const image = 'img.nursery-depth';
+async function open(page: Page) {
+  await returningTab(page);
+  await page.goto('./');
+  await clickVillageWindow(page.locator(opener), 'touch');
+  await expect(page.locator('.nursery-field')).toBeVisible();
+  await expect(page.locator('.nursery-scene')).not.toHaveAttribute('inert', '');
+}
+
+test('first touch keeps the drawing controls and restores the vector on return', async ({
+  page,
+  browserName,
+}) => {
+  await open(page);
+  const eligible = await page.evaluate(
+    () =>
+      matchMedia(
+        '(pointer: coarse) and (hover: none) and (not (any-hover: hover)) and (forced-colors: none) and (prefers-reduced-motion:no-preference)',
+      ).matches && navigator.maxTouchPoints > 0,
+  );
+  if (browserName === 'chromium') expect(eligible).toBe(true);
+  if (eligible) {
+    const layer = page.locator(image);
+    await expect(layer).toBeVisible();
+    await expect(layer).toHaveAttribute('aria-hidden', 'true');
+    await expect(layer).toHaveAttribute('alt', '');
+    await expect(page.locator(inline)).toBeHidden();
+    await expect(page.locator('.nursery-scene')).toHaveCSS('will-change', 'auto');
+    expect(
+      await layer.evaluate(
+        (node) =>
+          node instanceof HTMLImageElement &&
+          node.complete &&
+          node.naturalWidth > 0 &&
+          node.src.startsWith('blob:') &&
+          !node.draggable,
+      ),
+    ).toBe(true);
+  } else await expect(page.locator(inline)).toBeVisible();
+  await page.locator('.nursery-field').tap();
+  await page.keyboard.press('Escape');
+  await expect(page.locator(opener)).toBeFocused();
+  await expect(page.locator(image)).toHaveCount(0);
+  await clickVillageWindow(page.locator(opener), 'touch');
+  await expect(page.locator(inline)).toBeVisible();
+  await expect(page.locator(image)).toHaveCount(0);
+});
+
+test('a blocked image source leaves a usable inline scene', async ({ page }) => {
+  await page.addInitScript(() => {
+    URL.createObjectURL = () => {
+      throw new DOMException('Blocked');
+    };
+  });
+  await open(page);
+  await expect(page.locator(inline)).toBeVisible();
+  await expect(page.locator(image)).toHaveCount(0);
+  await expect(page.locator('[data-nursery] [data-pending]')).toHaveCount(0);
+  await page.locator('.nursery-field').press('Space');
+  await expect(page.locator('[data-nursery]')).toHaveAttribute('data-gathering', '');
+});
+
+test('reduced motion never creates a depth image', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await expect(page.locator(inline)).toBeVisible();
+  await expect(page.locator(image)).toHaveCount(0);
+  await expect(page.locator('#nursery-dialog')).not.toHaveAttribute(
+    'data-window-flight',
+    'journey',
+  );
+});
+
+// Read each root's computed layout state at the application's existing size read.
+// The viewBox is assigned synchronously, too early for a mutation observer.
+function observeFirstMeasurement() {
+  const key = 'clientWidth';
+  const original = Object.getOwnPropertyDescriptor(Element.prototype, key);
+  if (!original?.get) throw new Error('Missing layout accessor');
+  const width = (element: Element) => {
+    const value: unknown = original.get?.call(element);
+    if (typeof value !== 'number') throw new Error('Invalid layout width');
+    return value;
+  };
+  Object.defineProperty(Element.prototype, key, {
+    ...original,
+    get(this: Element) {
+      if (!this.matches('.visitor-field')) return width(this);
+      Object.defineProperty(Element.prototype, key, original);
+      const roots = this.closest('[data-visitor]')?.querySelectorAll(
+        '.visitor-room, .visitor-field > svg',
+      );
+      if (!roots || roots.length !== 2) throw new Error('Missing Visitor roots');
+      const before = Array.from(roots, (node) => ({
+        sized: node.hasAttribute('viewBox'),
+        omitted: getComputedStyle(node).display === 'none',
+      }));
+      const value = width(this);
+      this.setAttribute('data-first-measurement', JSON.stringify(before));
+      return value;
+    },
+  });
+}
+
+for (const density of [1, 2.75]) {
+  test.describe(`Visitor at ${density} dppx`, () => {
+    test.use({ deviceScaleFactor: density });
+
+    test('only eligible touch screens omit the unsized SVG roots', async ({
+      page,
+      browserName,
+    }) => {
+      await page.addInitScript(observeFirstMeasurement);
+      await returningTab(page);
+      await page.goto('./');
+      const trigger = page.locator('[aria-controls="visitor-dialog"]');
+      await clickVillageWindow(trigger, 'touch');
+      const dialog = page.locator('#visitor-dialog');
+      const field = dialog.locator('.visitor-field');
+      await expect(field).toBeVisible();
+      await expect(dialog.locator('[data-visitor]')).not.toHaveAttribute('inert', '');
+      const coarse = await page.evaluate(
+        () =>
+          matchMedia('(pointer: coarse) and (hover: none) and (not (any-hover: hover))')
+            .matches,
+      );
+      if (browserName === 'chromium') expect(coarse).toBe(true);
+      const omitted = coarse && density >= 2;
+      await expect(field).toHaveAttribute(
+        'data-first-measurement',
+        JSON.stringify([
+          { sized: false, omitted },
+          { sized: false, omitted },
+        ]),
+      );
+      const room = dialog.locator('.visitor-room');
+      const art = dialog.locator('.visitor-field > svg');
+      await expect(room).toBeVisible();
+      await expect(art).toBeVisible();
+      const expected = await field.evaluate((node) => {
+        const width = (900 * node.clientWidth) / node.clientHeight;
+        return `${-width / 2} 0 ${width} 900`;
+      });
+      await expect(art).toHaveAttribute('viewBox', expected);
+      await expect(room).toHaveAttribute('viewBox', expected);
+      await expect(dialog.locator('[data-dismiss]')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+    });
+  });
+}

@@ -340,3 +340,17 @@ body:not(.motion-off) [data-creation] .nursery-shape,
     height: calc(100dvh - 28px);
   }
 }
+
+/* Keep the layer hint for the inline fallback. Release it when the image
+   arrives so the scene text rasterizes at the full crossfade scale. */
+.nursery-dialog[data-window-flight='journey']
+  .nursery-scene:not(:has(> img.nursery-depth)) {
+  will-change: var(--flight-layer, auto);
+}
+img.nursery-depth {
+  display: var(--flight-depth, none);
+}
+.nursery-dialog.boarding:not(.landing) .nursery-depth[data-pending],
+img.nursery-depth + svg.nursery-depth {
+  display: var(--flight-unmeasured, revert);
+}

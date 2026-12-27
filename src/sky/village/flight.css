@@ -134,3 +134,17 @@
     radial-gradient(ellipse 48% 18%, #fff7d89c, #ffe6a929 26%, transparent 82%),
     radial-gradient(circle, #ffdc9999, #ffbe6233 33%, transparent 69%);
 }
+
+/* One gate for the two portrait scenes. Keep the shell transparent only
+   while the scene is absent. The native backdrop and light are independent. */
+@media (width <= 480px) and (pointer: coarse) and (hover: none) and (orientation: portrait) and (not (any-hover: hover)) and (resolution >= 2dppx) and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  body:not(.motion-off)
+    :is(#visitor-dialog, #nursery-dialog)[data-window-flight='journey'] {
+    --flight-unmeasured: none;
+    --flight-depth: block;
+    --flight-layer: transform;
+    &.boarding:not(.visitor-dialog, .nursery-dialog, .landing) {
+      opacity: 0;
+    }
+  }
+}
