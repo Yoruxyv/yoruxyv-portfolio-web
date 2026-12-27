@@ -79,6 +79,10 @@ Each linked entry exports `mount`. Its sibling scene template and deferred CSS o
 
 The [entrance gate](../../src/sky/entrance/gate.ts) owns the seven-day playback decision, the per-tab fallback, its independent deadline and restoration of the underlying page. Only the first animation tick or Escape records the week. The [engineering record](../engineering/first-light.md) describes the clocks, failure paths, preparation and verification. The existing window journeys still belong to the experience loader.
 
+## Portrait touch openings
+
+The [portrait opening policy](../engineering/portrait-openings.md) keeps the native dialog and first-flight clock. Flight CSS owns eligibility for the temporary shell, Visitor’s first measurement and the Nursery background. The Nursery visit owns its local image, fallback vector and cleanup. Nothing is cached across visits beyond the usual scene package.
+
 ## Midnight Visitor first paint
 
 [Visitor](../../src/sky/visitor/visitor.ts) reads the wisp clock once at mount on fine, hover-capable pointers. If the flight is less than 160 ms old, the scene can use [smaller SVG paint groups](../../src/sky/visitor/visitor.css) above 800 px wide and at least 500 px tall. Smaller screens, coarse pointers and late responses keep the short schedule. No Visitor request starts on hover.

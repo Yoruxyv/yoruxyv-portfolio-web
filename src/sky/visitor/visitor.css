@@ -507,3 +507,12 @@
     visibility: hidden;
   }
 }
+
+/* Keep the viewBox selector out of desktop style matching. The shared
+   flight policy still decides whether the first size read can omit both roots. */
+@media (pointer: coarse) {
+  .visitor-dialog.boarding:not(.landing)
+    :is(.visitor-room, .visitor-field > svg):not([viewBox]) {
+    display: var(--flight-unmeasured, revert);
+  }
+}
