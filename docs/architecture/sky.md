@@ -79,17 +79,21 @@ Each linked entry exports `mount`. Its sibling scene template and deferred CSS o
 
 The [entrance gate](../../src/sky/entrance/gate.ts) owns the seven-day playback decision, the per-tab fallback, its independent deadline and restoration of the underlying page. Only the first animation tick or Escape records the week. The [engineering record](../engineering/first-light.md) describes the clocks, failure paths, preparation and verification. The existing window journeys still belong to the experience loader.
 
+On fine hover-capable screens wider than 800 CSS pixels the page and the header resume painting separately. The map follows at lift and the sticky header at 18% of the film, while the sky is opaque. A late frame can cross more than one threshold. The existing opacity tracks still control what becomes visible.
+
 ## Portrait touch openings
 
-The [portrait opening policy](../engineering/portrait-openings.md) keeps the native dialog and first-flight clock. Flight CSS owns eligibility for the temporary shell, Visitor’s first measurement and the Nursery background. The Nursery visit owns its local image, fallback vector and cleanup. Nothing is cached across visits beyond the usual scene package.
+The [portrait opening policy](../engineering/portrait-openings.md) keeps the native dialog and first-flight clock. Flight CSS owns eligibility for the temporary shell, Visitor’s first measurement and paint groups, and the Nursery background. The Nursery visit owns its local image, fallback vector and cleanup. Nothing is cached across visits beyond the usual scene package.
 
 ## Midnight Visitor first paint
 
-[Visitor](../../src/sky/visitor/visitor.ts) reads the wisp clock once at mount on fine, hover-capable pointers. If the flight is less than 160 ms old, the scene can use [smaller SVG paint groups](../../src/sky/visitor/visitor.css) above 800 px wide and at least 500 px tall. Smaller screens, coarse pointers and late responses keep the short schedule. No Visitor request starts on hover.
+[Visitor](../../src/sky/visitor/visitor.ts) reads the wisp clock once at mount. A flight younger than 160 ms can use [smaller SVG paint groups](../../src/sky/visitor/visitor.css) on two layouts. A fine, hover-capable pointer requires a viewport over 800 px wide and at least 500 px tall. A coarse pointer requires the same portrait policy that omits the unsized roots. Other layouts, a missing clock and later responses keep the short schedule. Landing or skipping clears the holds. No Visitor request starts on hover.
 
 During the first seconds after load, [one optional pass](../../src/sky/experience/preparation.ts) can initialize graphics on a qualifying desktop. A WebGL draw can reserve one idle callback. Only that callback may advance the [inert sample](../../src/sky/village/VisitorSample.astro). The [transparent mask](../../src/sky/village/preparation.css) keeps it outside the visible composition. This has a cost even when the visitor never opens the window. It makes no scene requests.
 
 Moving the mouse with no buttons down leaves the next slot available. Other pointer movement postpones it by at least 410 ms. A connected cover absorbs accidental input. The gate handles Escape synchronously and releases its Train work. If the room pass is still active, it can use the same idle path after 320 ms of quiet. A shallow document scroll on a direct visit withdraws its pending idle slot and restarts the quiet period. A press outside the cover, real focus change, other keyboard input, deep or nested scroll, loss of eligibility, page cancellation or the original 4.3-second deadline ends the pass. Selecting a window never waits. See the [mouse movement comparison](../engineering/midnight-visitor-preparation.md#first-glow-during-mouse-movement) for earlier measurements.
+
+The glass gradient covers the same 950 × 642 bounds as the dust. Its upper corners stop outside the Bézier control points, so the original clip still shapes the arch. The pattern and window behind the glass keep their original rectangles.
 
 While the room is concealed, the panel shadow paints separately. The title and ornament enter on different frames, and the first book on each shelf paints before the rest of the row. At 714 ms after mount a zero-distance transform requests a separate room layer. The kitten, head and face paint in stages. Both eyes inherit the same timing through their SVG instances, with the last highlight scheduled at 959 ms. Landing restores the usual layers for the crossfade. Skipping clears every hold immediately. See the [preparation measurements](../engineering/midnight-visitor-preparation.md) and [handoff tests](../../tests/e2e/sky/village/adaptive.spec.ts).
 
@@ -119,6 +123,8 @@ An abandoned eligible hover added 98–110 MiB to peak browser private memory re
 - **Between visits**, the loaded module keeps one set of lossless PNG blobs in the current document. On teardown, [Train](../../src/sky/train/train.ts) asks a completed carriage to snapshot the stop-zero coast, foreground strip and droplets before shrinking its canvases. The cache holds no live canvases or animation state. Reloading or navigating to a new document starts cold. The Atlas journey mask persists separately.
 
 The key is the glass width and height in CSS pixels plus the effective backing scale. That scale depends on device density and the remaining canvas pixel budget. A mismatch bypasses the saved set. The next snapshot replaces it. Resizing during a visit rebuilds synchronously, without awaiting cached images.
+
+A cold opening draws one 173 × 173 seeded grain tile. The temporary preview and the full-size glass use the same pattern. A hover preview has no live glass and creates its own pattern. If pattern creation returns null, both fills use transparent ink.
 
 A matching opening copies the available slots. The coast can decode while the grain is generated. Once the coast is complete, the foreground and rain can decode concurrently. Each decode draws into its own visit-owned canvas and closes the bitmap even on cancellation. Both layers must finish before the first composition. A pending or failed encode, an evicted initial coast or a decode failure leaves that layer to the original drawing routine.
 

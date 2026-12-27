@@ -33,6 +33,27 @@ Keep overlapping foreground strokes together. An idle split changed edge antiali
 
 On close a completed carriage may retain one set of lossless PNG blobs keyed by glass size and backing scale. Visit canvases shrink. Matching visits decode available layers, close each bitmap and redraw missing or failed slots. A late encoder writes only to its own set. [Artwork reuse](../architecture/sky.md#train-artwork-across-visits) is independent of preselection and persistent journey progress.
 
+### Phase 9 ticket ring experiment
+
+On a cold Train opening, a long raster flush coincided with the stamp appearing 768 ms after mount. Omitting the dashed circle alone reduced that flush from about 43 to 6 ms. Splitting the stroke or embedding the same vector kept most of the cost. The [ticket](../../src/sky/train/TrainScene.astro) instead repeats a filled one-unit arc at radius 18. Its rotation advances by three units of arc at build time. The [ring test](../../tests/e2e/sky/experiences/train.spec.ts) checks all 38 marks and the shorter final gap. The native stroke and the filled outline differ slightly at antialiased edges. No separate asset or retained bitmap is needed.
+
+Against the saved Phase 9 checkpoint, the median longest interval overlapping mount +745–945 ms fell from 42 to 7 ms in four fresh desktop pairs at 1536 × 730, DPR 1.25. The largest estimated step during travel fell from 39 to 28 CSS pixels. The stamp window also improved after the entrance, at 1416 × 870 and in portrait emulation. In the latter two layouts the longest travel intervals grew earlier in the opening. Swapping just the ring between builds reproduced the stamp improvement without a consistent effect on those earlier pauses. The slight edge differences passed visual review.
+
+### Phase 9 wide desktop confirmation
+
+Four matched pairs compared `16d0bf2` with the approved candidate in both orders at 1416 × 870, DPR 1. Each fresh foreground Chrome visit selected Train one second after [First Light](first-light.md#phase-9-foreground-results). Both builds handed off prepared artwork. These results cover the combined changes after the film.
+
+| Median per opening                                             |  Baseline | Candidate |
+| -------------------------------------------------------------- | --------: | --------: |
+| Longest gap during travel, 155–1,340 ms of flight              |  62.54 ms |  34.72 ms |
+| Longest gap at the stamp, 745–945 ms after mount               |  62.50 ms |   6.98 ms |
+| Largest estimated central step, 290–1,140 ms of flight         |  41.90 px |  15.04 px |
+| Accumulated delay beyond 20 ms per interval through flight end | 130.34 ms |  88.76 ms |
+
+All four measures improved in every pair. Estimate steps in CSS pixels from the actual keyframes and the latest compositor animation frame start per presentation time. One candidate step still reached 43.70 px. The median time to usable controls stayed near 1.47 seconds.
+
+The initial response was slower in every pair. From the trusted click to the first `STATE_PRESENTED_ALL` report whose commit began after the boarding mutation, the median rose from **50.38 to 54.97 ms**. Requiring a frame start at or after the click instead gave 50.38 and 55.03 ms. Filter raw reports before merging equal presentation times. Otherwise a frame begun before the click can hide a qualifying report at the same instant. Two candidate visits then waited another 41.7 ms for the next presentation. Neither proxy identifies the first changed pixel. The historical study below retains its original artwork and definitions.
+
 ## Matched Train measurements
 
 The study used Windows on AC power, a Ryzen 9 5900HX, accelerated AMD Radeon graphics via ANGLE D3D11, Chrome 153.0.8010.48 and Node 24.18.0. The game was closed. Block checks showed 144 Hz and no competing heavy 3D workload. Every trial's median browser refresh period was 6.944 ms. Background interruptions within a trial remain possible. No video capture or parallel suite ran during timing.

@@ -49,6 +49,61 @@ async function admission(page: Page, downlink = 10) {
   }, downlink);
 }
 
+test('a completed Train dwell paints and releases its own grain preview', async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw Error('Missing preview URL');
+  const server = await startServer('dist', 0, new URL(baseURL).pathname, {
+    immutableScripts: true,
+  });
+  try {
+    await admission(page);
+    await page.addInitScript(() => {
+      sessionStorage.setItem('first-light.entered', '1');
+    });
+    await page.goto(server.url, { waitUntil: 'networkidle' });
+    const preview = await page.evaluateHandle(() => {
+      const proto = CanvasRenderingContext2D.prototype;
+      const create = Reflect.get(proto, 'createPattern');
+      let pad: HTMLCanvasElement | undefined;
+      proto.createPattern = function (image, repeat) {
+        if (
+          this.canvas.width === 360 &&
+          this.canvas.height === 208 &&
+          repeat === 'repeat'
+        ) {
+          pad = this.canvas;
+          proto.createPattern = create;
+        }
+        return create.call(this, image, repeat);
+      };
+      return () => pad?.width;
+    });
+    const pane = page.locator('[aria-controls="train-dialog"] .pane');
+    const bounds = await pane.boundingBox();
+    if (!bounds) throw Error('Missing pane');
+    const program = await page.locator('#train-dialog').getAttribute('data-prepare');
+    if (!program) throw Error('Missing Train program');
+    const url = new URL(program, server.url).href;
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    // The page can report network idle before verification starts the script import.
+    await Promise.all([
+      page.waitForEvent(
+        'requestfinished',
+        (request) => request.resourceType() === 'script' && request.url() === url,
+      ),
+      page.clock.runFor(500),
+    ]);
+    await page.clock.runFor(3000);
+    expect(await preview.evaluate((width) => width())).toBe(1);
+    await expect(page.locator('[data-train],dialog[open]')).toHaveCount(0);
+    await preview.dispose();
+  } finally {
+    await server.close();
+  }
+});
+
 test('a first visit warms only Train and reuses the verified body on dwell and selection', async ({
   page,
   baseURL,
@@ -74,7 +129,26 @@ test('a first visit warms only Train and reuses the verified body on dwell and s
     });
     await admission(page);
     await page.goto(server.url, { waitUntil: 'networkidle' });
-    await page.clock.runFor(1100);
+    const snapshots = await page.evaluateHandle(() => {
+      const proto = CanvasRenderingContext2D.prototype;
+      const create = Reflect.get(proto, 'createPattern');
+      let count = 0;
+      proto.createPattern = function (image, repeat) {
+        if (image === this.canvas && repeat === 'no-repeat') count++;
+        return create.call(this, image, repeat);
+      };
+      return () => count;
+    });
+    // Check both sides of the separate header cue while the sky still covers
+    // the page. A slow real frame can cross the map and header cues together.
+    const header = page.locator('#site-header');
+    await page.clock.runFor(590);
+    await expect(page.locator('.painting-map')).toHaveCSS('visibility', 'visible');
+    await expect(header).toHaveCSS('visibility', 'hidden');
+    await page.clock.runFor(170);
+    await expect(header).toHaveCSS('visibility', 'visible');
+    await expect(page.locator('.site')).toHaveJSProperty('inert', true);
+    await page.clock.runFor(340);
     await page.waitForLoadState('networkidle');
     await page.clock.runFor(2860);
     expect(attempts).toEqual(['fetch', 'script']);
@@ -87,6 +161,7 @@ test('a first visit warms only Train and reuses the verified body on dwell and s
         ),
       };
     }, program);
+    expect(await snapshots.evaluate((read) => read())).toBe(0);
     expect(visits).toEqual({ held: 1, transferred: [true, false] });
     expect(requestIssues(review, 'index.html', events)).toEqual([]);
     await expect(
@@ -97,11 +172,16 @@ test('a first visit warms only Train and reuses the verified body on dwell and s
     if (!bounds) throw Error('Missing pane');
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await page.clock.runFor(500);
-    expect(
-      await page.evaluate(
-        () => performance.getEntriesByName('first-light-handoff').length,
-      ),
-    ).toBe(1);
+    const handoffs = await page.evaluate(() =>
+      performance.getEntriesByName('first-light-handoff').map((entry) => {
+        const turns: unknown = entry instanceof PerformanceMark ? entry.detail : null;
+        if (!Array.isArray(turns)) throw Error('Missing Train turns');
+        const coast: unknown = turns[0];
+        return coast;
+      }),
+    );
+    expect(handoffs).toHaveLength(1);
+    expect(handoffs[0]).toBeGreaterThan(0);
     expect(attempts).toEqual(['fetch', 'script']);
     events.push({ kind: 'close', generation });
     events.push({ kind: 'select', owner: 'train', generation: ++generation });
@@ -109,6 +189,8 @@ test('a first visit warms only Train and reuses the verified body on dwell and s
     await trigger.press('Enter');
     await expect(page.locator('.train-field')).toBeVisible();
     await expect(page.locator('#train-progress')).toBeEmpty();
+    expect(await snapshots.evaluate((read) => read())).toBeGreaterThan(0);
+    await snapshots.dispose();
     expect(attempts).toEqual(['fetch', 'script']);
     expect(requestIssues(review, 'index.html', events)).toEqual([]);
   } finally {

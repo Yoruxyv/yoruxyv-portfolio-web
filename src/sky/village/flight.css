@@ -140,6 +140,7 @@
 @media (width <= 480px) and (pointer: coarse) and (hover: none) and (orientation: portrait) and (not (any-hover: hover)) and (resolution >= 2dppx) and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
   body:not(.motion-off)
     :is(#visitor-dialog, #nursery-dialog)[data-window-flight='journey'] {
+    --flight-paced: 1;
     --flight-unmeasured: none;
     --flight-depth: block;
     --flight-layer: transform;

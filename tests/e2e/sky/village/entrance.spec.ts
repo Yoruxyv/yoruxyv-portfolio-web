@@ -20,6 +20,7 @@ async function unlocked(page: Page) {
   await expect(page.getByRole('main')).toBeVisible();
   await expect(page.locator('.site')).toHaveJSProperty('inert', false);
   await expect(page.locator('.site')).toHaveCSS('visibility', 'visible');
+  await expect(page.locator('#site-header')).toHaveCSS('visibility', 'visible');
   await expect(page.locator('.painting-map')).toHaveCSS('visibility', 'visible');
 }
 
@@ -60,8 +61,20 @@ test('the page keeps its layout and resumes painting behind the opaque sky', asy
       };
       const before = sample();
       const map = document.querySelector('.painting-map');
-      if (!map) throw Error('Missing window map');
+      const header = document.querySelector('#site-header');
+      if (!map || !header) throw Error('Missing map or header');
       const bounds = map.getBoundingClientRect();
+      const showHeader = new MutationObserver(() => {
+        showHeader.disconnect();
+        performance.mark('covered-header-check', {
+          detail: {
+            header: getComputedStyle(header).visibility,
+            map: getComputedStyle(map).visibility,
+            inert: document.querySelector<HTMLElement>('.site')?.inert,
+          },
+        });
+      });
+      showHeader.observe(portal, { attributeFilter: ['data-header'] });
       const showMap = new MutationObserver(() => {
         showMap.disconnect();
         const sky = portal.shadowRoot?.querySelector('canvas');
@@ -70,6 +83,9 @@ test('the page keeps its layout and resumes painting behind the opaque sky', asy
           detail: {
             site: sample().visible,
             map: getComputedStyle(map).visibility,
+            headerGated:
+              portal.hasAttribute('data-header') ||
+              getComputedStyle(header).visibility === 'hidden',
             sameSize:
               current.width > 0 &&
               current.height > 0 &&
@@ -92,6 +108,9 @@ test('the page keeps its layout and resumes painting behind the opaque sky', asy
             mapGated:
               portal.hasAttribute('data-map') ||
               getComputedStyle(map).visibility === 'hidden',
+            headerGated:
+              portal.hasAttribute('data-header') ||
+              getComputedStyle(header).visibility === 'hidden',
             sized: before.width > 0 && before.height > 0,
             sameSize: before.width === after.width && before.height === after.height,
             opaque: sky && getComputedStyle(sky).opacity === '1',
@@ -116,6 +135,7 @@ test('the page keeps its layout and resumes painting behind the opaque sky', asy
     before: 'hidden',
     after: 'visible',
     mapGated: true,
+    headerGated: true,
     sized: true,
     sameSize: true,
     opaque: true,
@@ -132,11 +152,20 @@ test('the page keeps its layout and resumes painting behind the opaque sky', asy
   expect(restored).toEqual({
     site: 'visible',
     map: 'visible',
+    headerGated: true,
     sameSize: true,
     opaque: true,
     inert: true,
   });
   await released(page, /^complete$/);
+
+  expect(
+    await page.evaluate((): unknown => {
+      const mark = performance.getEntriesByName('covered-header-check')[0];
+      if (!(mark instanceof PerformanceMark)) throw Error('Missing header transition');
+      return mark.detail;
+    }),
+  ).toEqual({ header: 'visible', map: 'visible', inert: true });
 });
 
 test('the first painted sky runs on a 3640 ms clock and releases both surfaces', async ({

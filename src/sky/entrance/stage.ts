@@ -206,6 +206,15 @@ function reveal(
   return offset;
 }
 
+// Split the first covered paints of the hero actions, map and sticky header.
+// A late tick can cross several cues. The sky remains opaque until 0.272.
+function uncover(portal: HTMLElement, t: number) {
+  if (t >= lift * 0.85 && !portal.hasAttribute('data-backdrop'))
+    portal.dataset.backdrop = '';
+  if (t >= lift && !portal.hasAttribute('data-map')) portal.dataset.map = '';
+  if (t >= 0.18 && !portal.hasAttribute('data-header')) portal.dataset.header = '';
+}
+
 function begin({ portal, shadow, signal, finish, limit, remember }: Entrance) {
   const w = portal.clientWidth,
     h = portal.clientHeight;
@@ -273,11 +282,7 @@ function begin({ portal, shadow, signal, finish, limit, remember }: Entrance) {
         }
       }
       const t = (time - first) / duration;
-      // Split covered painting across the end of the opening glow. Keep
-      // the window map for lift, when the journey is still accelerating.
-      if (t >= lift * 0.85 && !portal.hasAttribute('data-backdrop'))
-        portal.dataset.backdrop = '';
-      if (t >= lift && !portal.hasAttribute('data-map')) portal.dataset.map = '';
+      uncover(portal, t);
       if (t >= 1) {
         finish('complete');
         return;

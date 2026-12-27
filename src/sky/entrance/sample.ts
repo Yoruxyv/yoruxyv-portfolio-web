@@ -42,8 +42,8 @@ export function* sample(signal: AbortSignal, sealOnly = false) {
     yield;
     svg.append(stroke('circle', stamp.rim));
     yield;
-    svg.append(stroke('circle', stamp.dash));
-    yield;
+    // The ticket now repeats a filled mark. Only the rim and wave need
+    // representative strokes, so there is no dashed circle to prepare.
     svg.append(stroke('path', stamp.wave));
     yield;
     if (sealOnly) return;

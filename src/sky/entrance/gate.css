@@ -9,9 +9,10 @@ html.first-light-lock {
 html.first-light-gutter {
   scrollbar-gutter: stable;
 }
-/* The sky is opaque until 27.2%. Preserve layout and the painting clock
-   but avoid rasterizing the entire covered page alongside its first frame. */
+/* The sky is opaque until 27.2%. Keep layout and the painting clock running.
+   Paint the hero actions, map and sticky header on separate cues. */
 @media (hover: hover) and (pointer: fine) and (width > 800px) {
+  #first-light:not([data-header]) ~ .site #site-header,
   #first-light:not([data-map]) ~ .site .painting-map,
   #first-light:not([data-backdrop]) ~ .site {
     visibility: hidden;

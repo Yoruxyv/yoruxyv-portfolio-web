@@ -131,6 +131,66 @@ test('still scenes paint once on mount and redraw after a real resize', async ({
   }
 });
 
+for (const missing of [false, true]) {
+  test(
+    missing
+      ? 'Train still opens without a grain pattern'
+      : 'Train shares one grain pattern across both opening paints',
+    async ({ page }) => {
+      await returningTab(page);
+      await page.goto('./');
+      const probe = await page.evaluateHandle((missing) => {
+        const proto = CanvasRenderingContext2D.prototype;
+        const create = Reflect.get(proto, 'createPattern');
+        const fill = Reflect.get(proto, 'fillRect');
+        let count = 0;
+        let texture: CanvasPattern | null = null;
+        const targets = new Set<string>();
+        proto.createPattern = function (source, repeat) {
+          if (
+            repeat === 'repeat' &&
+            source instanceof HTMLCanvasElement &&
+            source.width === 173 &&
+            source.height === 173
+          ) {
+            count++;
+            texture = missing ? null : create.call(this, source, repeat);
+            return texture;
+          }
+          return create.call(this, source, repeat);
+        };
+        proto.fillRect = function (...args) {
+          if (
+            Math.abs(this.globalAlpha - 0.065) < 0.0001 &&
+            this.fillStyle === (missing ? 'rgba(0, 0, 0, 0)' : texture)
+          ) {
+            if (this.canvas.matches('.train-field')) targets.add('glass');
+            if (this.canvas.width === 360 && this.canvas.height === 208)
+              targets.add('preview');
+          }
+          fill.apply(this, args);
+        };
+        return () => {
+          proto.fillRect = fill;
+          proto.createPattern = create;
+          return { count, targets: [...targets] };
+        };
+      }, missing);
+      const button = page.locator('[aria-controls="train-dialog"]');
+      await clickVillageWindow(button);
+      await expect(page.locator('.train-field')).toBeVisible();
+      await expect(page.locator('#train-progress')).toBeEmpty();
+      expect(await probe.evaluate((read) => read())).toEqual({
+        count: 1,
+        targets: ['preview', 'glass'],
+      });
+      await page.keyboard.press('Escape');
+      await expect(button).toBeFocused();
+      await probe.dispose();
+    },
+  );
+}
+
 test('closing a partially painted train discards it before reopening', async ({
   page,
 }) => {

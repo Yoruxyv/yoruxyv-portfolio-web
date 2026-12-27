@@ -225,7 +225,9 @@ for (const [name, elapsed, touch, paced] of [
           '#mv-frame > g > g:not([class])',
           '.visitor-lantern',
           '.visitor-lights',
-          '#mv-frame > g > rect:last-child',
+          '#mv-frame > g > rect:first-child',
+          '#mv-frame > g > rect[fill="url(#mv-dust)"]',
+          '.visitor-glass',
           '.visitor-field',
           '#mv-kitten',
           '#mv-head',
@@ -244,7 +246,9 @@ for (const [name, elapsed, touch, paced] of [
         }),
       );
       if (paced) {
-        expect(stages).toEqual([154, 210, 294, 521, 565, 595, 690, 739, 795, 837, 875]);
+        expect(stages).toEqual([
+          154, 210, 294, 521, 565, 355, 479, 595, 690, 739, 795, 837, 875,
+        ]);
         await expect(dialog).toHaveCSS('animation-name', 'visitor-shadow');
         await expect(dialog).toHaveCSS('animation-delay', '0.175s');
         await expect(room).toHaveCSS('will-change', 'auto');
@@ -259,7 +263,7 @@ for (const [name, elapsed, touch, paced] of [
           await expect(room).toBeVisible();
         }
       } else {
-        expect(stages).toEqual([0, 0, 0, 277, 277, 277, 562, 0, 0, 0, 0]);
+        expect(stages).toEqual([0, 0, 0, 277, 277, 0, 0, 277, 562, 0, 0, 0, 0]);
         await expect(dialog).toHaveCSS('animation-name', 'none');
         await expect(room).toHaveCSS('will-change', 'transform');
       }
@@ -308,6 +312,22 @@ for (const [name, elapsed, touch, paced] of [
       if (paced) await expect(dialog).not.toHaveCSS('box-shadow', shadow);
       else await expect(dialog).toHaveCSS('box-shadow', shadow);
       await expect(scene.locator('#mv-gaze')).toBeVisible();
+      const glass = room.locator('.visitor-glass');
+      await expect(glass).toBeVisible();
+      expect(
+        await glass.evaluate((node) => {
+          if (!(node instanceof SVGPathElement)) throw Error('Missing glass');
+          const { x, y, width, height } = node.getBBox();
+          return [
+            node.parentElement?.getAttribute('clip-path'),
+            node.getAttribute('fill'),
+            x,
+            y,
+            width,
+            height,
+          ];
+        }),
+      ).toEqual(['url(#mv-arch)', 'url(#mv-glass)', -475, -642, 950, 642]);
       await expect(scene.locator('.visitor-lights')).toBeVisible();
       await expect(scene.locator('.visitor-field')).toHaveCSS('animation-name', 'none');
       await page.clock.resume();

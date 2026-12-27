@@ -117,6 +117,14 @@ function observeFirstMeasurement() {
   });
 }
 
+async function touchOnly(page: Page) {
+  return page.evaluate(
+    () =>
+      matchMedia('(pointer: coarse) and (hover: none) and (not (any-hover: hover))')
+        .matches,
+  );
+}
+
 for (const density of [1, 2.75]) {
   test.describe(`Visitor at ${density} dppx`, () => {
     test.use({ deviceScaleFactor: density });
@@ -134,11 +142,7 @@ for (const density of [1, 2.75]) {
       const field = dialog.locator('.visitor-field');
       await expect(field).toBeVisible();
       await expect(dialog.locator('[data-visitor]')).not.toHaveAttribute('inert', '');
-      const coarse = await page.evaluate(
-        () =>
-          matchMedia('(pointer: coarse) and (hover: none) and (not (any-hover: hover))')
-            .matches,
-      );
+      const coarse = await touchOnly(page);
       if (browserName === 'chromium') expect(coarse).toBe(true);
       const omitted = coarse && density >= 2;
       await expect(field).toHaveAttribute(
@@ -159,6 +163,69 @@ for (const density of [1, 2.75]) {
       await expect(art).toHaveAttribute('viewBox', expected);
       await expect(room).toHaveAttribute('viewBox', expected);
       await expect(dialog.locator('[data-dismiss]')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+    });
+  });
+}
+
+for (const [density, elapsed] of [
+  [1, 40],
+  [2.75, 159],
+  [2.75, 160],
+] as const) {
+  test.describe(`Visitor at ${elapsed} ms on ${density} dppx touch`, () => {
+    test.use({ deviceScaleFactor: density });
+
+    test('uses the remaining flight time and releases every paint hold on skip', async ({
+      page,
+      browserName,
+    }) => {
+      await returningTab(page);
+      await page.clock.install({ time: new Date(0) });
+      await page.clock.pauseAt(new Date(60_000));
+      const gate = Promise.withResolvers<undefined>();
+      await page.route('**/visitor.*.txt', async (route) => {
+        await gate.promise;
+        await route.continue();
+      });
+      const trigger = page.locator('[aria-controls="visitor-dialog"]');
+      const dialog = page.locator('#visitor-dialog');
+      try {
+        await page.goto('./');
+        await clickVillageWindow(trigger, 'touch');
+        // The compositor runs independently of the JS landing timers.
+        await dialog.locator('.wisp').evaluate((node, time) => {
+          const flight = node.getAnimations()[0];
+          if (!flight) throw Error('Missing portrait flight');
+          flight.pause();
+          flight.currentTime = time;
+        }, elapsed);
+      } finally {
+        gate.resolve(undefined);
+      }
+      const scene = dialog.locator('[data-visitor]');
+      await expect(scene).toHaveAttribute('inert', '');
+      const coarse = await touchOnly(page);
+      if (browserName === 'chromium') expect(coarse).toBe(true);
+      const paced = coarse && density >= 2 && elapsed < 160;
+      await expect(dialog.locator('.gold-flight i')).toHaveCount(20);
+      await expect(scene.locator('#mv-gaze')).toHaveCSS(
+        'animation-name',
+        paced ? 'visitor-enter' : 'none',
+      );
+      await expect(scene.locator('.visitor-field')).toHaveCSS(
+        'animation-delay',
+        paced ? '0.69s' : '0.562s',
+      );
+      await page.keyboard.press('ArrowRight');
+      await expect(dialog.locator('.gold-flight')).toHaveCount(0);
+      await expect(scene).not.toHaveAttribute('inert');
+      await expect(scene.locator('#mv-gaze')).toHaveCSS('animation-name', 'none');
+      await expect(scene.locator('.visitor-room')).toHaveCSS('will-change', 'auto');
+      await expect(scene.locator('.visitor-lights')).toBeVisible();
+      await expect(dialog.locator('[data-dismiss]')).toBeFocused();
+      await page.clock.resume();
       await page.keyboard.press('Escape');
       await expect(trigger).toBeFocused();
     });
