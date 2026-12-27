@@ -16,7 +16,7 @@ const loadTrain = () => import('@/sky/train/train');
 // trusted dwell borrows it without a second speculative network transaction.
 const prepared = new WeakMap<
   HTMLDialogElement,
-  Awaited<ReturnType<typeof loadTrain>>
+  Awaited<ReturnType<typeof loadTrain>> | null
 >();
 const scenes: Record<string, () => Promise<Module>> = {
   'atlas-dialog': () => import('@/sky/atlas/atlas'),
@@ -27,12 +27,21 @@ const scenes: Record<string, () => Promise<Module>> = {
   'moonkeeper-dialog': () => import('@/sky/moonkeeper/moonkeeper'),
 };
 
-// Share the same integrity preflight and literal import. The module contains
-// no scene template, audio, styles or side effects that start a live visit.
+/**
+ * Check the Train program before its literal import. A pending or rejected
+ * preflight leaves the dialog marked for verification on the next selection.
+ * @param dialog - Owns the build-selected URL and integrity metadata.
+ * @param signal - Cancels this caller's transfer. An import can finish after abort.
+ * @param eligible - Checks that this caller can still start the import.
+ * @param selection - A real visit rechecks suspect bytes without waiting for speculation.
+ * @returns The reusable module, or undefined if the check cannot authorize import.
+ * @throws On transfer, integrity, body consumption or module loading failures.
+ */
 export async function warmTrain(
   dialog: HTMLDialogElement,
   signal: AbortSignal,
   eligible: () => boolean,
+  selection = false,
 ) {
   const { prepare, prepareIntegrity } = dialog.dataset;
   const root = dialog.dataset.scene?.match(
@@ -48,20 +57,34 @@ export async function warmTrain(
     return;
   const ready = prepared.get(dialog);
   if (ready) return !signal.aborted && eligible() ? ready : undefined;
-  const response = await verified(prepare, prepareIntegrity, signal);
+  // Until verified, this URL can have an incomplete or rejected immutable
+  // response in the HTTP cache. Selection owns its own fresh check in that
+  // case. Never pass a suspect cached script straight to the module map.
+  prepared.set(dialog, null);
+  const response = await verified(prepare, prepareIntegrity, signal, selection);
+  await response.arrayBuffer();
   const cache = response.headers.get('cache-control') ?? '';
   if (
-    !/(^|,)\s*immutable\s*(,|$)/i.test(cache) ||
-    !/(^|,)\s*max-age=[1-9]\d*\s*(,|$)/i.test(cache) ||
-    /no-store|no-cache/i.test(cache) ||
     response.url !== location.origin + prepare ||
     response.status !== 200 ||
     !/^(text|application)\/javascript\s*(?:;|$)/i.test(
       response.headers.get('content-type') ?? '',
     ) ||
-    !eligible()
+    signal.aborted
   )
     return;
+  // Only speculation requires a reusable cache policy. Local previews and
+  // revalidated responses may still supply valid code for a real selection.
+  if (
+    !selection &&
+    (!/(^|,)\s*immutable\s*(,|$)/i.test(cache) ||
+      !/(^|,)\s*max-age=[1-9]\d*\s*(,|$)/i.test(cache) ||
+      /no-store|no-cache/i.test(cache))
+  ) {
+    prepared.delete(dialog);
+    return;
+  }
+  if (!eligible()) return;
   const module = await loadTrain();
   prepared.set(dialog, module);
   return module;
@@ -188,6 +211,7 @@ export function bindExperience(
   };
 
   let arrived = false;
+  let refresh = false;
   let visit: AbortController | undefined;
   let timer = 0;
   const stop = () => {
@@ -208,6 +232,7 @@ export function bindExperience(
       if (!active()) return;
       stop();
       progress.textContent = progress.dataset.error ?? '';
+      refresh = true;
       retry.hidden = false;
       retry.focus({ preventScroll: true });
     };
@@ -215,13 +240,39 @@ export function bindExperience(
     retry.hidden = true;
     progress.textContent = progress.dataset.loading ?? '';
     timer = window.setTimeout(fail, 8000);
-    // Only an active selection reaches this point. Start its transfers before
-    // measuring the pane and generating keyframes. Mount stays asynchronous.
+    // A failed immutable response can outlive this visit in the HTTP cache.
+    // A new attempt still uses the original URLs, digests and deadline.
+    const { scene, integrity } = data;
+    // Consume the verified body within the recovery boundary. Some engines
+    // can report a transport failure here after returning a successful status.
+    const fragment = (fresh: boolean) =>
+      verified(scene, integrity, signal, fresh).then((response) => response.blob());
+    const content =
+      cached ??
+      fragment(refresh).catch((error: unknown) => {
+        // A prepared Train script still needs its fragment. Fetch cannot
+        // distinguish interrupted bytes from an integrity mismatch. Allow
+        // one fresh verified GET only during the existing first journey.
+        if (
+          train &&
+          error instanceof TypeError &&
+          active() &&
+          dialog.classList.contains('boarding')
+        )
+          return fragment(true);
+        throw error;
+      });
+    // Start the independent transfers before measuring the pane and generating
+    // keyframes. Mount stays asynchronous.
     const delivery = Promise.all([
       import('./experience'),
-      load(),
-      cached ?? verified(data.scene, data.integrity, signal),
-      data.texture && !cached ? verified(data.texture, data.digest, signal) : undefined,
+      train && prepared.get(dialog) === null
+        ? warmTrain(dialog, signal, active, true)
+        : load(),
+      content,
+      data.texture && !cached
+        ? verified(data.texture, data.digest, signal, refresh)
+        : undefined,
       data.sound ? import('@/sky/audio/sound') : undefined,
       loadStyle(signal),
     ]);
@@ -233,10 +284,14 @@ export function bindExperience(
     }
     if (!show && pointer) dialog.setAttribute('data-window-flight', '');
     delivery
-      .then(async ([{ present }, { mount }, resource, texture, sound]) => {
+      .then(async ([{ present }, module, resource, texture, sound]) => {
         if (!active()) return;
+        if (!module) {
+          fail();
+          return;
+        }
         const ready = await present(
-          mount,
+          module.mount,
           dialog,
           button,
           launch,
@@ -247,6 +302,7 @@ export function bindExperience(
         );
         if (!active() || !ready) return;
         cached = ready;
+        refresh = false;
         clearTimeout(timer);
         progress.textContent = '';
         if (show && dialog.classList.contains('boarding')) {

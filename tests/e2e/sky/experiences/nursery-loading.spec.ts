@@ -174,12 +174,12 @@ test('a timed out scene finishing after retry cannot replace the new creation', 
       const response = await fetch(...args);
       if (response.url.endsWith('.txt') && response.url.includes('/nursery.')) {
         window.fetch = fetch;
-        const read = response.text.bind(response);
-        response.text = async () => {
-          const text = await read();
+        const read = response.blob.bind(response);
+        response.blob = async () => {
+          const body = await read();
           held = true;
           await gate.promise;
-          return text;
+          return body;
         };
       }
       return response;

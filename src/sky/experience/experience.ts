@@ -64,14 +64,13 @@ export async function present(
   opener: HTMLButtonElement,
   launch: LaunchStar,
   signal: AbortSignal,
-  resource: Response | Package,
+  resource: Blob | Package,
   texture: Response | undefined,
   control: Visit['control'],
 ) {
   let template: HTMLTemplateElement, blob: Blob | undefined;
-  if (resource instanceof Response) {
-    if (!resource.headers.get('content-type')?.startsWith('text/plain'))
-      throw new Error('Invalid scene');
+  if (resource instanceof Blob) {
+    if (!/^text\/plain(?:;|$)/i.test(resource.type)) throw new Error('Invalid scene');
     template = document.createElement('template');
     // Only verified Astro markup reaches this sink.
     template.innerHTML = await resource.text();

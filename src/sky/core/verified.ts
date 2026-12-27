@@ -6,6 +6,7 @@
  * @param url - Build-selected resource URL. The caller supplies the fingerprinted path.
  * @param integrity - Fetch integrity metadata from the matching build or asset table.
  * @param signal - Cancels the transfer and subsequent body consumption.
+ * @param refresh - Bypass a suspect HTTP cache entry without changing the URL or digest.
  * @returns A successful response whose body the caller still needs to consume.
  * @throws For absent metadata, transport or integrity failures, abort or non-2xx status.
  */
@@ -13,6 +14,7 @@ export async function verified(
   url: string | undefined,
   integrity: string | undefined,
   signal: AbortSignal,
+  refresh = false,
 ) {
   if (!url || !integrity) throw new Error('Scene unavailable');
   const response = await fetch(url, {
@@ -20,6 +22,7 @@ export async function verified(
     redirect: 'error',
     integrity,
     signal,
+    ...(refresh && { cache: 'reload' }),
   });
   if (!response.ok) throw new Error('Scene unavailable');
   return response;

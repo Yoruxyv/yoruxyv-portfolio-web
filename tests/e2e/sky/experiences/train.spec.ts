@@ -6,7 +6,8 @@ import { expect, test, type Page } from '@playwright/test';
 import en from '@/i18n/locales/en/home.json' with { type: 'json' };
 import id from '@/i18n/locales/id/home.json' with { type: 'json' };
 import zh from '@/i18n/locales/zh/home.json' with { type: 'json' };
-import { settledPage } from '../../entrance';
+import { returningTab, settledPage } from '../../entrance';
+import { clickVillageWindow } from '../village/village-window';
 
 const opener = '[aria-controls="train-dialog"]';
 const stops = [
@@ -223,6 +224,165 @@ test('a cancelled mark, a closed loop and quick changes animate the flock and wh
   expect(await html.getAttribute('data-whale')).toBe(count);
   await page.keyboard.press('Escape');
   await expect(glass).toHaveCount(0);
+});
+
+test.describe('Train fragment recovery during the first journey', () => {
+  test.use({
+    hasTouch: false,
+    reducedMotion: 'no-preference',
+    viewport: { width: 1440, height: 960 },
+  });
+  const fragment = '**/train.*.txt';
+  const retry = '#train-dialog [data-retry]';
+
+  test.beforeEach(async ({ page }) => {
+    await returningTab(page);
+    await page.goto('./');
+    await settledPage(page);
+  });
+
+  test('a reset repeats only the fragment and keeps one flight', async ({ page }) => {
+    const assets: string[] = [];
+    page.on('request', (r) => {
+      if (/\/(train|experience|sound)\.[\w-]{8}\.(js|css)$/.test(r.url()))
+        assets.push(r.url());
+    });
+    let attempts = 0;
+    const held = Promise.withResolvers<undefined>();
+    await page.route(fragment, async (route) => {
+      if (++attempts === 1) {
+        await held.promise;
+        await route.abort('connectionreset');
+      } else await route.continue();
+    });
+    try {
+      await clickVillageWindow(page.locator(opener));
+      const light = page.locator('#train-dialog .wisp');
+      await expect(light).toHaveCount(1);
+      const first = await light.elementHandle();
+      held.resolve(undefined);
+      await expect.poll(() => attempts).toBe(2);
+      expect(await first.evaluate((el) => el.isConnected)).toBe(true);
+    } finally {
+      held.resolve(undefined);
+    }
+    await expect(page.locator('.train-field')).toBeVisible();
+    await expect(page.locator('#train-progress')).toBeEmpty();
+    await expect(page.locator(retry)).toBeHidden();
+    await expect(page.locator('[data-train]')).toHaveCount(1);
+    expect(attempts).toBe(2);
+    expect(assets).toHaveLength(4);
+    expect(new Set(assets).size).toBe(4);
+  });
+
+  test('a failure after the first flight leaves recovery to the visitor', async ({
+    page,
+  }) => {
+    let attempts = 0;
+    const held = Promise.withResolvers<undefined>();
+    await page.route(fragment, async (route) => {
+      attempts++;
+      await held.promise;
+      await route.abort('connectionreset');
+    });
+    try {
+      await clickVillageWindow(page.locator(opener));
+      await expect.poll(() => attempts).toBe(1);
+      const light = page.locator('#train-dialog .wisp');
+      await expect(light).toHaveCount(1);
+      await expect(light).toHaveCount(0);
+    } finally {
+      held.resolve(undefined);
+    }
+    await expect(page.locator(retry)).toBeFocused();
+    expect(attempts).toBe(1);
+    await expect(page.locator('[data-train]')).toHaveCount(0);
+  });
+
+  test('a stream failure after successful headers can recover once', async ({
+    page,
+  }) => {
+    const attempts = await page.evaluateHandle(() => {
+      const request = window.fetch.bind(window);
+      const seen: (RequestCache | undefined)[] = [];
+      window.fetch = async (input, options) => {
+        const response = await request(input, options);
+        if (typeof input === 'string' && input.endsWith('.txt')) {
+          seen.push(options?.cache);
+          if (seen.length === 1) {
+            // Model the body-read TypeError from a truncated HTTP response.
+            // An errored synthetic stream maps to AbortError in Firefox.
+            response.blob = () => Promise.reject(new TypeError('Interrupted body'));
+          }
+        }
+        return response;
+      };
+      return seen;
+    });
+    await clickVillageWindow(page.locator(opener));
+    await expect(page.locator('.train-field')).toBeVisible();
+    await expect(page.locator('#train-progress')).toBeEmpty();
+    expect(await attempts.jsonValue()).toEqual([undefined, 'reload']);
+    await expect(page.locator('[data-train]')).toHaveCount(1);
+    await expect(page.locator(retry)).toBeHidden();
+  });
+
+  test('a corrupt recovery cannot mount and Retry requests fresh verified bytes', async ({
+    page,
+  }) => {
+    const calls = await page.evaluateHandle(() => {
+      const request = window.fetch.bind(window);
+      const seen: (RequestCache | undefined)[] = [];
+      window.fetch = (input, options) => {
+        if (typeof input === 'string' && input.endsWith('.txt'))
+          seen.push(options?.cache);
+        return request(input, options);
+      };
+      return seen;
+    });
+    await page.route(fragment, (route) =>
+      route.fulfill({
+        body: '<div id="untrusted"></div>',
+        contentType: 'text/plain',
+      }),
+    );
+    await clickVillageWindow(page.locator(opener));
+    await expect(page.locator(retry)).toBeFocused();
+    await expect(
+      page.locator('#untrusted,[data-train],.gold-flight .wisp'),
+    ).toHaveCount(0);
+    expect(await calls.jsonValue()).toEqual([undefined, 'reload']);
+    await page.unroute(fragment);
+    await page.locator(retry).press('Enter');
+    await expect(page.locator('.train-field')).toBeVisible();
+    expect(await calls.jsonValue()).toEqual([undefined, 'reload', 'reload']);
+    await expect(page.locator('[data-train]')).toHaveCount(1);
+  });
+
+  test('closing during recovery retires the second transfer before reopening', async ({
+    page,
+  }) => {
+    let attempts = 0;
+    const held = Promise.withResolvers<undefined>();
+    await page.route(fragment, async (route) => {
+      if (++attempts === 1) return route.abort('connectionreset');
+      if (attempts === 2) await held.promise;
+      await route.continue();
+    });
+    try {
+      await clickVillageWindow(page.locator(opener));
+      await expect.poll(() => attempts).toBe(2);
+      await page.keyboard.press('Escape');
+      await expect(page.locator(opener)).toBeFocused();
+      await board(page);
+    } finally {
+      held.resolve(undefined);
+    }
+    await expect(page.locator('#train-progress')).toBeEmpty();
+    await expect(page.locator('[data-train]')).toHaveCount(1);
+    await expect(page.locator(retry)).toBeHidden();
+    expect(attempts).toBe(3);
+  });
 });
 
 test('bad scene integrity, retry and dismissal during loading do not retain a stale visit', async ({
