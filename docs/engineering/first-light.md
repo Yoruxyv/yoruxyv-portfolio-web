@@ -26,8 +26,56 @@ The original [window journey](../../src/sky/experience/journey.ts) owns its sepa
 - [Admission](../../src/sky/entrance/admission.ts) observes the entrance clock. It waits for a run of stable frames, allows a single outstanding idle job, rejects stale, timed-out and too-small grants and backs off after expensive work or a long frame. At 144 Hz a display period is about 6.94 ms. A fixed requirement of 7 ms of idle time would often be unattainable. The adaptive floor starts at 2 ms and incorporates the observed period and cost. Admission ends at 92% progress even when unfinished.
 - [The desktop path](../../src/sky/entrance/start.ts) requires a focused visible document, fine hover, the existing desktop screen gate, normal motion and colors, at least eight reported logical processors and 8 GiB, a usable native idle API, WebGL painting, a 4G effective connection and no data-saving preference. It accepts DPR 1 or 1.25 and at most 3.5 million viewport pixels. A low positive downlink estimate requires independent fresh same-origin timing evidence. Missing capability data takes the ordinary path. The film works independently on mobile.
 - Only the build-selected Train program can be requested early. The optional path checks the same-origin path, fingerprint, SHA-256 metadata, redirect policy, success status, URL, immutable cache policy, script MIME and continuing eligibility before calling the same literal import as activation. An early fetch followed by import can create two timing entries. Check real transferred bytes. Train and Visitor markup, scene styles, Visitor modules, shared activation code and sound are outside this permission. A user who previously enabled sound retains the existing preference behavior.
-- [The ticket sample](../../src/sky/entrance/sample.ts) uses the [same geometry](../../src/shared/stamp.ts) and paint variables as the real ticket. It runs only after the native Visitor sample finishes and relinquishes its layer. The sample is inert and masked. No live scene, texture cache or audio device is constructed for it.
-- [Train](../../src/sky/train/train-art.ts) advances its existing coast and rain generators in bounded steps. The foreground remains on the activation path. The optional [lease](../../src/sky/entrance/lease.ts) is passive and lasts at most 35 seconds after successful completion. Deep scroll, unrelated input, focus loss, zoom, changed dimensions, page lifecycle and capability changes can reclaim it sooner. A trusted 450 ms Train dwell or a visit can take ownership only at an exact matching size with intact contexts. No owner can consume the same work twice. Unclaimed surfaces shrink on release. Existing post-visit PNG reuse is separate.
+- [The ticket sample](../../src/sky/entrance/sample.ts) shares the real ticket’s [rim and wave](../../src/shared/stamp.ts) and paint variables. The filled marks around the ring live only in the Train fragment. It runs only after the native Visitor sample finishes and relinquishes its layer. The sample is inert and masked. No live scene, texture cache or audio device is constructed for it.
+- [Train](../../src/sky/train/train-art.ts) advances its existing coast and rain generators in bounded steps. The film keeps the same canvases and iterators without requesting a pattern snapshot after each step. Dwell and paced openings keep their snapshot requests. The foreground remains on the activation path. The optional [lease](../../src/sky/entrance/lease.ts) is passive and lasts at most 35 seconds after successful completion. Deep scroll, unrelated input, focus loss, zoom, changed dimensions, page lifecycle and capability changes can reclaim it sooner. A trusted 450 ms Train dwell or a visit can take ownership only at an exact matching size with intact contexts. No owner can consume the same work twice. Unclaimed surfaces shrink on release. Existing post-visit PNG reuse is separate.
+
+## Desktop glow and lift
+
+On fine, hover-capable screens wider than 800 CSS pixels, the [gate](../../src/sky/entrance/gate.css) keeps the header laid out but hidden for a little longer than the window map. The [existing stage clock](../../src/sky/entrance/stage.ts) restores the page at 408.408 ms, the map at 480.48 ms and the header at 655.2 ms. One late tick can pass several thresholds. The sky remains opaque until 990.08 ms and the header’s opacity track still starts its fade at 84.6% of the film. Removing the gate clears every hold, including on Escape, a failed mount and a context loss.
+
+An omission test on the merged release put a pause around the first covered page paint, before the first moving trail stroke. Withholding only the header or only the hero actions helped. Removing the masked shell alone left the pause. Revealing the header with the map was inconclusive in four pairs and increased the median interval overlapping lift. The separate cue keeps those first uses apart without another surface or work loop.
+
+In eight fresh pairs against `16d0bf2`, the longest interval overlapping 250–480.48 ms of the film fell in seven. The medians were 94 and 59 ms. Four standalone pairs went from 115 to 52 ms and four followed by a real opening went from 73 to 66 ms. The longest candidate interval still reached 97 ms. The next phase through 850 ms improved in six pairs. Count the whole interval on either side of a phase boundary. A long wait can contribute to both phases. The median paired change in navigation-to-release was −5.9 ms.
+
+A separate four-pair check after extracting the cue helper used the same thresholds and a Visitor opening after the film. The glow peak improved twice and worsened twice. The medians were 59 and 56 ms but the paired median change was +3.5 ms. Lift improved in three pairs, from 59 to 38 ms by medians. The paired change in accumulated time above 20 ms between glow and release was +19 ms. The improvement around the crest did not consistently reduce waits across the entire entrance.
+
+The glow was also visible in two separate pairs of screencasts. Near its crest, the longest interval between bright-core samples overlapping 300–540 ms fell from 128 to 49 ms and from 136 to 72 ms. This includes intervals ending after 540 ms. Later sampled movement was mixed and the capture itself can skip frames.
+
+A separate check matched the foreground light’s drawing ticks to Chrome reports with a commit. Compare the latest matching pose per presentation, including the largest position change during acceleration and the faster flight. At 1536 × 730, the median crest interval fell from 52 to 49 ms but improved in only two of four pairs. Through 972 ms the largest step fell from 39 to 24 CSS pixels in medians, improving in every pair. During the faster flight it rose from 36 to 44 pixels. In two additional pairs at 1416 × 870 and DPR 1 the crest interval grew from 69 to 83 ms, with one first pose already past 250 ms. This check left the crest improvement uncertain across layouts. Keep the two measurement methods separate because a background update can arrive while the light holds its previous pose.
+
+Except for the second layout above, these are local Chrome presentation reports on Windows at 1536 × 730 CSS pixels, DPR 1.25 and approximately 144 Hz using AMD Radeon D3D11. Compare fresh processes in both orders, anchor to the first stage frame and check the first sky separately from the visible glow. The early wait before the sky is drawn and later interruptions remain. Browser feedback does not establish panel timing. See the [gate tests](../../tests/e2e/sky/village/entrance.spec.ts) for release and visibility checks. The Phase 6 results below describe their original builds.
+
+## Phase 9 foreground results
+
+Fresh Chrome 153 processes on Windows compared `16d0bf2` with the approved candidate in both orders. Each visit held the foreground on AC power with AMD Radeon D3D11 acceleration. The two standard pairs continued to [Visitor](portrait-openings.md#phase-9-qualification-on-desktop-and-phone) and the four wide pairs to [Train](midnight-frequencies-performance.md#phase-9-wide-desktop-confirmation). One wide baseline launch timed out waiting for foreground selection before navigation and was repeated.
+
+| Median per entrance, baseline → candidate | 1536 × 730, DPR 1.25 |   1416 × 870, DPR 1 |
+| ----------------------------------------- | -------------------: | ------------------: |
+| Peak glow gap, ms                         |        55.59 → 45.14 |      100.70 → 59.04 |
+| Peak acceleration gap, ms                 |        48.62 → 41.66 |      100.70 → 59.04 |
+| Largest acceleration step, CSS px         |        39.90 → 34.23 |       34.80 → 31.74 |
+| Peak fast flight gap, ms                  |        41.63 → 45.12 |       48.62 → 48.59 |
+| Largest fast flight step, CSS px          |        43.78 → 43.83 |       43.81 → 47.93 |
+| Peak fade gap, ms                         |        34.73 → 27.75 |       34.72 → 34.72 |
+| Summed excess over 20 ms, ms              |      158.37 → 141.11 |     214.56 → 176.95 |
+| Summed excess over 50 ms, ms              |          5.59 → 0.00 |       63.18 → 13.19 |
+| Navigation to film end, ms                |  3,833.00 → 3,840.05 | 3,808.20 → 3,828.95 |
+
+Match the latest drawn pose to each Chrome presentation with a commit. The stage clock divides the sample into glow (250–480.48 ms), acceleration (480.48–972.24 ms), fast flight (972.24–2,600 ms) and fade (2,600–3,380 ms). A gap spanning lift counts in both adjacent peaks. For summed excess, clip each interval to 250–3,380 ms and count only the time above the threshold once.
+
+Both standard pairs and three of four wide pairs had shorter glow and acceleration gaps. The largest fast step grew in three wide pairs. The median time from navigation to film end rose on both layouts. These small samples cannot establish a faster entrance or show which poses reached the display.
+
+### Foreground memory
+
+At 1416 × 870 and DPR 1, each workload had one pair on the candidate. The control reported 4 GiB through `navigator.deviceMemory` to disable extra preparation. Values are differences in Windows private commit across Chrome’s browser, renderer and GPU processes in MiB. Compare each phase’s maximum with the matching control maximum. Recovery compares medians around each checkpoint after film end or final dismissal.
+
+| Workload                                           | Early peak | Later preselection peak | Scene peak |   10 s |  30 s |           60 s |
+| -------------------------------------------------- | ---------: | ----------------------: | ---------: | -----: | ----: | -------------: |
+| [Existing limits](#session-and-preparation-checks) |       +112 |                     +96 |        +96 |    +32 |   +20 | +10 diagnostic |
+| No selection                                       |     +77.24 |                  +72.13 |          — | +14.34 | +9.49 |          +0.47 |
+| Six alternating Train and Visitor visits           |     +77.97 |                  +71.72 |     −59.42 |  +2.26 | +1.09 |          −3.33 |
+
+Both completed films stayed within the limits and met the one-minute diagnostic target. The early allowance ends two seconds after the film or at selection, whichever comes first. The scene peak reached 1,141.42 MiB against 1,200.84 MiB in the control. These readings include process caches. Headless recovery varied, and these two foreground pairs leave abandonment and mobile memory unmeasured.
 
 ## Phase 6 covered painting
 

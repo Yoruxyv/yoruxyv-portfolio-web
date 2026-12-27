@@ -25,6 +25,50 @@ async function board(page: Page) {
   return glass;
 }
 
+test('the ticket ring keeps all 38 marks and the short gap at the seam', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await board(page);
+  const stamp = page.locator('.train-ticket svg');
+  await expect(stamp).toHaveAttribute('aria-hidden', 'true');
+  await expect(stamp.locator('[stroke-dasharray]')).toHaveCount(0);
+  // Sample the browser's expansion of the local references. Leave out the
+  // wave and rim, which can overlap the ring in the finished illustration.
+  const ink = await stamp.evaluate(async (svg) => {
+    const ring = svg.cloneNode(true);
+    if (!(ring instanceof SVGSVGElement)) throw Error('Missing ticket stamp');
+    for (const art of ring.querySelectorAll(':scope > circle, :scope > path'))
+      art.remove();
+    ring.setAttribute('width', '480');
+    ring.setAttribute('height', '480');
+    const source = new Blob([new XMLSerializer().serializeToString(ring)], {
+      type: 'image/svg+xml',
+    });
+    const url = URL.createObjectURL(source);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 480;
+      const g = canvas.getContext('2d');
+      if (!g) throw Error('Missing canvas');
+      g.drawImage(image, 0, 0);
+      const pixels = g.getImageData(0, 0, 480, 480).data;
+      return Array.from({ length: 113 }, (_, i) => {
+        const angle = (i + 0.5) / 18;
+        const x = Math.floor(240 + 180 * Math.cos(angle));
+        const y = Math.floor(240 + 180 * Math.sin(angle));
+        return pixels[(y * 480 + x) * 4 + 3];
+      });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  });
+  expect(ink).toEqual(Array.from({ length: 113 }, (_, i) => (i % 3 ? 0 : 255)));
+});
+
 test('a short mark shares the flock silhouettes and keeps both moving wings', async ({
   page,
 }) => {

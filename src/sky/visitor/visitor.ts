@@ -22,13 +22,16 @@ export function mount({ scene, signal, dialog, still }: Visit) {
     throw new Error('Window unavailable');
   // The last eye hold ends at 960 ms, before the 1,130 ms crossfade
   // even when the flight clock is just under 160 ms at mount.
-  // Late mounts and visits without the cinematic clock keep the short schedule.
-  const flightTime =
-    matchMedia('(hover:hover) and (pointer:fine)').matches &&
-    typeof dialog.getAnimations === 'function'
-      ? dialog.querySelector('.wisp')?.getAnimations()[0]?.currentTime
-      : undefined;
-  if (typeof flightTime === 'number' && flightTime < 160) scene.dataset.paced = '';
+  // Flight CSS already identifies portrait visits that defer the unsized roots.
+  const wisp: { getAnimations?: () => Animation[] } | null =
+    dialog.querySelector('.wisp');
+  const flightTime = wisp?.getAnimations?.()[0]?.currentTime;
+  if (
+    typeof flightTime === 'number' &&
+    flightTime < 160 &&
+    getComputedStyle(dialog).getPropertyValue('--flight-paced')
+  )
+    scene.dataset.paced = '';
   const visitor = visitorMotion();
   const draw = illustrator(art, visitor);
   const on = listeners(signal);

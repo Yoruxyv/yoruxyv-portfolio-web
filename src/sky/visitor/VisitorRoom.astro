@@ -338,7 +338,13 @@ function vine(colors: string[]) {
       <use href="#mv-star" transform="translate(233 -478) scale(.92)" />
       <use href="#mv-star" transform="translate(271 -435) scale(.58)" />
       <rect x="-475" y="-642" width="950" height="642" fill="url(#mv-dust)" />
-      <rect x="-475" y="-642" width="950" height="642" fill="url(#mv-glass)" />
+      {/* Keep the gradient bounds and arch clip. Cutting only beyond the
+          curve's control points avoids a full clipped rectangle for the glaze. */}
+      <path
+        class="visitor-glass"
+        d="M-475 0V-540L-270 -642H270L475 -540V0Z"
+        fill="url(#mv-glass)"
+      />
     </g>
     <path d={arch(2)} fill="none" stroke="#ffbd68" stroke-width="4" />
     <path d={arch(8)} fill="none" stroke="#a45334" stroke-width="5" />

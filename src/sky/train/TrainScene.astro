@@ -5,6 +5,11 @@
 import { stamp } from '@/shared/stamp';
 import { pageLanguage } from '@/i18n/index';
 const { t } = pageLanguage(Astro.url.pathname, import.meta.env.BASE_URL);
+// The original dash starts every three units of arc on a radius of 18.
+// Six groups of six and two final marks preserve the small gap at the seam.
+const turn = (index: number) =>
+  `rotate(${Number(((index * 30) / Math.PI).toFixed(5))} 24 24)`;
+const repeats = [1, 2, 3, 4, 5];
 const songs = [
   {
     title: 'Sunny',
@@ -133,7 +138,23 @@ const songs = [
     >
       <svg viewBox={stamp.view} aria-hidden="true">
         <circle {...stamp.rim} />
-        <circle {...stamp.dash} />
+        <g id="train-six">
+          {/* One unit of arc between radii 18 ± 0.75, with flat ends. */}
+          <path
+            id="train-dash"
+            d="M41.25 24H42.75A18.75 18.75 0 0 1 42.72107 25.04113L41.22339 24.95784A17.25 17.25 0 0 0 41.25 24Z"
+            fill="#963d29"
+            stroke="none"
+          />
+          {repeats.map((i) => (
+            <use href="#train-dash" transform={turn(i)} />
+          ))}
+        </g>
+        {repeats.map((i) => (
+          <use href="#train-six" transform={turn(6 * i)} />
+        ))}
+        <use href="#train-dash" transform={turn(36)} />
+        <use href="#train-dash" transform={turn(37)} />
         <path {...stamp.wave} />
       </svg>
 

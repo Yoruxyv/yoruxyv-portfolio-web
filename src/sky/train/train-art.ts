@@ -186,7 +186,9 @@ export function prepare(
       do {
         done = item.steps.next().done;
         turns[index] = (turns[index] ?? 0) + 1;
-        item.g.createPattern(item.g.canvas, 'no-repeat');
+        // The film can hand off the canvas and iterator without a pattern
+        // snapshot at each step. Keep the dwell's submission boundaries.
+        if (!driven) item.g.createPattern(item.g.canvas, 'no-repeat');
         yield;
       } while (!done);
     }
@@ -245,6 +247,7 @@ function* prime(
   back: HTMLCanvasElement,
   rain: HTMLCanvasElement,
   own: (p: Brush) => void,
+  texture?: CanvasPattern | string,
 ) {
   const { W, H } = view;
   const pad = paint(360, 208, false);
@@ -262,7 +265,8 @@ function* prime(
   submit();
   yield;
   c.globalAlpha = 0.065;
-  c.fillStyle = grainPattern(c);
+  // A cold opening already owns the grain. Hover has no live glass yet.
+  c.fillStyle = texture ?? grainPattern(c);
   c.fillRect(0, 0, W, H);
   submit();
   yield;
@@ -399,7 +403,7 @@ export function* carriage(
   const rain = yield* water;
   yield;
   if (paced && !prepared?.[1] && !sheets[0]) {
-    yield* prime(view, page, rain, (p) => surfaces.push(p.canvas));
+    yield* prime(view, page, rain, (p) => surfaces.push(p.canvas), texture);
     yield;
   }
   const mask = sheet();

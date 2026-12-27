@@ -340,7 +340,7 @@
   & #mv-frame > g,
   & .visitor-vase,
   & #mv-frame > g > use,
-  & #mv-frame > g > rect:last-child,
+  & .visitor-glass,
   & #mv-ivy0,
   & #mv-ivy1,
   & .visitor-field,
@@ -354,7 +354,7 @@
   }
   & .visitor-lights,
   & .visitor-lantern,
-  & #mv-frame > g > rect:last-child {
+  & .visitor-glass {
     animation-delay: 277ms;
   }
   & #mv-ivy0 {
@@ -367,10 +367,15 @@
     animation-delay: 562ms;
   }
 }
-/* On an early desktop mount, separate the first paints of the clipped glass,
-   lights and kitten. Landing or skipping removes every hold in one style update.
-   Keep the original layers throughout the crossfade. */
-@media (width > 800px) and (height >= 500px) {
+@media (hover: hover) and (pointer: fine) and (width > 800px) and (height >= 500px) {
+  #visitor-dialog {
+    --flight-paced: 1;
+  }
+}
+/* Only the portrait flight policy admits a coarse pointer to data-paced.
+   Separate the first paints of the clipped glass, lights and kitten. Landing
+   or skipping removes every hold while keeping the layers for the crossfade. */
+@media (width > 800px) and (height >= 500px), (pointer: coarse) {
   /* Leave the backdrop clock alone. Paint the panel shadow after the shell. */
   #visitor-dialog.boarding:not(.landing):has([data-paced]) {
     animation: visitor-shadow 1ms 175ms step-end backwards;
@@ -442,7 +447,7 @@
     & .visitor-lights {
       animation-delay: 565ms;
     }
-    & #mv-frame > g > rect:last-child {
+    & .visitor-glass {
       animation-delay: 595ms;
     }
     & #mv-ivy0 {

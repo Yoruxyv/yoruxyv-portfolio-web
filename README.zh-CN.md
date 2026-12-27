@@ -163,7 +163,7 @@ _Where the River Keeps the Sky_ 渐渐过渡到 _Two Windows Away_，接着 _The
 - Astro 构建英语、印度尼西亚语和简体中文的静态页面。每个场景都有自己的标记、样式和 TypeScript。打开列车车窗时，无需下载其余场景。[功能边界](docs/architecture/boundaries.md)
 - 加载器会先验证每个场景的标记和纹理，再使用它们。关闭场景会取消尚未完成的请求，释放绘图资源，并把焦点送回刚才打开的那扇窗。再次打开时，网站可以复用已验证的文件。[渲染与生命周期](docs/architecture/sky.md)
 - [First Light](docs/engineering/first-light.md) 用 3.64 秒唤醒村庄。按 Escape 可直接进入主页。若浏览器允许使用本地存储，网站会在播放后的七天内跳过开场动画。再次访问不会延长这段时间。启用“减少动态效果”后也会跳过开场动画。即使跳过开场动画，符合条件的桌面浏览器仍可利用空闲时间提前绘制部分场景。
-- [竖屏触控渲染](docs/engineering/portrait-openings.md)介绍了首次进入 Star Nursery 和 Midnight Visitor 时的动画、原始矢量图的回退机制及性能测量方法。
+- 在符合条件的竖屏触控设备上，如果 Midnight Visitor 在精灵起飞后不久就加载完毕，浏览器会分批绘制房间和小猫。[竖屏触控渲染](docs/engineering/portrait-openings.md)介绍了各阶段的绘制时机和 Star Nursery 的原始矢量图回退机制。
 - 首次点击或轻触窗户时，金色的小精灵会从窗口飞出，场景也会随之加载。在支持此功能的桌面设备上，将鼠标指针短暂停留在列车窗口上，浏览器就能在点击前开始绘制海岸。[精灵动画与列车场景性能](docs/engineering/midnight-frequencies-performance.md)
 - 在符合条件的桌面设备上，即使鼠标在移动，只要没有按下鼠标按键，浏览器仍可利用空闲时间预先绘制一小块完全隐藏的图形，让小猫的出场更流畅。场景本身仍在选中窗口时才加载。[午夜访客的图形准备](docs/engineering/midnight-visitor-preparation.md)
 - 使用软件渲染时，画作可以降低分辨率和帧率。自动化检查分别统计首屏页面和各个场景的下载体积，也会统计分配给画布的像素数。[性能工程](docs/engineering/performance-engineering.md)
