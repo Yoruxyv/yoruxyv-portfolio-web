@@ -173,6 +173,14 @@ export function prepare(
     );
   }
   items.forEach(watch);
+  function advanceLayer(item: Layer, index: number) {
+    const done = item.steps.next().done;
+    turns[index] = (turns[index] ?? 0) + 1;
+    // The film hands off the canvas and iterator directly. Only dwell needs
+    // a pattern snapshot to submit the drawing at each step.
+    if (!driven) item.g.createPattern(item.g.canvas, 'no-repeat');
+    return done;
+  }
   function* paintAhead() {
     for (const [index, layer] of [coast, droplets].entries()) {
       let item = items[index];
@@ -184,11 +192,7 @@ export function prepare(
       }
       let done;
       do {
-        done = item.steps.next().done;
-        turns[index] = (turns[index] ?? 0) + 1;
-        // The film can hand off the canvas and iterator without a pattern
-        // snapshot at each step. Keep the dwell's submission boundaries.
-        if (!driven) item.g.createPattern(item.g.canvas, 'no-repeat');
+        done = advanceLayer(item, index);
         yield;
       } while (!done);
     }
