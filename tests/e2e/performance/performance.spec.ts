@@ -3,6 +3,9 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { returningTab, settledPage } from '../entrance';
 import { expect, test, type Page } from '@playwright/test';
+import { cp, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { startServer } from '../../../scripts/build/static-server';
 import {
   checkPerformance,
   inspectPerformance,
@@ -120,7 +123,7 @@ test('enforces every release delivery budget', ({ baseURL }) => {
   checkPerformance('dist', new URL(baseURL).pathname);
 });
 
-async function approachTrain(page: Page, memory: number | undefined) {
+async function approachTrain(page: Page, memory: number | undefined, url = './') {
   await page.setViewportSize({ width: 1036, height: 703 });
   await page.addInitScript((memory) => {
     Object.defineProperties(navigator, {
@@ -130,7 +133,7 @@ async function approachTrain(page: Page, memory: number | undefined) {
     });
   }, memory);
   await returningTab(page);
-  await page.goto('./', { waitUntil: 'networkidle' });
+  await page.goto(url, { waitUntil: 'networkidle' });
   const pane = page.locator('[aria-controls="train-dialog"] .pane');
   const box = await pane.boundingBox();
   if (!box) throw new Error('Missing Train pane');
@@ -156,6 +159,16 @@ for (const memory of [undefined, 4]) {
   );
 }
 
+function rejectedPreflight(page: Page) {
+  return page.waitForEvent(
+    'console',
+    (message) =>
+      message.type() === 'error' &&
+      message.text().includes('/_astro/train.') &&
+      /integrity|digest/i.test(message.text()),
+  );
+}
+
 test('a rejected Train integrity preflight cannot poison a real selection', async ({
   page,
 }) => {
@@ -176,20 +189,149 @@ test('a rejected Train integrity preflight cannot poison a real selection', asyn
     { times: 1 },
   );
   // A successful transport can still fail the browser's integrity check.
-  const failed = page.waitForEvent(
-    'console',
-    (message) =>
-      message.type() === 'error' &&
-      message.text().includes('/_astro/train.') &&
-      /integrity|digest/i.test(message.text()),
-  );
+  const failed = rejectedPreflight(page);
   await approachTrain(page, 8);
   await failed;
   expect(requests).toEqual(['fetch']);
   await page.locator('[aria-controls="train-dialog"]').press('Enter');
   await expect(page.locator('.train-field')).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-unverified', 'executed');
-  expect(requests).toEqual(['fetch', 'script']);
+  // The rejected response can survive outside a routed test. Require a
+  // separate verified GET on selection before the literal module import.
+  expect(requests).toEqual(['fetch', 'fetch', 'script']);
+});
+
+test('selection replaces a rejected immutable Train script in the HTTP cache', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  if (!baseURL) throw Error('Missing preview URL');
+  const base = new URL(baseURL);
+  const program = reviewed(base).trainScript;
+  if (!program) throw Error('Missing Train program');
+  // Routing disables the browser cache. Serve one broken response from a
+  // private release copy, then repair the origin without clearing the cache.
+  const folder = testInfo.outputPath('cache-site');
+  await cp('dist', folder, { recursive: true });
+  const file = join(folder, program);
+  const valid = await readFile(file);
+  const stale = '/* invalid Train preflight */';
+  await writeFile(file, stale);
+  const server = await startServer(folder, 0, base.pathname, {
+    immutableScripts: true,
+  });
+  try {
+    const url = new URL(program, server.url).href;
+    const rejection = rejectedPreflight(page);
+    await approachTrain(page, 8, server.url);
+    await rejection;
+    await writeFile(file, valid);
+    const cached = () =>
+      page.evaluate(async (url) => {
+        const response = await fetch(url, {
+          mode: 'same-origin',
+          cache: 'only-if-cached',
+        });
+        return response.text();
+      }, url);
+    expect(await cached()).toBe(stale);
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url() === url) requests.push(request.resourceType());
+    });
+    await page.locator('[aria-controls="train-dialog"]').press('Enter');
+    await expect(page.locator('.train-field')).toBeVisible();
+    await expect(page.locator('#train-progress')).toBeEmpty();
+    expect(requests).toEqual(['fetch', 'script']);
+    expect(await cached()).toBe(valid.toString());
+  } finally {
+    await server.close();
+  }
+});
+
+test('selection can finish before a pending Train preflight settles', async ({
+  page,
+}) => {
+  const path = /\/_astro\/train\.[\w-]{8}\.js$/;
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (path.test(request.url())) requests.push(request.resourceType());
+  });
+  const held = Promise.withResolvers<undefined>();
+  let pending = false;
+  await page.route(
+    path,
+    async (route) => {
+      pending = true;
+      await held.promise;
+      await route.abort('connectionreset');
+    },
+    { times: 1 },
+  );
+  try {
+    await approachTrain(page, 8);
+    await expect.poll(() => pending).toBe(true);
+    await page.locator('[aria-controls="train-dialog"]').press('Enter');
+    await expect(page.locator('.train-field')).toBeVisible();
+    expect(requests).toEqual(['fetch', 'fetch', 'script']);
+  } finally {
+    held.resolve(undefined);
+  }
+  await expect(page.locator('#train-progress')).toBeEmpty();
+  await expect(page.locator('#train-dialog [data-retry]')).toBeHidden();
+  await expect(page.locator('[data-train]')).toHaveCount(1);
+});
+
+test('a second rejected preflight blocks import and leaves a fresh manual attempt', async ({
+  page,
+}) => {
+  const path = /\/_astro\/train\.[\w-]{8}\.js$/;
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (path.test(request.url())) requests.push(request.resourceType());
+  });
+  await page.addInitScript(() => {
+    const request = window.fetch.bind(window);
+    const checks: boolean[] = [];
+    window.fetch = (input, options) => {
+      const train = document.getElementById('train-dialog');
+      if (train && input === train.dataset.prepare) {
+        checks.push(
+          options?.integrity === train.dataset.prepareIntegrity &&
+            options?.mode === 'same-origin' &&
+            options.redirect === 'error' &&
+            options.cache === (checks.length ? 'reload' : undefined),
+        );
+        train.dataset.checks = JSON.stringify(checks);
+      }
+      return request(input, options);
+    };
+  });
+  await page.route(
+    path,
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/javascript',
+        body: '/* stale */',
+        headers: { 'cache-control': 'public, max-age=31536000, immutable' },
+      }),
+    { times: 2 },
+  );
+  await approachTrain(page, 8);
+  await expect.poll(() => requests.length).toBe(1);
+  await page.locator('[aria-controls="train-dialog"]').press('Enter');
+  const retry = page.locator('#train-dialog [data-retry]');
+  await expect(retry).toBeFocused();
+  await expect(page.locator('[data-train]')).toHaveCount(0);
+  expect(requests).toEqual(['fetch', 'fetch']);
+  await retry.press('Enter');
+  await expect(page.locator('.train-field')).toBeVisible();
+  await expect(page.locator('#train-dialog')).toHaveAttribute(
+    'data-checks',
+    '[true,true,true]',
+  );
+  expect(requests).toEqual(['fetch', 'fetch', 'fetch', 'script']);
 });
 
 test('only Train code may arrive during a qualified pane dwell', async ({
