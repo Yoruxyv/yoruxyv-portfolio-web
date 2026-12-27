@@ -40,9 +40,13 @@ const pageModules = [
   'src/sky/village/village.ts',
   'src/sky/core/verified.ts',
 ];
-const nurseryModules = ['nursery-formation', 'nursery-light', 'nursery', 'passage'].map(
-  (name) => 'src/sky/nursery/' + name + '.ts',
-);
+const nurseryModules = [
+  'nursery-depth',
+  'nursery-formation',
+  'nursery-light',
+  'nursery',
+  'passage',
+].map((name) => 'src/sky/nursery/' + name + '.ts');
 export const musicTracks = ['river', 'windows', 'blue'];
 export const recordings = new Map([
   [

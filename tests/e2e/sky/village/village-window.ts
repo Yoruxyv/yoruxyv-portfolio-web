@@ -48,7 +48,10 @@ export async function expectVillageFocus(button: Locator) {
  * Hit-test and click the current center with a real pointer. Waiting for a
  * stationary bounding box would stall while the painting translates the village.
  */
-export async function clickVillageWindow(button: Locator) {
+export async function clickVillageWindow(
+  button: Locator,
+  input: 'mouse' | 'touch' = 'mouse',
+) {
   await settledPage(button.page());
   await expect(button).toBeVisible();
   await expect(button).toBeEnabled();
@@ -59,5 +62,6 @@ export async function clickVillageWindow(button: Locator) {
     return { x, y, clear: element.contains(document.elementFromPoint(x, y)) };
   });
   expect(clear, 'The window must receive pointer input at its center').toBe(true);
-  await button.page().mouse.click(x, y);
+  if (input === 'touch') await button.page().touchscreen.tap(x, y);
+  else await button.page().mouse.click(x, y);
 }
