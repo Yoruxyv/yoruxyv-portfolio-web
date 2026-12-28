@@ -6,6 +6,10 @@ import { portfolioPreviewPort, siteBase } from './scripts/build/site-base.ts';
 
 const baseURL = `http://127.0.0.1:${portfolioPreviewPort}${siteBase(process.env.PORTFOLIO_BASE)}`;
 const executablePath = process.env.PORTFOLIO_CHROME;
+// Keep each compatibility worker on its own engine. Otherwise a second
+// WebKit process can start a heavy scene during First Light's real clock.
+const engineLimit =
+  process.env.PORTFOLIO_BROWSER_GROUP === 'compatibility' ? { workers: 1 } : {};
 const compatibilitySpecs = [
   '**/sky/village/entrance.spec.ts',
   '**/portfolio/compatibility.spec.ts',
@@ -42,11 +46,13 @@ export default defineConfig({
     },
     {
       name: 'firefox',
+      ...engineLimit,
       testMatch: compatibilitySpecs,
       use: devices['Desktop Firefox'],
     },
     {
       name: 'webkit',
+      ...engineLimit,
       testMatch: ['**/sky/rendering/encounters.spec.ts', ...compatibilitySpecs],
       use: devices['Desktop Safari'],
     },

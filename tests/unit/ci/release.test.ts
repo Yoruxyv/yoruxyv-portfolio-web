@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { readFile } from 'node:fs/promises';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { z } from 'zod';
 import manifest from '../../../package.json';
@@ -170,6 +170,32 @@ it('provisions all three headless browser engines and runs full static quality',
   const gate = required.steps.map((step) => step.run).join('\n');
   expect(gate).toContain('length == 3 and all(.[]; .result == "success")');
   expect(gate).toContain('node scripts/ci/merge-playwright.ts');
+});
+
+it('limits concurrency per engine only in the compatibility job', async () => {
+  async function limits(group: string | undefined) {
+    vi.stubEnv('PORTFOLIO_BROWSER_GROUP', group);
+    vi.resetModules();
+    const { default: config } = await import('../../../playwright.config');
+    return config.projects?.map(({ name, workers }) => [name, workers]);
+  }
+  try {
+    expect(await limits('compatibility')).toEqual([
+      ['chromium', undefined],
+      ['firefox', 1],
+      ['webkit', 1],
+    ]);
+    const unrestricted = [
+      ['chromium', undefined],
+      ['firefox', undefined],
+      ['webkit', undefined],
+    ];
+    expect(await limits('chromium')).toEqual(unrestricted);
+    expect(await limits(undefined)).toEqual(unrestricted);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
 });
 
 it('audits the complete lockfile and still runs the pinned security scanners', async () => {
