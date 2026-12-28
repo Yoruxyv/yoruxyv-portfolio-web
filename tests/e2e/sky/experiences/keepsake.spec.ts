@@ -39,7 +39,10 @@ test('new bell alone loads the notice after exit, never reads the book or repeat
 }) => {
   const requested: string[] = [];
   page.on('request', (r) => {
-    if (/\/(keepsake|atlas)\.|\.(wav|mp3|ogg)$/.test(r.url())) requested.push(r.url());
+    const path = new URL(r.url()).pathname;
+    if (/\/(keepsake|atlas|chimes)\./.test(path) || /\.(wav|mp3|ogg)$/i.test(path)) {
+      requested.push(path);
+    }
   });
   await page.goto('./');
   await ring(page);
