@@ -77,6 +77,44 @@ At 1416 × 870 and DPR 1, each workload had one pair on the candidate. The contr
 
 Both completed films stayed within the limits and met the one-minute diagnostic target. The early allowance ends two seconds after the film or at selection, whichever comes first. The scene peak reached 1,141.42 MiB against 1,200.84 MiB in the control. These readings include process caches. Headless recovery varied, and these two foreground pairs leave abandonment and mobile memory unmeasured.
 
+## Phase 9B WebGL startup
+
+The [painting renderer](../../src/sky/painting/painting.ts) requests `KHR_parallel_shader_compile` once on its own context before compiling either shader. [Chromium 153](https://chromium.googlesource.com/chromium/src/+/refs/tags/153.0.8010.48/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc#5070) creates the asynchronous completion query only when the extension is enabled at link time. If the request comes later, [completion polling](https://chromium.googlesource.com/chromium/src/+/refs/tags/153.0.8010.48/third_party/blink/renderer/modules/webgl/webgl_program.cc#69) can issue synchronous program queries.
+
+The poster stays in place during polling. The four-second deadline and task yields are unchanged. Without the extension the renderer skips polling. Both paths check `LINK_STATUS` before configuring and uploading textures. The [lifecycle tests](../../tests/e2e/sky/rendering/renderer-lifecycle.spec.ts) exercise the call order, pending link, missing extension, failed setup, invalid shader and context loss.
+
+Two foreground pairs compared `873a4be` with the correction in opposite visit orders on Windows with Chrome 153, AMD D3D11 and a 144 Hz display at 1536 × 730 CSS pixels and DPR 1.25. The original renderer made eight and seven synchronous `GLES2Implementation::GetProgramiv` calls on the main thread (10.92 and 36.89 ms total wall time per visit). The correction made none in either trace. A separate headless sequence recorded eight calls on the original, zero after the correction and eight after restoring the original. These are internal calls. JavaScript still polls for completion and verifies the link. Shader readbacks matched across all three runs at standard, wide and emulated portrait sizes.
+
+### Presentation and interaction
+
+Eight paired desktop visits through First Light, a wheel scroll and Visitor used fresh Chrome processes, evenly split between the two [Phase 9 layouts](#phase-9-foreground-results). Count each distinct full or partial presentation timestamp once. For excess, sum only the portion of each interval above 20 ms after clipping it to the measurement window.
+
+| Desktop median in ms                                                    | Original | Corrected |
+| ----------------------------------------------------------------------- | -------: | --------: |
+| First Light excess, 250–3,380 ms from the stage clock                   |   174.55 |    159.04 |
+| Peak gap from wheel input to selection                                  |    13.90 |     13.92 |
+| Visitor peak gap, 155–1,340 ms from flight start                        |    59.05 |     62.50 |
+| Visitor excess, click through the end of flight                         |   254.38 |    296.08 |
+| Click to first full feedback with a commit after controls became usable | 1,522.12 |  1,523.48 |
+| Peak gap in the first usable second                                     |    27.79 |     27.79 |
+
+The film row uses seven pairs because one control’s first feedback arrived at 270.88 ms. Visitor excess rose in all four initial comparisons on separate loopback origins. One corrected visit had a 152.77 ms gap. In four follow-up pairs on a single origin, reversing the order within each layout, both travel peak and excess fell in three pairs. The median paired change in excess was −28.58 ms in that check. The initial slowdown did not consistently repeat. These small samples cannot establish perceptually smoother motion.
+
+In one wide Train pair the travel peak was 34.72 ms on both builds. Pointer down to full feedback went from 359.75 to 394.40 ms. A returning Visitor pair skipped First Light and had 69.5 ms travel peaks on both builds. Back/forward restoration kept the same document and WebGL renderer without replaying the film.
+
+On a physical vivo V40 Lite with Android 15 and Chrome 159 the extension was unavailable in both builds. Direct link checks took 13.7 and 13.4 ms. The film, star interaction, swipe, Visitor pet, Train stroke and warm reopenings worked. First full feedback came later and flight excess rose in both scenes. Peak turn gaps fell from 83.36 to 75.01 ms in Visitor and 175.02 to 149.98 ms in Train. There was one pair per scene with USB interruptions between visits and a charging change for Visitor. This verifies the fallback on this phone. It cannot establish a mobile performance gain.
+
+### Foreground memory after the correction
+
+The [same control and limits](#foreground-memory) apply to both workloads on the corrected build. Each row compares one matched pair in MiB.
+
+| Workload                                 | Early peak | Later preselection peak | Scene peak |   10 s |   30 s |  60 s |
+| ---------------------------------------- | ---------: | ----------------------: | ---------: | -----: | -----: | ----: |
+| No selection                             |     +65.39 |                  +57.74 |          — | +17.26 | +14.38 | +5.00 |
+| Six alternating Train and Visitor visits |     +77.41 |                  +69.84 |     −46.94 |  −1.57 |  −2.37 | −2.05 |
+
+An earlier idle comparison spanned a change in desktop workload. It exceeded the 30-second limit (+21.03 MiB) and the one-minute diagnostic target (+12.17 MiB). The matched comparison reversed the order under stable conditions. A control with a sampling gap over 300 ms was discarded and repeated. Both matched pairs stayed within the limits and met the diagnostic target.
+
 ## Phase 6 covered painting
 
 The first sky and the page underneath it can compete for graphics work. The reference build (F) restored the entire page on the first available tick at or past half of `lift` (240.24 ms). In separate diagnostic visits, delaying the covered page paint moved a substantial pause with it. The very early pause remained when a separate probe held the poster's decode promise open to prevent the page's WebGL renderer from starting. Hardware acceleration stayed enabled. The evidence does not isolate a particular shader or driver operation.

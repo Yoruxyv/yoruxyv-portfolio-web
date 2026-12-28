@@ -618,11 +618,27 @@ test('page teardown cancels painting boot before the first frame', async ({ page
   );
 });
 
-test('painting keeps the poster until the background shader link is complete', async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
+async function probeShaderLink(page: Page, extension: 'pending' | 'absent' | 'error') {
+  await page.addInitScript((mode) => {
     const proto = WebGLRenderingContext.prototype;
+    const steps = new WeakMap<WebGLRenderingContext, string[]>();
+    function record(context: WebGLRenderingContext, step: string) {
+      const sequence = steps.get(context) ?? [];
+      sequence.push(step);
+      steps.set(context, sequence);
+      document.documentElement.dataset.shaderSetup = sequence.join(' ');
+    }
+    for (const name of ['compileShader', 'linkProgram'] as const) {
+      const original = Object.getOwnPropertyDescriptor(proto, name)?.value as unknown;
+      if (typeof original !== 'function')
+        throw new Error('The WebGL probe could not attach');
+      Object.defineProperty(proto, name, {
+        value(this: WebGLRenderingContext, resource: WebGLShader | WebGLProgram) {
+          record(this, name);
+          Reflect.apply(original, this, [resource]);
+        },
+      });
+    }
     const getExtension = Object.getOwnPropertyDescriptor(proto, 'getExtension')
       ?.value as unknown;
     const getProgramParameter = Object.getOwnPropertyDescriptor(
@@ -634,9 +650,11 @@ test('painting keeps the poster until the background shader link is complete', a
       throw new Error('The WebGL probe could not attach');
     Object.defineProperty(proto, 'getExtension', {
       value(this: WebGLRenderingContext, name: string) {
-        return name === 'KHR_parallel_shader_compile'
-          ? { COMPLETION_STATUS_KHR: completionStatus }
-          : (Reflect.apply(getExtension, this, [name]) as unknown);
+        if (name !== 'KHR_parallel_shader_compile')
+          return Reflect.apply(getExtension, this, [name]) as unknown;
+        record(this, 'extension');
+        if (mode === 'error') throw new Error('Extension initialization failed');
+        return mode === 'absent' ? null : { COMPLETION_STATUS_KHR: completionStatus };
       },
     });
     Object.defineProperty(proto, 'getProgramParameter', {
@@ -653,12 +671,20 @@ test('painting keeps the poster until the background shader link is complete', a
         ]) as unknown;
       },
     });
-  });
+  }, extension);
+}
 
+const shaderSetup = 'extension compileShader compileShader linkProgram';
+
+test('painting keeps the poster until the background shader link is complete', async ({
+  page,
+}) => {
+  await probeShaderLink(page, 'pending');
   await page.goto('./');
   const documentRoot = page.locator('html');
   const scene = page.locator('.painted-scene');
   await expect(documentRoot).toHaveAttribute('data-shader-polled', 'true');
+  await expect(documentRoot).toHaveAttribute('data-shader-setup', shaderSetup);
   await expect(documentRoot).not.toHaveAttribute('data-link-inspected', 'true');
   await expect(scene).not.toHaveAttribute('data-painting-renderer', 'webgl');
   await expect(scene.locator('.night-painting')).toBeVisible();
@@ -673,6 +699,49 @@ test('painting keeps the poster until the background shader link is complete', a
     'running',
   );
 });
+
+test('without parallel compilation the painting still verifies the link', async ({
+  page,
+}) => {
+  await probeShaderLink(page, 'absent');
+  await page.goto('./');
+  await expect(page.locator('.painted-scene')).toHaveAttribute(
+    'data-painting-renderer',
+    'webgl',
+  );
+  const root = page.locator('html');
+  await expect(root).toHaveAttribute('data-shader-setup', shaderSetup);
+  await expect(root).not.toHaveAttribute('data-shader-polled');
+  await expect(root).toHaveAttribute('data-link-inspected', 'true');
+});
+
+for (const failure of ['extension initialization', 'shader compilation'] as const) {
+  test(`painting falls back on ${failure} failure`, async ({ page }) => {
+    const invalidShader = failure === 'shader compilation';
+    await probeShaderLink(page, invalidShader ? 'absent' : 'error');
+    if (invalidShader)
+      await page.route('**/*.glsl', (route) =>
+        route.fulfill({ body: '#error invalid' }),
+      );
+    await page.goto('./');
+    await expect(page.locator('.painted-scene')).toHaveAttribute(
+      'data-painting-renderer',
+      'canvas2d',
+    );
+    const root = page.locator('html');
+    await expect(root).toHaveAttribute(
+      'data-shader-setup',
+      invalidShader ? shaderSetup : 'extension',
+    );
+    if (invalidShader)
+      await expect(root).toHaveAttribute('data-link-inspected', 'true');
+    await expect(page.locator('#living-painting')).toHaveCount(1);
+    await expect(page.locator('#living-painting')).toHaveAttribute(
+      'data-motion',
+      'running',
+    );
+  });
+}
 
 test('the live mobile starfield omits only sprites hidden above the hero mask', async ({
   page,

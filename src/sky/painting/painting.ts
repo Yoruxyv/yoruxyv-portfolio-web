@@ -548,8 +548,11 @@ function createPainting(
     }
   }
 
-  async function waitForLink(context: WebGLRenderingContext, linked: WebGLProgram) {
-    const parallel = context.getExtension('KHR_parallel_shader_compile');
+  async function waitForLink(
+    context: WebGLRenderingContext,
+    linked: WebGLProgram,
+    parallel: KHR_parallel_shader_compile | null,
+  ) {
     if (!parallel) return;
 
     // Poll asynchronously so the poster stays available while the GPU links the program.
@@ -565,6 +568,8 @@ function createPainting(
     shaderSource: string,
   ) {
     await nextBootTask(context);
+    // Chromium sets up its completion query at link time only if already enabled.
+    const parallel = context.getExtension('KHR_parallel_shader_compile');
     const vs = compile(
       context,
       context.VERTEX_SHADER,
@@ -581,7 +586,7 @@ function createPainting(
       context.attachShader(linked, fs);
       context.linkProgram(linked);
       await nextBootTask(context);
-      await waitForLink(context, linked);
+      await waitForLink(context, linked, parallel);
       if (!context.getProgramParameter(linked, context.LINK_STATUS)) {
         throw unavailable();
       }
