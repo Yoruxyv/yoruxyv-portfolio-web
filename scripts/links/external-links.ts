@@ -357,11 +357,17 @@ export function classifyReport(report: unknown, expected: number, exitCode: numb
   return {
     excluded,
     failed: [
-      ...errors.map(({ url, status }) => ({ url, status, kind: classifyLink(status) })),
+      ...errors.map(({ url, status }) => ({
+        url,
+        status,
+        kind: classifyLink(status),
+        timedOut: false,
+      })),
       ...timeouts.map(({ url, status }) => ({
         url,
         status,
         kind: classifyLink(status, true),
+        timedOut: true,
       })),
     ],
   };
@@ -383,10 +389,15 @@ export function auditOutcome(
   const broken = findings.filter(({ kind }) => kind === 'broken').length;
   const inconclusive = findings.length - broken;
   const review = findings.filter(
-    ({ url, status, kind }) =>
-      kind === 'inconclusive' &&
-      ((url === 'https://www.linkedin.com/in/hans-valerie' && status.code === 999) ||
-        (url === 'https://www.moma.org/collection/works/79802' && status.code === 403)),
+    ({ url, status, kind, timedOut }) =>
+      (kind === 'transient' &&
+        !timedOut &&
+        url === 'https://www.instagram.com/Yoruxyv/' &&
+        status.code === 429) ||
+      (kind === 'inconclusive' &&
+        ((url === 'https://www.linkedin.com/in/hans-valerie' && status.code === 999) ||
+          (url === 'https://www.moma.org/collection/works/79802' &&
+            status.code === 403))),
   );
   return {
     broken,
