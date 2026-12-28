@@ -3,6 +3,12 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { byId } from '@/shared/by-id';
 import { listeners } from '@/shared/listen';
+
+/** Move focus without scrolling the painting or the current dialog. */
+export function focusInPlace(element: HTMLElement) {
+  element.focus({ preventScroll: true });
+}
+
 /**
  * Bind backdrop and close-button dismissal until the page signal aborts.
  * @returns An opener taking the trigger to focus before showModal so native
@@ -42,10 +48,10 @@ export function bindDialog(
     outside = false;
     // Native dismissal restores the element focused before showModal().
     // A queued close handler could steal focus from the next window.
-    button.focus({ preventScroll: true });
+    focusInPlace(button);
     dialog.showModal();
     dialog.scrollTop = 0;
-    close.focus({ preventScroll: true });
+    focusInPlace(close);
   };
 }
 

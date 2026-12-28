@@ -8,6 +8,7 @@ import { byId } from '@/shared/by-id';
 // 0 Star, 1 Koi, 2 Bell, 3 Cat, 4 Train, 5 Nebula, 6 Swallow, 7 Answer,
 // 8–13 travellers in their original order. Do not reorder these slots.
 type Page = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+export const discovery: { show?: (page: Page, unlocked: string) => void } = {};
 const key = 'hans-valerie:atlas:v1';
 export let fallback: string | undefined;
 
@@ -50,5 +51,8 @@ export function remember(page: Page) {
   if (before[page] !== '0') return;
   // Ignore the partial pet count and train mask when detecting the first memory.
   if (/^0{14}/.test(before)) byId('belfry')?.classList.add('first');
-  write(before.slice(0, page) + '1' + before.slice(page + 1));
+  // Capture the exact transition even if several discoveries share one dialog.
+  const unlocked = before.slice(0, page) + '1' + before.slice(page + 1);
+  write(unlocked);
+  discovery.show?.(page, unlocked);
 }

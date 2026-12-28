@@ -1,5 +1,10 @@
 {
   "atlasTitle": "Atlas Langit",
+  "atlasUntil": "Hingga",
+  "atlasLastLight": "Cahaya Terakhir",
+  "atlasComplete": "Kau menemukan setiap hal kecil yang disimpan sang malam.",
+  "atlasDiscovery": "Kenangan baru ditemukan",
+  "atlasDismiss": "Tutup pemberitahuan",
   "atlasLoading": "Membuka sampul…",
   "atlasError": "Buku tidak dapat dibuka.",
   "atlasRetry": "Coba lagi",

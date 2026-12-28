@@ -3,6 +3,7 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 // Cinematic arrivals, 28 December 2026.
 import { listeners, onAbort } from '@/shared/listen';
+import { focusInPlace } from '@/browser/dialogs';
 import type { Setup, Package } from './experience';
 import type { LaunchStar } from '@/sky/painting/painting';
 import { journey } from './journey';
@@ -254,9 +255,9 @@ export function bindExperience(
       progress.textContent = progress.dataset.error ?? '';
       refresh = true;
       retry.hidden = false;
-      retry.focus({ preventScroll: true });
+      focusInPlace(retry);
     };
-    if (!retry.hidden) close.focus({ preventScroll: true });
+    if (!retry.hidden) focusInPlace(close);
     retry.hidden = true;
     progress.textContent = progress.dataset.loading ?? '';
     timer = window.setTimeout(fail, 8000);
@@ -344,7 +345,12 @@ export function bindExperience(
     open();
   });
   on(dialog, 'close', () => {
-    if (!dialog.open) stop();
+    if (dialog.open) return;
+    stop();
+    // WebKit can leave focus on the body after a pointer retry followed
+    // by Escape. Preserve native restoration and any newer focus owner.
+    if (progress.textContent && document.activeElement === document.body)
+      focusInPlace(button);
   });
   on(window, 'pagehide', () => {
     if (progress.textContent) stop();

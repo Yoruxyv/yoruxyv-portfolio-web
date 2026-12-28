@@ -4,23 +4,9 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { pageLanguage } from '@/i18n/index';
 import folio from './folio.svg?raw';
+import { entries } from '@/sky/build/pages';
 const { t, locale } = pageLanguage(Astro.url.pathname, import.meta.env.BASE_URL);
-const entries = [
-  'Star',
-  'Koi',
-  'Bell',
-  'Cat',
-  'Train',
-  'Nebula',
-  'Swallow',
-  'Answer',
-  'Planet',
-  'Letter',
-  'Comet',
-  'Ray',
-  'Kite',
-  'Jelly',
-] as const;
+
 const name = t('home.atlasTitle');
 ---
 

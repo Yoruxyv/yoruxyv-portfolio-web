@@ -232,7 +232,8 @@ test('closing a partially painted train discards it before reopening', async ({
   await clickVillageWindow(button);
   await expect(page.locator('html')).toHaveAttribute('data-yielded', 'true');
   // Hold a real paint batch while sampling the first pointer flight.
-  const half = await page.locator('#train-dialog').evaluate((dialog) => {
+  const train = page.locator('#train-dialog');
+  const half = await train.evaluate((dialog) => {
     const star = dialog
       .getAnimations({ subtree: true })
       .find(
@@ -251,11 +252,21 @@ test('closing a partially painted train discards it before reopening', async ({
     ];
   });
   expect(half).toEqual(['1.46s', 730, 1460]);
-  // The full-size artwork can raster behind the light, but cannot receive input.
+  // Let the wisp finish while paint is stalled. The pane's initial ink
+  // animation also hides the canvas briefly, before it can raster behind the light.
+  await expect(train.locator('.wisp')).toHaveCount(0);
+  await expect(train.locator('.gold-flight .afterglow')).toBeVisible();
   await expect(page.locator('[data-train][inert]')).toHaveCount(1);
-  await expect(page.locator('#train-dialog')).toHaveCSS('opacity', '0.004');
-  await expect(page.locator('#train-dialog')).toHaveCSS('pointer-events', 'none');
-  // The bound still hides incomplete surfaces if the light finishes first.
+  await expect(train).toHaveCSS('opacity', '0.004');
+  await expect(train).toHaveCSS('pointer-events', 'none');
+  // Skip the waiting light without dismissing the dialog. The unfinished
+  // canvas must remain mounted and hidden until Escape discards it.
+  await page.keyboard.press('ArrowRight');
+  await expect(train.locator('.gold-flight')).toHaveCount(0);
+  await expect(train.locator('[data-train][inert] .train-field')).toHaveCSS(
+    'visibility',
+    'hidden',
+  );
   await expect(page.locator('.train-field')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-train]')).toHaveCount(0);

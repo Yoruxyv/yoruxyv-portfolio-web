@@ -102,7 +102,7 @@ function foreground(ctx: AudioContext, button: HTMLElement) {
     paintVoice(id, ink);
     if (ink.last) show(ink.last);
   }
-  return { play, stop };
+  return { play, stop, noise };
 }
 
 function remembered() {
@@ -303,6 +303,7 @@ export async function toggle(lifetime: AbortSignal, restore: boolean) {
     };
     player = foreground(ctx, button);
     saveSound(true);
+    control.instrument = { ctx, palette, noise: player.noise, signal };
     install(control);
     button.ariaPressed = 'true';
     import('./music')

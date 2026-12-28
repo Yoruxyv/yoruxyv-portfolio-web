@@ -226,6 +226,7 @@ function checkImports(report: Report, scripts: Set<string>, files: Ownership['fi
     'wind:wind-audio',
     'sound:environment',
     'soundscape:music',
+    'keepsake:chimes',
   ]);
   const isEntry = (path: string) => report.routes.every((r) => r.entry.includes(path));
   for (const module of report.modules) {
@@ -336,6 +337,10 @@ function ownership(
   const soundscape = one(paths, /^_astro\/soundscape\.[\w-]{8}\.js$/);
   assign(soundscape, 'soundscape');
   assign(one(paths, /^_astro\/kitten\.[\w-]{8}\.wav$/), 'soundscape');
+  const keepsake = one(paths, /^_astro\/keepsake\.[\w-]{8}\.js$/);
+  assign(keepsake, 'keepsake');
+  assign(one(paths, /^_astro\/gathering\.[\w-]{8}\.css$/), 'keepsake');
+  assign(one(paths, /^_astro\/chimes\.[\w-]{8}\.js$/), 'chimes');
   const colophon = one(paths, /^_astro\/colophon\.[\w-]{8}\.js$/);
   assign(colophon, 'colophon');
   const stage = one(paths, /^_astro\/stage\.[\w-]{8}\.js$/);
@@ -343,6 +348,7 @@ function ownership(
   const scripts = new Set([
     stage,
     colophon,
+    keepsake,
     soundscape,
     common,
     encounters,
@@ -566,7 +572,7 @@ export function inspectPerformance(
   if (!sky) throw new Error('Missing lower-sky encounters');
   issues.push(...encounterIssues(sky.total));
   const startup = startupCosts(report);
-  const activations = [...experiences, 'colophon'].map((name) => {
+  const activations = [...experiences, 'colophon', 'keepsake', 'chimes'].map((name) => {
     const owner = distribution.find((item) => item.owner === name);
     if (!owner) throw new Error('Missing ' + name + ' distribution');
     issues.push(...budgetIssues(name === experiences[0] ? startup : [], owner));

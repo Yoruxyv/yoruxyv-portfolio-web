@@ -446,26 +446,65 @@ test('bad scene integrity, retry and dismissal during loading do not retain a st
   const retry = page.locator('#train-dialog [data-retry]');
   await expect(retry).toBeFocused();
   await expect(page.locator('[data-train]')).toHaveCount(0);
-  let release = () => {};
-  const pending = new Promise<void>((done) => {
-    release = done;
-  });
+  const held = Promise.withResolvers<undefined>();
   await page.route(
     scene,
     async (r) => {
-      await pending;
+      await held.promise;
       await r.continue();
     },
     { times: 1 },
   );
-  const request = page.waitForRequest(scene);
-  await retry.click();
-  await request;
-  await page.keyboard.press('Escape');
-  await expect(page.locator(opener)).toBeFocused();
-  release();
+  try {
+    const request = page.waitForRequest(scene);
+    await retry.click();
+    await request;
+    await page.keyboard.press('Escape');
+    await expect(page.locator(opener)).toBeFocused();
+  } finally {
+    held.resolve(undefined);
+  }
   await board(page);
   await expect(page.locator('[data-train]')).toHaveCount(1);
+});
+
+test('a dismissed loading scene restores lost focus but respects a newer target', async ({
+  page,
+}) => {
+  const held = Promise.withResolvers<undefined>();
+  await page.route('**/train.*.txt', async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto('./');
+    const trigger = page.locator(opener);
+    for (const moveFocus of [false, true]) {
+      await trigger.press('Enter');
+      await expect(page.locator('#train-progress')).toHaveText(/\S/);
+      await trigger.evaluate(async (button, move) => {
+        const dialog = document.querySelector<HTMLDialogElement>('#train-dialog');
+        if (!dialog?.open) throw Error('Expected an open Train dialog');
+        const closed = new Promise<void>((resolve) => {
+          dialog.addEventListener(
+            'close',
+            () => {
+              resolve();
+            },
+            { once: true },
+          );
+        });
+        dialog.close();
+        // Reproduce WebKit losing native focus before the queued close event.
+        button.blur();
+        if (move) document.getElementById('listen')?.focus();
+        await closed;
+      }, moveFocus);
+      await expect(moveFocus ? page.locator('#listen') : trigger).toBeFocused();
+    }
+  } finally {
+    held.resolve(undefined);
+  }
 });
 
 test('failed rail, changing weather, interruption and shared mute stay isolated from Wind', async ({
