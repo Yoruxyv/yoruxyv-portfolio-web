@@ -1,5 +1,10 @@
 {
   "atlasTitle": "Celestial Atlas",
+  "atlasUntil": "Until the",
+  "atlasLastLight": "Last Light",
+  "atlasComplete": "You found every little thing the night was keeping.",
+  "atlasDiscovery": "New memory discovered",
+  "atlasDismiss": "Dismiss memory",
   "atlasLoading": "Turning the cover…",
   "atlasError": "The book couldn’t open.",
   "atlasRetry": "Try again",

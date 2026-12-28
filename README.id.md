@@ -136,7 +136,7 @@ Gulir ke bagian proyek, dan langit ikut turun bersamamu. Kadang sebuah planet me
   </picture>
 </p>
 
-Atlas menyimpan catatan temuanmu di peramban ini, termasuk yang kamu jumpai di bawah lukisan.
+Atlas menyimpan catatan temuanmu di peramban ini, termasuk yang kamu jumpai di bawah lukisan. Setiap kali kamu menemukan kenangan baru, cahaya keemasan membentuk ilustrasi kecil di atas judulnya. Jika kamu masih berada di dalam sebuah jendela, ilustrasinya baru muncul setelah kamu keluar. Nyalakan suara untuk mendengar denting lonceng kaca _Celestial Memory_. Ada satu kejutan lagi setelah kamu menemukan keempat belas kenangan.
 
 ## Suara Malam
 

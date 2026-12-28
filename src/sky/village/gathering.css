@@ -1,0 +1,281 @@
+/* Copyright (c) 2026 Hans Valerie (Yoruxyv)
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Original implementation only. See docs/licensing.md for exclusions.
+ * Phase 9D study, 28 December 2026.
+ */
+.sky-leaf {
+  --side: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  position: fixed;
+  z-index: 19;
+  inset: max(var(--lane, 108px), env(safe-area-inset-top) + 8px) var(--side) auto;
+  margin: auto;
+  width: min(390px, 100% - 2 * var(--side));
+  pointer-events: none;
+  color: #fff6df;
+  text-align: center;
+  text-shadow:
+    0 1px 4px #040b1a,
+    0 1px 12px #02061e;
+}
+.sky-leaf > div {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 9px;
+  padding: 0 34px 13px;
+}
+.sky-leaf > div::before {
+  content: '';
+  position: absolute;
+  inset: -24px 0 -20px;
+  background: radial-gradient(
+    ellipse 53% 56% at center,
+    #08152cfa,
+    #091734f5 49%,
+    #08152cd1 68%,
+    transparent 99%
+  );
+  z-index: -1;
+}
+.sky-leaf span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 70px;
+  aspect-ratio: 1;
+  background: radial-gradient(circle, #513d21aa, #fdd38112 66%, transparent 69%);
+  color: #ffe6a5;
+}
+.sky-leaf span::before {
+  content: '';
+  position: absolute;
+  inset: 40% -47px;
+  border: 1px solid #ffdf99cc;
+  border-radius: 50%;
+  transform: rotate(-10deg);
+}
+.sky-leaf span::after {
+  content: '✦';
+  position: absolute;
+  top: 24%;
+  right: -39px;
+  font: 18px/1 var(--serif);
+  color: #ffe4a2;
+  text-shadow:
+    -138px 23px #fdd592,
+    -112px -11px 1px #ffdc98,
+    11px 21px 1px #f7c780,
+    -9px 2px 9px gold;
+}
+.sky-leaf span svg {
+  width: 96%;
+  height: auto;
+}
+.sky-leaf small {
+  display: block;
+  color: #f5deb0;
+  font:
+    600 10px/1.4 Manrope,
+    sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.sky-leaf strong {
+  display: block;
+  margin-block: 4px 6px;
+  font: normal 27px/1.09 var(--serif);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.sky-leaf:lang(zh-Hans) i,
+.sky-leaf:lang(zh-Hans) footer {
+  font-style: normal;
+}
+.sky-leaf footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font: italic 14px/1.25 var(--serif);
+  color: var(--gold-accent);
+}
+.sky-leaf footer svg {
+  width: 16px;
+  height: 13px;
+}
+.sky-leaf footer::before,
+.sky-leaf footer::after {
+  content: '';
+  width: min(54px, 12vw);
+  height: 1px;
+  background: linear-gradient(90deg, #cda971a8, transparent);
+}
+.sky-leaf footer::before {
+  transform: scaleX(-1);
+}
+/* Fourteen points of light encircle the opened book. */
+.sky-leaf.complete > div::before {
+  background:
+    radial-gradient(ellipse 47% 50% at 50% 31%, #cf862332, transparent),
+    radial-gradient(ellipse 53% 56%, #0e1930 39%, #101932ee 64%, transparent),
+    radial-gradient(ellipse 49% 31% at 50% 76%, #071329f5 52%, transparent);
+}
+.sky-leaf.complete span {
+  color: #fff1b6;
+  background: radial-gradient(circle, #ffc95887, #c9762630 56%, transparent 69%);
+}
+.sky-leaf.complete circle {
+  stroke-width: 2.35;
+  stroke-dasharray: 0.1 13.364;
+}
+.sky-leaf.complete strong {
+  color: #ffe39c;
+  text-shadow:
+    0 1px 4px #150f01,
+    0 0 15px #ffc04e54;
+}
+.sky-leaf.complete footer {
+  display: block;
+  margin-inline: auto;
+  max-width: 30ch;
+  text-wrap: balance;
+  color: #fff2d6;
+  font-size: 16px;
+  line-height: 1.24;
+}
+.sky-leaf.complete footer svg,
+.sky-leaf.complete footer::before,
+.sky-leaf.complete footer::after {
+  display: none;
+}
+.sky-leaf button {
+  pointer-events: auto;
+  position: absolute;
+  top: 34%;
+  right: 5%;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: radial-gradient(#08182fe6, transparent 70%);
+  font: 20px/1 var(--serif);
+  color: #f5deb0;
+  text-shadow: 0 1px 3px #060918;
+  outline-offset: -7px;
+}
+.sky-leaf button:hover {
+  color: white;
+}
+.sky-leaf.fading button {
+  pointer-events: none;
+}
+@media (max-width: 520px) {
+  .sky-leaf {
+    --side: max(min(62px, 18vw), env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  .sky-leaf > div {
+    padding: 0 8px 8px;
+  }
+  .sky-leaf > div::before {
+    border-radius: 50%;
+    box-shadow: 0 0 22px 17px #07132ba6;
+    background: radial-gradient(
+      ellipse,
+      #08152cfa 10%,
+      #091734f5 52%,
+      #08152cc7 72%,
+      #07132b80
+    );
+  }
+}
+@media (max-width: 520px), (max-height: 500px) {
+  .sky-leaf span {
+    width: 54px;
+  }
+  .sky-leaf strong {
+    font-size: 21px;
+  }
+  .sky-leaf small {
+    letter-spacing: 0.08em;
+  }
+  .sky-leaf button {
+    right: 0;
+    top: 3%;
+  }
+}
+@media (max-width: 360px), (max-height: 320px) {
+  .sky-leaf > div {
+    gap: 5px;
+    padding: 0 5px 4px;
+  }
+  .sky-leaf span {
+    width: 46px;
+  }
+  .sky-leaf strong {
+    font-size: 19px;
+  }
+  .sky-leaf span::before {
+    inset-inline: -27px;
+  }
+  .sky-leaf span::after {
+    right: -23px;
+    top: 14%;
+    text-shadow:
+      -90px 16px #fdd592,
+      -77px -6px #ffdc98,
+      6px 19px #f7c780;
+  }
+  .sky-leaf button {
+    top: 0;
+  }
+  .sky-leaf footer::after,
+  .sky-leaf footer::before {
+    width: 6vw;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  body:not(.motion-off) .sky-leaf {
+    animation: memory-arrive 0.55s cubic-bezier(0.16, 0.67, 0.24, 1) both;
+  }
+  body:not(.motion-off) .sky-leaf span {
+    animation: memory-gather 0.68s cubic-bezier(0.24, 0.75, 0.32, 1) backwards;
+  }
+  body:not(.motion-off) .sky-leaf section {
+    animation: memory-ink 0.6s 0.32s backwards;
+  }
+  body:not(.motion-off) .sky-leaf.fading {
+    animation: memory-leave 0.35s both;
+  }
+}
+@keyframes memory-gather {
+  from {
+    opacity: 0;
+    transform: scale(0.1) rotate(-44deg);
+  }
+}
+@keyframes memory-ink {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes memory-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-9px);
+  }
+}
+@keyframes memory-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+@media (forced-colors: active) {
+  .sky-leaf > div {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+  .sky-leaf button {
+    color: ButtonText;
+  }
+}

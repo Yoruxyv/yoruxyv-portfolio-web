@@ -122,6 +122,11 @@ function checkReachable(
 }
 
 function clientViolation(edge: Edge, from: string) {
+  if (
+    from === 'src/sky/village/keepsake.ts' &&
+    edge.to === 'src/sky/village/gathering.css'
+  )
+    return;
   if (from === 'src/sky/entrance/stage.ts' && edge.to === 'src/sky/entrance/stage.css')
     return;
   if (!edge.authored && edge.to !== 'astro:env/client')
@@ -180,6 +185,8 @@ const skyOwners = new Set([
 const loader = 'experience/experience-loader.ts';
 const deferred = new Map<string, string>([
   ...scenes.map((name) => [name + '/' + name + '.ts', loader] as const),
+  ['village/keepsake.ts', 'village/village.ts'],
+  ['audio/chimes.ts', 'village/keepsake.ts'],
   ['entrance/stage.ts', 'entrance/gate.ts'],
   ['experience/experience.ts', loader],
   ['audio/sound.ts', loader],

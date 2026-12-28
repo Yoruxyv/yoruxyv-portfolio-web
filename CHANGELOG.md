@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased](https://github.com/Yoruxyv/yoruxyv-portfolio-web/compare/v1.0.0...HEAD)
 
+### Added
+
+- The Celestial Atlas celebrates newly discovered memories with localized illustrations and optional chimes. Finding all fourteen reveals a golden ending. Existing saved memories carry over.
+
 ## [1.0.0](https://github.com/Yoruxyv/yoruxyv-portfolio-web/releases/tag/v1.0.0) - 2026-12-16
 
 First stable release of A Living Starry Night.

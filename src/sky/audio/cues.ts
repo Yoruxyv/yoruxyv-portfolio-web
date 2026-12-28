@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import type { palette } from './timbre';
 import type { Discovery } from '@/sky/night/night-field';
 import { byId } from '@/shared/by-id';
 
@@ -14,10 +15,17 @@ export type Moment =
   | 'release'
   | 'kitten'
   | 'koi';
-export type Player = (
+// Available only after a trusted gesture opened the shared device.
+export interface Instrument {
+  ctx: AudioContext;
+  palette: typeof palette;
+  noise: AudioBuffer;
+  signal: AbortSignal;
+}
+export type Player = ((
   moment: Moment | 'ambient' | 'mute' | 'stop',
   visit?: AbortSignal,
-) => void;
+) => void) & { instrument?: Instrument };
 
 export let cue: Player | undefined;
 export const listen = byId('listen');

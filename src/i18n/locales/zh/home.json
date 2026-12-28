@@ -1,5 +1,10 @@
 {
   "atlasTitle": "星空图鉴",
+  "atlasUntil": "直到",
+  "atlasLastLight": "最后一缕光",
+  "atlasComplete": "你找到了夜色珍藏的每一个小秘密。",
+  "atlasDiscovery": "发现新记忆",
+  "atlasDismiss": "关闭提示",
   "atlasLoading": "正在翻开封面…",
   "atlasError": "无法打开图鉴。",
   "atlasRetry": "重试",

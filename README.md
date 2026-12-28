@@ -136,7 +136,7 @@ Scroll down to the projects and the sky comes with you. Sometimes a planet drift
   </picture>
 </p>
 
-The Atlas keeps a record of your discoveries in this browser, including the ones you make below the painting.
+The Atlas keeps a record of your discoveries in this browser, including the ones you make below the painting. When you find a new memory, a little gold illustration gathers above its title. If you’re inside a window, it waits until you leave. Turn on sound to hear the glass bells of _Celestial Memory_. There’s one more surprise when you find all fourteen.
 
 ## Sound of the Night
 

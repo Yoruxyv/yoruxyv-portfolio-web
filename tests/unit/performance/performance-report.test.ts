@@ -544,6 +544,8 @@ it.each([
   ['atlas', 5120],
   ['nursery', 5120],
   ['colophon', 5120],
+  ['keepsake', 5120],
+  ['chimes', 5120],
   ['unknown', 5120],
 ] as const)('limits %s to its own compressed JS allowance', (owner, limit) => {
   const { distribution } = performanceAccounting(approved, chunks, ownership);

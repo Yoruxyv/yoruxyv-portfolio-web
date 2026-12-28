@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { afterEach, expect, it, vi } from 'vitest';
-import { progress, remember, fallback, write } from '@/sky/core/memories';
+import { discovery, progress, remember, fallback, write } from '@/sky/core/memories';
 
 const key = 'hans-valerie:atlas:v1';
 
@@ -21,6 +21,7 @@ function store(initial = '') {
 }
 
 afterEach(() => {
+  delete discovery.show;
   vi.unstubAllGlobals();
 });
 
@@ -34,6 +35,43 @@ it('ignores malformed state and keeps unread and read discoveries idempotent', (
   remember(0);
   expect(setItem).toHaveBeenCalledTimes(2);
   expect(data.get(key)).toBe('2000000000000000');
+});
+
+it('publishes only local absent-to-unread changes after writing the slot', () => {
+  store('120000000000002a');
+  const shown: string[] = [];
+  discovery.show = (slot) => shown.push(`${slot}-${progress()[slot]}`);
+  remember(0);
+  remember(1);
+  remember(2);
+  remember(2);
+  remember(13);
+  write('122000000000012a');
+  write();
+  remember(2);
+  expect(shown).toEqual(['2-1', '13-1', '2-1']);
+});
+
+it('publishes the immutable unlock behind the fourteenth slot only once per collection', () => {
+  const { data } = store('022220222222223f');
+  const show = vi.fn();
+  discovery.show = show;
+  remember(0);
+  remember(5);
+  remember(5);
+  remember(3);
+  expect(show.mock.calls).toEqual([
+    [0, '122220222222223f'],
+    [5, '122221222222223f'],
+  ]);
+  expect([...data]).toEqual([[key, '122221222222223f']]);
+  write('222222222222223f');
+  remember(5);
+  expect(show).toHaveBeenCalledTimes(2);
+  write();
+  write('1111111111111000');
+  remember(13);
+  expect(show).toHaveBeenLastCalledWith(13, '1111111111111100');
 });
 
 it('merges the latest stored progress and resets only this version', () => {
