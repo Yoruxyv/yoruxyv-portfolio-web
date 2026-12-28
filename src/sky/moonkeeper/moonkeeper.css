@@ -236,6 +236,46 @@
    start with landing, however long the fish has been swimming. */
 #moonkeeper-dialog .gold-flight {
   --shore: min(17vh, 168px);
+  /* Both waves use this profile, from the faint halo to the bright rim.
+     Deliver the ink once with the lake instead of in every page. */
+  & .ripples ellipse {
+    &:nth-child(1) {
+      stroke-width: 25;
+      stroke: #ffc26501;
+    }
+    &:nth-child(2) {
+      stroke-width: 21;
+      stroke: #ffc26502;
+    }
+    &:nth-child(3) {
+      stroke-width: 17;
+      stroke: #ffc26504;
+    }
+    &:nth-child(4) {
+      stroke-width: 13;
+      stroke: #ffc26508;
+    }
+    &:nth-child(5) {
+      stroke-width: 10;
+      stroke: #ffc2650c;
+    }
+    &:nth-child(6) {
+      stroke-width: 7;
+      stroke: #ffc2650f;
+    }
+    &:nth-child(7) {
+      stroke-width: 5;
+      stroke: #ffc26510;
+    }
+    &:nth-child(8) {
+      stroke-width: 3;
+      stroke: #ffc26512;
+    }
+    &:nth-child(9) {
+      stroke-width: 1;
+      stroke: #ffe9ab;
+    }
+  }
   & .swim {
     animation: koi-lake-drift 1.9s calc(1090ms - var(--ink-lag, 0ms)) ease-in-out both
       infinite;

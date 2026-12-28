@@ -4,19 +4,8 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 // Cinematic arrivals, 28 December 2026.
 
-// Stroke width and ink from the faint edge of the glow to the bright rim.
-// Both waves use the same profile with independent expansion clocks.
-const ripple = [
-  [25, '#ffc26501'],
-  [21, '#ffc26502'],
-  [17, '#ffc26504'],
-  [13, '#ffc26508'],
-  [10, '#ffc2650c'],
-  [7, '#ffc2650f'],
-  [5, '#ffc26510'],
-  [3, '#ffc26512'],
-  [1, '#ffe9ab'],
-] as const;
+// The two waves share the nine strokes defined in moonkeeper.css.
+const ripple = Array.from({ length: 9 });
 ---
 
 <svg
@@ -42,8 +31,8 @@ const ripple = [
 <svg width="0" height="0" viewBox="-116 -36 232 72" class="ripples" fill="none">
   {[0, 1].map(() => (
     <g>
-      {ripple.map(([width, ink]) => (
-        <ellipse rx="97.1" ry="17.76" stroke-width={width} stroke={ink} />
+      {ripple.map(() => (
+        <ellipse rx="97.1" ry="17.76" />
       ))}
     </g>
   ))}

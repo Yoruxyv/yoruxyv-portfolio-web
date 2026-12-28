@@ -570,7 +570,16 @@
 
 /* The first flight reads the selected paths once, including on WebKit. */
 #visitor-dialog .gold-flight {
-  & .silk g path {
+  & .fanning path {
+    --curve: 'M0 0Q23 -10 24 9Q21 17 16 17Q12 19 17 29Q5 26 3 12Z';
+    & + path {
+      --curve: 'M1 3C5 -17 26 -26 39 -24C39 -17 35 -9 30 -5Q31 0 26 2Q23 9 15 7Z';
+    }
+    & + path + path {
+      --curve: 'M2 2Q24 -15 38 -23M7 -2L30 -5M4 3Q15 6 16 16M13 -14Q26 -11 25 3';
+    }
+  }
+  & .silk > g > path {
     --curve: 'M0 -9Q-3 -22 -13 -24M0 -9Q3 -22 13 -24';
   }
   & .silk > path {

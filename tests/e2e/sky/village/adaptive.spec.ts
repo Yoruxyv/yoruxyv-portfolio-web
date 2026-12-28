@@ -135,6 +135,26 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
             );
           }),
         ).toBe(true);
+        if (name === 'moonkeeper') {
+          const strokes = ink.locator('.ripples ellipse');
+          await expect(strokes).toHaveCount(18);
+          expect(
+            await strokes.evaluateAll((rings) =>
+              rings.every((ring) => getComputedStyle(ring).stroke !== 'none'),
+            ),
+          ).toBe(true);
+        }
+        if (name === 'visitor') {
+          const wings = figure.locator('.fanning g');
+          await expect(wings).toHaveCount(2);
+          const curves = await wings.evaluateAll((groups) =>
+            groups.map((group) =>
+              [...group.querySelectorAll('path')].map((path) => path.getAttribute('d')),
+            ),
+          );
+          expect(new Set(curves[0]).size).toBe(3);
+          expect(curves[1]).toEqual(curves[0]);
+        }
         if (name === 'nursery') {
           const rings = figure.locator('.orbit');
           await expect(rings).toHaveCount(2);
