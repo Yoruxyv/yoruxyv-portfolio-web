@@ -216,7 +216,7 @@ for (const [density, elapsed] of [
       );
       await expect(scene.locator('.visitor-field')).toHaveCSS(
         'animation-delay',
-        paced ? '0.69s' : '0.562s',
+        paced ? '0.833s' : '0.562s',
       );
       await page.keyboard.press('ArrowRight');
       await expect(dialog.locator('.gold-flight')).toHaveCount(0);

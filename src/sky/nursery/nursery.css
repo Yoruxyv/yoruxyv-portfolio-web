@@ -223,7 +223,8 @@ body:not(.motion-off) [data-creation] .nursery-shape,
 [data-creation] .core {
   animation: breathe var(--period, 4.8s) ease-in-out infinite var(--elapsed, 0s);
 }
-.nursery-dialog:is([data-paused], :not([open])) * {
+/* Pause the scene under the flight, keeping the entering star on its own clock. */
+.nursery-dialog:is([data-paused], :not([open])) :is(.nursery-scene, .nursery-scene *) {
   animation-play-state: paused !important;
 }
 [data-creation='blue'] {
@@ -353,4 +354,111 @@ img.nursery-depth {
 .nursery-dialog.boarding:not(.landing) .nursery-depth[data-pending],
 img.nursery-depth + svg.nursery-depth {
   display: var(--flight-unmeasured, revert);
+}
+
+/* Cinematic arrivals, 28 December 2026. First journey only. */
+/* An accretion disc gathers around a pulsing pin of light. */
+#nursery-dialog .gold-flight {
+  & .cloud {
+    animation: seed-condense 372ms calc(1030ms - var(--ink-lag, 0ms))
+      cubic-bezier(0.17, 0.64, 0.38, 1) both;
+  }
+  & .nova {
+    animation: seed-first-pulse 0.62s calc(1100ms - var(--ink-lag, 0ms)) ease-in-out
+      alternate infinite;
+  }
+  /* Keep the two soft halos. Draw their edges in the star's own viewBox
+     to avoid rasterizing multicolored dotted borders during the crossing. */
+  & .orbit {
+    fill: none;
+    stroke: #ffcd7980;
+  }
+  & .orbit path + path {
+    stroke: #ffe29c;
+    stroke-width: 2;
+  }
+  & .orbit:last-child {
+    stroke-dasharray: 0 2;
+    stroke-linecap: round;
+    & path + path {
+      stroke-dasharray: 0 4;
+    }
+  }
+  & .farewell::before,
+  & .farewell::after {
+    position: absolute;
+    content: '';
+    inset: 36% 9%;
+    border-radius: 50%;
+    box-shadow: 0 1px 11px #ffc4708a;
+  }
+  & .farewell::after {
+    inset: 39% 14%;
+  }
+  & .orbit,
+  & .farewell::before,
+  & .farewell::after {
+    transform: rotate(-18deg);
+  }
+  & .orbit:last-child,
+  & .farewell::after {
+    animation: seed-stardisc 1.8s calc(1170ms - var(--ink-lag, 0ms)) ease-in-out
+      infinite alternate;
+  }
+}
+#nursery-dialog.landing .farewell {
+  animation: seed-spill 340ms ease-out both;
+}
+@keyframes seed-condense {
+  from {
+    transform: rotate(-65deg) scale(2);
+  }
+}
+@keyframes seed-first-pulse {
+  from {
+    transform: scale(0.58) rotate(-6deg);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(1.12) rotate(8deg);
+  }
+}
+@keyframes seed-stardisc {
+  to {
+    transform: rotate(-29deg) scale(0.81, 1.28);
+  }
+}
+@keyframes seed-spill {
+  22% {
+    transform: scale(0.74);
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(2.16);
+    opacity: 0;
+  }
+}
+
+/* The first flight reads the selected paths once, including on WebKit. */
+#nursery-dialog .gold-flight {
+  & .orbit:first-child path {
+    --curve: 'M-89 8A94.6 23.86 0 1 1 89 8';
+    & + path {
+      --curve: 'M-89 8A94.1 23.36 0 0 0 89 8';
+    }
+  }
+  & .orbit:last-child path {
+    --curve: 'M-73 -9A83 18.64 0 0 0 -78 6.5M73 -9A83 18.64 0 0 1 78 6.5';
+    & + path {
+      --curve: 'M-78 6.5A82.52 18.14 0 0 0 78 6.5';
+    }
+  }
+  & .cloud path {
+    --curve: 'M-8 9Q-32 -16 42 -28Q-36 -22 -8 9M9 -9Q35 16 -42 28Q38 21 9 -9';
+  }
+  & .nova {
+    --curve: 'M0 -61Q2 -7 6 -10L20 -21L10 -5Q8 -2 68 0Q8 2 10 5L20 21L5 10Q2 8 0 61Q-2 8 -5 10L-20 21L-10 5Q-8 2 -68 0Q-8 -2 -10 -5L-20 -21L-5 -10Q-2 -8 0 -61';
+  }
 }

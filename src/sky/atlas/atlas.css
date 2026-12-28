@@ -519,3 +519,73 @@
     animation: none !important;
   }
 }
+
+/* Cinematic arrivals, 28 December 2026. First journey only. */
+/* Trace the dots, open a miniature folio, then leave the real cover to the reader. */
+#atlas-dialog .gold-flight {
+  & .trace {
+    stroke-dasharray: 1;
+    animation: ink-connect 244ms calc(1080ms - var(--ink-lag, 0ms)) linear both;
+  }
+  & .pages {
+    animation: ink-leaves 242ms calc(1190ms - var(--ink-lag, 0ms)) ease-out both;
+  }
+  & .bird {
+    animation: ink-gild 0.95s calc(1270ms - var(--ink-lag, 0ms)) ease-out alternate
+      infinite both;
+  }
+}
+#atlas-dialog.landing .farewell {
+  animation: ink-bind-star 345ms ease-in both;
+}
+@keyframes ink-connect {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ink-leaves {
+  from {
+    transform: scaleX(0.04);
+    opacity: 0;
+  }
+}
+@keyframes ink-gild {
+  from {
+    opacity: 0.25;
+  }
+  18%,
+  to {
+    opacity: 0.94;
+  }
+}
+@keyframes ink-bind-star {
+  40% {
+    transform: translateY(-10px) scale(1.09);
+  }
+  to {
+    transform: translateY(-13vh) scale(0.32);
+    opacity: 0;
+  }
+}
+
+/* The first flight reads the selected paths once, including on WebKit. */
+#atlas-dialog .gold-flight {
+  & .pages path:first-child {
+    --curve: 'M0 -32Q-36 -52 -77 -38V39Q-32 25 0 46Q39 26 77 39V-38Q33 -52 0 -32V46';
+  }
+  & .pages path + path {
+    --curve: 'M-84 -33V46Q-30 34 0 51Q31 34 84 46V-33';
+  }
+  & .trace {
+    --curve: 'M-55 -20L-9 -6L46 -29L31 -4L10 4L2 24L-5 10L-25 14L-55 -20';
+  }
+  & .bird {
+    --curve: 'M-55 -20L-9 -6L46 -29Q36 -4 10 4L2 24L-5 10L-25 14L-12 3Q-33 1 -55 -20';
+  }
+  & .tern path:last-child {
+    --curve: 'M-55 -20h.1M-9 -6h.1M46 -29h.1M31 -4h.1M10 4h.1M2 24h.1M-5 10h.1M-25 14h.1';
+  }
+}

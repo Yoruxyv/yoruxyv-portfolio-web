@@ -498,11 +498,11 @@ function expectTechnologyLabels(page: string, id: string, names: string[]) {
       expect(attr(mark, 'class')).toBe('project-tech-brand-mark');
       expect(attr(mark, 'aria-hidden')).toBe('true');
       const encoded = attr(mark, 'style')?.match(
-        /data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/,
+        /url\("data:image\/svg\+xml,([^"]+)"\)/,
       )?.[1];
       if (!encoded) throw new Error('Expected an embedded official SVG.');
       expect(
-        createHash('sha256').update(Buffer.from(encoded, 'base64')).digest('hex'),
+        createHash('sha256').update(decodeURIComponent(encoded)).digest('hex'),
       ).toBe(brand.sha256);
       continue;
     }

@@ -2,6 +2,8 @@
 
 First Light wakes the village on the first eligible visit. The 3.64-second entrance is a deliberate cost even when the visitor never opens a window. Count it when measuring access to a scene. Returning visitors can go straight to the page while eligible desktops prepare some graphics in the background. The [Phase 6 comparison](#phase-6-covered-painting) explains which cold-start pause improved and which one remains.
 
+The [golden fairy arrivals](cinematic-arrivals.md) cover the six first-opening transformations after selecting a window. The entrance and the shorter cue on a return visit have separate clocks.
+
 ## Seven days from playback
 
 [Page startup](../../src/browser/start.ts) invokes [the gate](../../src/sky/entrance/gate.ts) from the existing external entry. The static homepage remains usable without JavaScript. The existing `sessionStorage` key `first-light.entered` consumes this tab’s opportunity on navigation. Reload, history, fragments, restored scroll, a hidden document, motion and accessibility preferences, existing focus and unsupported capabilities keep their original protections. A bypass in this tab does not start a week. An opener may copy session storage.

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { Buffer } from 'node:buffer';
 import TechnologyIcon from './TechnologyIcon.astro';
 import dartKnockout from './brands/dart-knockout.svg?raw';
 import flutterWhite from './brands/flutter-white.svg?raw';
@@ -13,6 +12,11 @@ const { t } = pageLanguage(Astro.url.pathname, import.meta.env.BASE_URL);
 interface Props {
   technologies: readonly string[];
 }
+
+// Escape URL and CSS string delimiters without expanding the complete
+// official artwork to base64. Decoding must recover the approved bytes.
+const embedded = (svg: string) =>
+  'data:image/svg+xml,' + svg.replace(/["%#<>\\\t\n\r]/g, encodeURIComponent);
 
 const brands = new Map([
   ['dart', { name: 'Dart', label: 'Dart™ SDK', svg: dartKnockout }],
@@ -36,7 +40,7 @@ const notices = labels.flatMap(({ brand }) =>
           class="project-tech-brand-mark"
           aria-hidden="true"
           style={{
-            backgroundImage: `url("data:image/svg+xml;base64,${Buffer.from(brand.svg).toString('base64')}")`,
+            backgroundImage: `url("${embedded(brand.svg)}")`,
           }}
         />
       ) : (

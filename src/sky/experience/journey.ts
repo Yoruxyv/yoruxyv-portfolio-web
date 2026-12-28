@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { listeners, onAbort } from '@/shared/listen';
+// Cinematic arrivals, 28 December 2026.
+import { listeners } from '@/shared/listen';
 
 const duration = 1460;
 const { abs, cos, hypot, max, min, sin } = Math;
@@ -173,7 +174,12 @@ function light(layer: HTMLElement, x: number, y: number) {
     const node = document.createElement('i');
     node.className = name;
     layer.append(node);
-    return node.animate(frames, { duration, fill: 'both' });
+    const flight = node.animate(frames, { duration, fill: 'both' });
+    // A slow response can outlive these lights. Only the drawing keeps playing.
+    flight.onfinish = () => {
+      node.remove();
+    };
+    return flight;
   }
   animate('kindle', [
     pose(0, x, y, 0.28, 0),
@@ -202,13 +208,13 @@ function light(layer: HTMLElement, x: number, y: number) {
             pose(trail + 290, tx + 16 * a, ty + 22 + 7 * b, 0, 0, 60),
           ];
     animate('spark', [
-      pose(start, x, y, 0, 0),
+      pose(start, x + r * a, y + r * b, 0, 0),
       pose(start + 118, x + 13 * a, y + 10 * b - 7, scale, 0.95),
-      pose(start + 350, x + r * a * 0.72, y + r * b * 0.5 - 33, 0.2, 0),
+      pose(start + 272, x, y - 17, 0, 0),
       ...motes,
       pose(1160 + i * 10, w, h, 0, 0),
       pose(1300 + i * 5, w + r * a * 0.63, h + r * b * 0.52, scale * 1.18, 1, 26),
-      pose(duration, w + r * a * 1.48, h + r * b * 1.18 - 8, 0, 0, 68),
+      pose(duration, w + r * a * 1.48, h + r * b * 1.18 - 33, 0, 0, 68),
     ]);
   }
   animate('bloom', [
@@ -223,8 +229,8 @@ function light(layer: HTMLElement, x: number, y: number) {
 }
 
 /** A first pointer visit owns a temporary top-layer light and a bounded reveal.
- * The modal remains the focus owner. A slow request falls through to the
- * existing status and retry behavior once the light has dispersed. */
+ * The modal remains the focus owner. Six painted endings can wait for the loader.
+ * Its 8 s timeout still owns failure. The last timer also bounds the fade. */
 export function journey(
   dialog: HTMLDialogElement,
   button: HTMLButtonElement,
@@ -239,56 +245,58 @@ export function journey(
     document.body.classList.contains('motion-off')
   )
     return;
+  const { classList } = dialog;
   const layer = document.createElement('div');
-  if (typeof layer.showPopover !== 'function' || typeof layer.animate !== 'function')
-    return;
+  // The creation block below removes the layer on missing popover or animation support.
   // Compact hit targets move independently of the original painted pane.
   const { x, y, width, height } = button.getBoundingClientRect();
   const pane = getComputedStyle(button, '::before');
-  const left = parseFloat(pane.left),
-    top = parseFloat(pane.top);
+  const offset = (css: string, span: number) => {
+    const n = parseFloat(css);
+    return Number.isFinite(n) ? n : span / 2;
+  };
   layer.popover = 'manual';
   layer.className = 'gold-flight';
   layer.inert = true;
   layer.setAttribute('aria-hidden', 'true');
   dialog.append(layer);
+  // Overlap the last 100 ms of the original bloom with the scene reveal.
+  const arrival = 1360;
   let clock: Animation;
   try {
+    const ink = dialog.querySelector('.afterglow');
+    if (ink) layer.append(ink.cloneNode(true));
     layer.showPopover();
-    clock = light(
-      layer,
-      x + (Number.isFinite(left) ? left : width / 2),
-      y + (Number.isFinite(top) ? top : height / 2),
-    );
+    clock = light(layer, x + offset(pane.left, width), y + offset(pane.top, height));
   } catch {
     layer.remove();
     return;
   }
   dialog.dataset.windowFlight = 'journey';
-  dialog.classList.add('boarding');
+  classList.add('boarding');
   const owner = new AbortController();
   const on = listeners(owner.signal);
-  let ready = false,
-    falling = false,
-    finished = false;
-  let enter = 0;
+  // One signal from the aligned flight clock, one from the verified mount.
+  // The loader calls its continuation once while this visit still owns boarding.
+  let pending = 2;
+  const later = setTimeout;
+  let enter: ReturnType<typeof later> | undefined;
   function reveal() {
-    if (ready && falling && !finished) {
-      dialog.classList.add('landing');
-      enter = window.setTimeout(allow, 310);
+    pending--;
+    if (!pending) {
+      classList.add('landing');
+      clearTimeout(end);
+      end = later(done, 370);
+      enter = later(allow, 310);
     }
   }
   // WAAPI may start on a later frame than the click. Align the onset
   // to the actual star once, with a hard bound if its clock is suspended.
-  let land = window.setTimeout(() => {
-    const wait = min(64, 1130 - Number(clock.currentTime));
-    if (wait > 4) land = window.setTimeout(arrive, wait);
-    else arrive();
-  }, 1130);
-  function arrive() {
-    falling = true;
-    reveal();
-  }
+  let land = later(() => {
+    const wait = min(64, arrival - Number(clock.currentTime));
+    if (wait > 4) land = later(reveal, wait);
+    else reveal();
+  }, arrival);
   // Release interaction at the end of the crossfade even if animation
   // events are unavailable, suppressed or delivered late.
   let release!: () => void;
@@ -296,32 +304,31 @@ export function journey(
     release = resolve;
   });
   function allow() {
-    dialog.classList.remove('boarding');
+    classList.remove('boarding');
     release();
   }
 
-  const end = window.setTimeout(() => {
+  function done() {
     finish(false);
-  }, duration + 80);
+  }
+  let end = later(done, 8450);
   function finish(skip = true) {
-    if (finished) return;
-    finished = true;
+    if (owner.signal.aborted) return;
     clearTimeout(land);
     clearTimeout(enter);
     clearTimeout(end);
     owner.abort();
-    signal.removeEventListener('abort', skipFlight);
     layer.remove();
     allow();
     if (skip) {
-      dialog.classList.remove('landing');
-      dialog.removeAttribute('data-window-flight');
+      classList.remove('landing');
+      delete dialog.dataset.windowFlight;
     }
   }
   const skipFlight = () => {
     finish();
   };
-  onAbort(signal, skipFlight);
+  on(signal, 'abort', skipFlight);
   on(motion, 'change', skipFlight);
   on(window, 'resize', skipFlight);
   on(window, 'pagehide', skipFlight);
@@ -330,7 +337,6 @@ export function journey(
     if (e.key !== 'Escape') skipFlight();
   });
   return () => {
-    ready = true;
     reveal();
     return usable;
   };

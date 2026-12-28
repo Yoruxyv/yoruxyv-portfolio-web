@@ -70,7 +70,7 @@ for (const { id, card } of projectContent.projects.filter(
         if (!mark.icon) continue;
         const paint = approvedBrandMarks.has(name)
           ? {
-              brandImage: expect.stringMatching(/^url\("data:image\/svg\+xml;base64,/),
+              brandImage: expect.stringMatching(/^url\("data:image\/svg\+xml,%3C/),
               margin: '13px',
             }
           : { fill: mark.color };

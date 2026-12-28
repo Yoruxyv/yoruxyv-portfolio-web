@@ -589,12 +589,19 @@ test('a slow texture keeps the 1460 ms path and a warm return uses the 460 ms ho
     expect(travel.every((s) => s.opacity > 0.9)).toBe(true);
     expect(travel[1]?.phase).toBeCloseTo(643 / 1460, 4);
     await expect(page.locator('#wind-progress')).toHaveText(/\S/);
-    await expect(dialog.locator('.gold-flight')).toHaveCount(0);
-    await expect(dialog).toHaveCSS('opacity', '1');
+    const petals = dialog.locator('.gold-flight .afterglow');
+    await expect(petals).toHaveCSS('opacity', '1');
+    await expect(petals.locator('.air')).toBeVisible();
+    await expect(dialog).toHaveClass(/\bboarding\b/);
+    await expect(dialog).not.toHaveClass(/\blanding\b/);
+    await expect(dialog).toHaveCSS('opacity', '0.004');
     await expect(page.locator('#wind-progress')).toHaveText(/\S/);
     gate.resolve(undefined);
     await expect(page.locator('#wind-progress')).toBeEmpty();
-    await expect(dialog).not.toHaveClass(/\b(boarding|landing)\b/);
+    await expect(dialog).toHaveClass(/\blanding\b/);
+    await expect(dialog).not.toHaveClass(/\bboarding\b/);
+    await expect(dialog).toHaveCSS('opacity', '1');
+    await expect(dialog.locator('.gold-flight')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.locator('.wind-field')).toHaveCount(0);
     await page.addStyleTag({

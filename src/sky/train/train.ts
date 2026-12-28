@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+// Cinematic arrivals, 28 December 2026.
 import { bindDialog } from '@/browser/dialogs';
 import { listeners, onAbort } from '@/shared/listen';
 import type { Visit } from '@/sky/experience/experience';
@@ -258,7 +259,9 @@ export async function mount({ signal, scene, dialog, still, control }: Visit) {
     down = e.pointerId;
     art.begin(point(glass, e, art.view));
     if (!running()) art.draw();
-    sound.play(active);
+    // Give touch a paint opportunity before opening a cold audio device.
+    // Direct activation keeps the system's original mouse and pen behavior.
+    sound.play(active, undefined, e.pointerType === 'touch');
   });
   function stroke(e: PointerEvent) {
     if (!art || down !== e.pointerId) return;

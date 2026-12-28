@@ -12,6 +12,11 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
       ' keeps one cinematic flight through a delayed stylesheet and a live handoff',
     async ({ page }) => {
       const gate = Promise.withResolvers<undefined>();
+      const fragment = Promise.withResolvers<undefined>();
+      await page.route('**/' + name + '.*.txt', async (route) => {
+        await fragment.promise;
+        await route.continue();
+      });
       await page.route('**/' + name + '.*.css', async (route) => {
         await gate.promise;
         await route.continue();
@@ -23,6 +28,7 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
       const probe = await dialog.evaluateHandle((el) => {
         const events: string[] = [];
         const state: string[] = [];
+        const ripples: boolean[] = [];
         let star: Animation | undefined;
         const find = () => el.querySelector('.wisp')?.getAnimations()[0];
         for (const type of [
@@ -31,7 +37,17 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
           'animationcancel',
         ] as const) {
           el.addEventListener(type, (e) => {
-            if (!(e instanceof AnimationEvent) || e.target !== el) return;
+            if (!(e instanceof AnimationEvent)) return;
+            if (
+              type === 'animationstart' &&
+              e.animationName === 'koi-water-ring' &&
+              e.target instanceof SVGGElement
+            ) {
+              // An animated group in a zero-size viewport can still fire events.
+              const water = e.target.ownerSVGElement?.getBoundingClientRect();
+              ripples.push(!!water && water.width > 0 && water.height > 0);
+            }
+            if (e.target !== el) return;
             if (e.animationName === 'night-open') state.push(type);
             if (e.animationName !== 'desk-star-flight') return;
             events.push(type);
@@ -40,6 +56,7 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
         }
         return {
           read: () => ({ events, state }),
+          waves: () => ripples,
           crossing: () => {
             const layer = el.querySelector('.gold-flight');
             const lights = Array.from(el.querySelectorAll('.gold-flight i'));
@@ -99,6 +116,66 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
           end: 0,
         });
         gate.resolve(undefined);
+        // A late text response must not postpone or restart the drawing.
+        const ink = dialog.locator('.gold-flight .afterglow');
+        await expect(ink).toHaveCSS('opacity', '1');
+        await expect(ink.locator('path:not([d])')).toHaveCount(0);
+        await expect(progress).toHaveText(/\S/);
+        const figure = ink.locator('svg').first();
+        await expect(figure).toBeVisible();
+        expect(
+          await figure.evaluate((svg) => {
+            const paths = [...svg.querySelectorAll('path')];
+            return (
+              paths.length > 0 &&
+              paths.every((path) => path.getTotalLength() > 0) &&
+              svg
+                .getAnimations({ subtree: true })
+                .some((a) => a.playState === 'running')
+            );
+          }),
+        ).toBe(true);
+        if (name === 'moonkeeper') {
+          const strokes = ink.locator('.ripples ellipse');
+          await expect(strokes).toHaveCount(18);
+          expect(
+            await strokes.evaluateAll((rings) =>
+              rings.every((ring) => getComputedStyle(ring).stroke !== 'none'),
+            ),
+          ).toBe(true);
+        }
+        if (name === 'visitor') {
+          const wings = figure.locator('.fanning g');
+          await expect(wings).toHaveCount(2);
+          const curves = await wings.evaluateAll((groups) =>
+            groups.map((group) =>
+              [...group.querySelectorAll('path')].map((path) => path.getAttribute('d')),
+            ),
+          );
+          expect(new Set(curves[0]).size).toBe(3);
+          expect(curves[1]).toEqual(curves[0]);
+        }
+        if (name === 'nursery') {
+          const rings = figure.locator('.orbit');
+          await expect(rings).toHaveCount(2);
+          await expect(rings.last()).not.toHaveCSS('stroke-dasharray', 'none');
+          // Both orbits turn around the origin of the centered viewBox.
+          expect(
+            await rings.evaluateAll((groups) =>
+              groups.every((g) => {
+                if (!(g instanceof SVGGElement)) return false;
+                const center = g.ownerSVGElement?.getScreenCTM();
+                const ring = g.getScreenCTM();
+                return (
+                  !!center &&
+                  !!ring &&
+                  Math.hypot(center.e - ring.e, center.f - ring.f) < 1
+                );
+              }),
+            ),
+          ).toBe(true);
+        }
+        fragment.resolve(undefined);
         await expect(progress).toBeEmpty();
         const completed = ['animationstart', 'animationend'];
         await expect
@@ -106,6 +183,8 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
           .toEqual({ events: completed, state: completed });
         await expect(dialog).toHaveCSS('opacity', '1');
         await expect(dialog.locator('.gold-flight')).toHaveCount(0);
+        if (name === 'moonkeeper')
+          expect(await probe.evaluate((p) => p.waves())).toEqual([true, true]);
         await expect(dialog).not.toHaveClass(/\bboarding\b/);
         await expect(dialog.locator(':scope > [inert]')).toHaveCount(0);
         if (name === 'atlas') {
@@ -121,6 +200,7 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
         if (name === 'atlas') await expect(dialog.locator('.fa-open')).toBeFocused();
         expect(await probe.evaluate((p) => p.read().events)).toEqual(completed);
       } finally {
+        fragment.resolve(undefined);
         gate.resolve(undefined);
         await probe.dispose();
       }
@@ -158,8 +238,8 @@ async function expectVisitorDetails(scene: Locator, paced: boolean) {
     ornament: paced ? 136 : 0,
     firstBook: 0,
     nextBook: paced ? 340 : 0,
-    tail: paced ? 807 : 0,
-    light: paced ? 848 : 0,
+    tail: paced ? 1045 : 0,
+    light: paced ? 1114 : 0,
     eyes: paced ? ['visitor-enter', 'visitor-enter'] : ['', ''],
   });
 }
@@ -247,17 +327,17 @@ for (const [name, elapsed, touch, paced] of [
       );
       if (paced) {
         expect(stages).toEqual([
-          154, 210, 294, 521, 565, 355, 479, 595, 690, 739, 795, 837, 875,
+          154, 210, 294, 582, 624, 355, 537, 669, 833, 918, 1012, 1083, 1129,
         ]);
         await expect(dialog).toHaveCSS('animation-name', 'visitor-shadow');
         await expect(dialog).toHaveCSS('animation-delay', '0.175s');
         await expect(room).toHaveCSS('will-change', 'auto');
         await expect(room).toHaveCSS('animation-name', 'visitor-enter, visitor-layer');
-        await expect(room).toHaveCSS('animation-delay', '0.154s, 0.714s');
+        await expect(room).toHaveCSS('animation-delay', '0.154s, 0.872s');
         await expect(room).toHaveCSS('transform', 'none');
         if (name === 'early desktop') {
           await room.evaluate((el) => {
-            for (const animation of el.getAnimations()) animation.currentTime = 730;
+            for (const animation of el.getAnimations()) animation.currentTime = 888;
           });
           await expect(room).not.toHaveCSS('transform', 'none');
           await expect(room).toBeVisible();
@@ -282,21 +362,21 @@ for (const [name, elapsed, touch, paced] of [
                 1000,
             );
           });
-          expect(hold).toBe(960);
-          expect(160 + hold).toBeLessThan(1130);
+          expect(hold).toBe(1197);
+          expect(160 + hold).toBeLessThan(1360);
           // Put the star on time so the late-frame allowance cannot mask early landing.
           await dialog.locator('.wisp').evaluate((wisp) => {
             const flight = wisp.getAnimations()[0];
             if (!flight) throw Error('Missing flight');
-            flight.currentTime = 1130;
+            flight.currentTime = 1360;
           });
-          await page.clock.runFor(1129);
+          await page.clock.runFor(1359);
           await expect(dialog).not.toHaveClass(/\blanding\b/);
           await page.clock.runFor(1);
           await expect(dialog).toHaveClass(/\blanding\b/);
           await expect(dialog).toHaveCSS('animation-duration', '0.31s');
           await page.clock.runFor(70);
-        } else await page.clock.runFor(1200);
+        } else await page.clock.runFor(1430);
         await expect(dialog).toHaveClass(/\blanding\b/);
         await expect(room).toHaveCSS('will-change', 'transform');
         await expect(room).toHaveCSS('transform', 'none');
@@ -371,10 +451,15 @@ test('a failed arrival focuses Retry and recovers without a second departure', a
   }
 });
 
-test('a stylesheet arriving past the cap cannot restart a landed fairy', async ({
+test('a late Atlas stylesheet joins the waiting book without restarting the fairy', async ({
   page,
 }) => {
   const gate = Promise.withResolvers<undefined>();
+  const fragment = Promise.withResolvers<undefined>();
+  await page.route('**/atlas.*.txt', async (route) => {
+    await fragment.promise;
+    await route.continue();
+  });
   await page.route('**/atlas.*.css', async (route) => {
     await gate.promise;
     await route.continue();
@@ -396,12 +481,22 @@ test('a stylesheet arriving past the cap cannot restart a landed fairy', async (
     await expect
       .poll(() => events.evaluate((e) => e.slice()))
       .toEqual(['animationstart', 'animationend']);
-    await expect(dialog.locator('.gold-flight')).toHaveCount(0);
-    await expect(dialog).not.toHaveClass(/\b(boarding|landing)\b/);
+    const book = dialog.locator('.gold-flight .afterglow');
+    await expect(book).toHaveCSS('opacity', '1');
+    await expect(book.locator('.ash').first()).toBeVisible();
+    await expect(book.locator('.pages')).toBeHidden();
+    await expect(dialog).toHaveClass(/\bboarding\b/);
+    await expect(dialog).not.toHaveClass(/\blanding\b/);
     await expect(page.locator('#atlas-progress')).toHaveText(/\S/);
-    await expect(dialog).toHaveCSS('opacity', '1');
+    await expect(dialog).toHaveCSS('opacity', '0.004');
     gate.resolve(undefined);
+    await expect(book.locator('.pages')).toBeVisible();
+    await expect(book.locator('.pages')).toHaveCSS('opacity', '1');
+    await expect(dialog).toHaveClass(/\bboarding\b/);
+    fragment.resolve(undefined);
     await expect(page.locator('#atlas-progress')).toBeEmpty();
+    await expect(dialog).toHaveClass(/\blanding\b/);
+    await expect(dialog).not.toHaveClass(/\bboarding\b/);
     await expect(dialog).toHaveCSS('opacity', '1');
     await expect(dialog.locator('.gold-flight')).toHaveCount(0);
     expect(await events.evaluate((e) => e.slice())).toEqual([
@@ -409,8 +504,50 @@ test('a stylesheet arriving past the cap cannot restart a landed fairy', async (
       'animationend',
     ]);
   } finally {
+    fragment.resolve(undefined);
     gate.resolve(undefined);
     await events.dispose();
+  }
+});
+
+test('an interrupted koi can use the loaded stylesheet on a fresh first flight', async ({
+  page,
+}) => {
+  await returningTab(page);
+  const fragment = Promise.withResolvers<undefined>();
+  await page.route('**/moonkeeper.*.txt', async (route) => {
+    await fragment.promise;
+    await route.continue();
+  });
+  const button = page.locator('[aria-controls="moonkeeper-dialog"]');
+  const dialog = page.locator('#moonkeeper-dialog');
+  const layer = dialog.locator('.gold-flight');
+  try {
+    await page.goto('./');
+    for (const first of [true, false]) {
+      await clickVillageWindow(button);
+      await expect(layer.locator('.tail path[d]')).toHaveCount(2);
+      await expect(layer.locator('path:not([d])')).toHaveCount(0);
+      await expect(dialog.locator('[data-loading]')).toHaveText(/\S/);
+      const offset = await layer.evaluate((el) =>
+        getComputedStyle(el).getPropertyValue('--ink-lag'),
+      );
+      expect(offset.endsWith('ms')).toBe(first);
+      if (first) {
+        await page.keyboard.press('Escape');
+        await expect(layer).toHaveCount(0);
+        await expect(button).toBeFocused();
+      }
+    }
+    fragment.resolve(undefined);
+    await expect(layer).toHaveCount(0);
+    await expect(dialog.locator('[data-moonkeeper]')).toHaveCount(1);
+    await expect(dialog.locator('[data-loading]')).toBeEmpty();
+    await expect(
+      page.locator('link[href*="/moonkeeper."][rel="stylesheet"]'),
+    ).toHaveCount(1);
+  } finally {
+    fragment.resolve(undefined);
   }
 });
 
@@ -436,6 +573,11 @@ test.describe('coarse pointers', () => {
           await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
           await expect(dialog).toHaveClass(/\bboarding\b/);
           await expect(dialog.locator('.gold-flight .wisp')).toHaveCount(1);
+          // Keep the miniature out of the touch lift, then uncover it before
+          // the bloom even if its stylesheet has not arrived.
+          const drawing = dialog.locator('.gold-flight .farewell');
+          await expect(drawing).toHaveCSS('visibility', 'hidden');
+          await expect(drawing).toHaveCSS('visibility', 'visible');
           await expect(page.locator('#' + name + '-progress')).toHaveText(/\S/);
           expect(
             await dialog.evaluate(

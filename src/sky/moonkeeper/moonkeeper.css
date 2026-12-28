@@ -230,3 +230,150 @@
     font-size: 17px;
   }
 }
+
+/* Cinematic arrivals, 28 December 2026. First journey only. */
+/* A lateral tail stroke travels through the body. The dive and ripples
+   start with landing, however long the fish has been swimming. */
+#moonkeeper-dialog .gold-flight {
+  --shore: min(17vh, 168px);
+  /* Both waves use this profile, from the faint halo to the bright rim.
+     Deliver the ink once with the lake instead of in every page. */
+  & .ripples ellipse {
+    &:nth-child(1) {
+      stroke-width: 25;
+      stroke: #ffc26501;
+    }
+    &:nth-child(2) {
+      stroke-width: 21;
+      stroke: #ffc26502;
+    }
+    &:nth-child(3) {
+      stroke-width: 17;
+      stroke: #ffc26504;
+    }
+    &:nth-child(4) {
+      stroke-width: 13;
+      stroke: #ffc26508;
+    }
+    &:nth-child(5) {
+      stroke-width: 10;
+      stroke: #ffc2650c;
+    }
+    &:nth-child(6) {
+      stroke-width: 7;
+      stroke: #ffc2650f;
+    }
+    &:nth-child(7) {
+      stroke-width: 5;
+      stroke: #ffc26510;
+    }
+    &:nth-child(8) {
+      stroke-width: 3;
+      stroke: #ffc26512;
+    }
+    &:nth-child(9) {
+      stroke-width: 1;
+      stroke: #ffe9ab;
+    }
+  }
+  & .swim {
+    animation: koi-lake-drift 1.9s calc(1090ms - var(--ink-lag, 0ms)) ease-in-out both
+      infinite;
+  }
+  & .tail {
+    transform-origin: -30px 8px;
+    animation: koi-caudal 490ms calc(1080ms - var(--ink-lag, 0ms)) ease-in-out alternate
+      infinite;
+  }
+}
+#moonkeeper-dialog.landing .farewell {
+  & > svg:not(.ripples) {
+    animation: koi-dip 310ms ease-in both;
+  }
+  /* The ripple profile supplies both sides of the glow without a fresh
+     pair of blur passes as the lake appears. Keep the dive point fixed. */
+  & .ripples {
+    position: absolute;
+    overflow: visible;
+    left: 71%;
+    top: calc(50% + var(--shore));
+    width: 232px;
+    height: 72px;
+    margin: -36px -116px;
+  }
+  & .ripples g {
+    animation: koi-water-ring 255ms 82ms ease-out both;
+  }
+  & .ripples g + g {
+    animation-delay: 151ms;
+    animation-duration: 207ms;
+  }
+}
+@keyframes koi-lake-drift {
+  0%,
+  100% {
+    transform: translate(-7px, 0) rotate(-8deg);
+  }
+  38% {
+    transform: translate(23px, -10px) rotate(6deg);
+  }
+  72% {
+    transform: translate(5px, 5px) rotate(13deg);
+  }
+}
+@keyframes koi-caudal {
+  from {
+    transform: rotate(-24deg) scaleY(0.76);
+  }
+  to {
+    transform: rotate(21deg);
+  }
+}
+@keyframes koi-dip {
+  26% {
+    transform: translate(20px, -7px) rotate(15deg);
+  }
+  69% {
+    opacity: 0.93;
+    transform: translate(46px, calc(var(--shore) * 0.68)) rotate(62deg) scale(0.69);
+  }
+  to {
+    transform: translate(49px, var(--shore)) rotate(77deg) scale(0.1);
+    opacity: 0;
+  }
+}
+@keyframes koi-water-ring {
+  from {
+    transform: scale(0.06);
+    opacity: 0;
+  }
+  36% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+/* The first flight reads the selected paths once, including on WebKit. */
+#moonkeeper-dialog .gold-flight {
+  & .tail path:first-child {
+    --curve: 'M-25 6Q-44 -1 -54 -16T-87 -24Q-70 -20 -65 -8T-40 10Q-64 5 -86 27Q-66 17 -53 21T-25 6';
+  }
+  & .tail path + path {
+    --curve: 'M-29 9Q-51 16 -68 19M-39 6Q-51 0 -65 -16';
+  }
+  & .swim > path:first-of-type {
+    --curve: 'M17 -8Q0 -37 -12 -25L0 -9M17 8Q4 34 -11 29L-1 11';
+  }
+  & .swim > path:nth-of-type(2) {
+    --curve: 'M-41 6C-18 5 -15 -21 25 -15Q51 -10 49 1Q46 13 27 16C8 20 -17 7 -41 12Z';
+  }
+  & .swim > path:nth-of-type(3) {
+    --curve: 'M40 -8Q21 -16 26 -3T40 -8M16 -14Q-4 -17 -9 3Q0 10 8 4Z';
+  }
+  & .swim > path:nth-of-type(4) {
+    --curve: 'M30 -10Q23 1 30 11M44 -5Q56 -12 61 -8M43 6Q58 15 61 9M10 -9Q-12 2 -24 4';
+  }
+}

@@ -20,8 +20,8 @@ export function mount({ scene, signal, dialog, still }: Visit) {
   const art = field?.querySelector('svg');
   if (!field || !room || !toggle || !status || !art)
     throw new Error('Window unavailable');
-  // The last eye hold ends at 960 ms, before the 1,130 ms crossfade
-  // even when the flight clock is just under 160 ms at mount.
+  // Cinematic arrivals, 28 December 2026. Only an early mount leaves room
+  // for the paced eye paints before the reveal. Landing lifts every hold.
   // Flight CSS already identifies portrait visits that defer the unsized roots.
   const wisp: { getAnimations?: () => Animation[] } | null =
     dialog.querySelector('.wisp');
