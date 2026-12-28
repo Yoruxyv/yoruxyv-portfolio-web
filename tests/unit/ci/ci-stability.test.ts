@@ -180,6 +180,7 @@ it('distinguishes broken destinations, retryable responses, and inconclusive res
 });
 
 const linkedin = 'https://www.linkedin.com/in/hans-valerie';
+const instagram = 'https://www.instagram.com/Yoruxyv/';
 const moma = 'https://www.moma.org/collection/works/79802';
 
 it('keeps both responses from run 50798473712 in the inconclusive count', () => {
@@ -202,7 +203,7 @@ it('keeps both responses from run 50798473712 in the inconclusive count', () => 
   const result = classifyReport(report, 231, 2);
   expect(result.excluded).toEqual([]);
   expect(result.failed).toEqual(
-    errors.map((entry) => ({ ...entry, kind: 'inconclusive' })),
+    errors.map((entry) => ({ ...entry, kind: 'inconclusive', timedOut: false })),
   );
   expect(auditOutcome('full', result.failed)).toMatchObject({
     broken: 0,
@@ -211,11 +212,61 @@ it('keeps both responses from run 50798473712 in the inconclusive count', () => 
     failed: false,
   });
   const status = { code: 403, text: 'Timed out' };
-  const timeout = { url: moma, status, kind: classifyLink(status, true) };
+  const timeout = {
+    url: moma,
+    status,
+    kind: classifyLink(status, true),
+    timedOut: true,
+  };
   expect(auditOutcome('full', [...result.failed, timeout]).failed).toBe(true);
 });
 
+it('retries Instagram 429 and keeps a persistent rate limit visible for manual review', () => {
+  const entry = { url: instagram, status: { code: 429, text: 'Too Many Requests' } };
+  const report = {
+    total: 1,
+    successful: 0,
+    errors: 1,
+    timeouts: 0,
+    excludes: 0,
+    unknown: 0,
+    unsupported: 0,
+    error_map: { stdin: [entry] },
+    timeout_map: {},
+    excluded_map: {},
+  };
+  const { failed } = classifyReport(report, 1, 2);
+  expect(failed).toEqual([{ ...entry, kind: 'transient', timedOut: false }]);
+  expect(auditOutcome('full', failed)).toEqual({
+    broken: 0,
+    inconclusive: 1,
+    review: failed,
+    failed: false,
+  });
+  const timeout = classifyReport(
+    {
+      ...report,
+      errors: 0,
+      timeouts: 1,
+      error_map: {},
+      timeout_map: report.error_map,
+    },
+    1,
+    2,
+  );
+  expect(auditOutcome('full', [...failed, ...timeout.failed])).toEqual({
+    broken: 0,
+    inconclusive: 2,
+    review: failed,
+    failed: true,
+  });
+});
+
 it.each([
+  [instagram, 403],
+  [instagram, 503],
+  [instagram + '?other=1', 429],
+  ['https://www.instagram.com/another-person/', 429],
   [linkedin, 403],
   [moma, 999],
   [linkedin + '/', 999],
@@ -227,7 +278,7 @@ it.each([
   [linkedin, 503],
 ] as const)('keeps full audits strict for %s with HTTP %i', (url, code) => {
   const status = { code, text: 'Unresolved' };
-  const findings = [{ url, status, kind: classifyLink(status) }];
+  const findings = [{ url, status, kind: classifyLink(status), timedOut: false }];
   expect(auditOutcome('full', findings)).toEqual({
     broken: 0,
     inconclusive: 1,
@@ -242,6 +293,8 @@ it.each(['pr', 'daily', 'full'] as const)(
   'fails missing destinations in %s even with a manual check',
   (mode) => {
     const findings = [
+      [instagram, 404],
+      [instagram, 410],
       [linkedin, 404],
       [moma, 410],
       [linkedin, 999],
@@ -250,10 +303,10 @@ it.each(['pr', 'daily', 'full'] as const)(
       mode,
       findings.map(([url, code]) => {
         const status = { code, text: 'Error' };
-        return { url, status, kind: classifyLink(status) };
+        return { url, status, kind: classifyLink(status), timedOut: false };
       }),
     );
-    expect(result).toMatchObject({ broken: 2, inconclusive: 1, failed: true });
+    expect(result).toMatchObject({ broken: 4, inconclusive: 1, failed: true });
     expect(result.review).toHaveLength(1);
   },
 );
