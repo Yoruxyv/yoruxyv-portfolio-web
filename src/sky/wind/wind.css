@@ -289,3 +289,86 @@
     forced-color-adjust: none;
   }
 }
+
+/* Cinematic arrivals, 28 December 2026. First journey only. */
+/* Split the breeze into three moving clusters. Each bud keeps its own tilt. */
+#wind-dialog .gold-flight {
+  & .air {
+    animation: breeze-breathe 1.45s calc(1060ms - var(--ink-lag, 0ms)) ease-in-out
+      infinite alternate;
+  }
+  & .farewell > svg:first-child {
+    animation: breeze-wind-rise 1.6s calc(1080ms - var(--ink-lag, 0ms)) ease-in-out
+      infinite alternate;
+  }
+  & g use {
+    animation: breeze-tumble 1.16s calc(1060ms - var(--ink-lag, 0ms)) ease-in-out
+      infinite alternate;
+  }
+  & g:nth-of-type(2n) use {
+    fill: #ffac98;
+    animation-duration: 0.86s;
+    animation-direction: alternate-reverse;
+  }
+  & g:nth-of-type(3n) use {
+    fill: #fff2be;
+    animation-duration: 1.48s;
+  }
+}
+#wind-dialog.landing .farewell {
+  animation: breeze-part 325ms ease-in both;
+  & g:nth-of-type(even) use {
+    animation: breeze-scattered 300ms ease-in both;
+  }
+}
+@keyframes breeze-breathe {
+  from {
+    opacity: 0.24;
+    transform: translateX(-14px) scaleX(0.8);
+  }
+  to {
+    opacity: 0.85;
+    transform: translateX(9px);
+  }
+}
+@keyframes breeze-tumble {
+  from {
+    transform: rotate(-32deg) scale(0.89, 1.13);
+  }
+  65% {
+    transform: rotate(12deg) scale(1.02, 0.49);
+  }
+  to {
+    transform: rotate(49deg) scale(1.24);
+  }
+}
+@keyframes breeze-wind-rise {
+  from {
+    transform: translate(-11px, 9px) rotate(-7deg);
+  }
+  to {
+    transform: translate(13px, -7px) rotate(6deg);
+  }
+}
+@keyframes breeze-scattered {
+  to {
+    transform: translate(19px, -42px) rotate(120deg);
+  }
+}
+@keyframes breeze-part {
+  34% {
+    transform: translate(27px, 4px) rotate(-7deg);
+    opacity: 0.92;
+  }
+  to {
+    transform: translate(121px, -59px) rotate(-18deg) scale(1.58);
+    opacity: 0;
+  }
+}
+
+/* The first flight reads the selected paths once, including on WebKit. */
+#wind-dialog .gold-flight {
+  & .air {
+    --curve: 'M-100 14C0 58 68 -52 5 -22C-36 7 51 15 117 -27M-83 24Q-39 48 50 -6';
+  }
+}

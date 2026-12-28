@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+// Cinematic arrivals, 28 December 2026.
 import { listeners, onAbort } from '@/shared/listen';
 import { verified } from '@/sky/core/verified';
 import { cue, preference } from './cues';
@@ -73,7 +74,7 @@ export function soundControl(
     stop();
     status.textContent = toggle.dataset.error ?? '';
   }
-  function play(id: number, bell = -1) {
+  function play(id: number, bell = -1, defer = bell >= 0) {
     scene = id;
     latest = bell;
     if (!enabled || document.hidden || signal.aborted) return;
@@ -86,9 +87,9 @@ export function soundControl(
       return;
     }
     // Opening the system audio device can block the main thread on a cold
-    // start. Let the bell paint first. Explicit sound controls start inline
+    // start. Let the bell or glass paint first. Explicit sound controls start inline
     // for browsers requiring resume() within the original user gesture.
-    if (bell < 0) {
+    if (!defer) {
       cancelStart();
       start();
     } else if (!frame) {

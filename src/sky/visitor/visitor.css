@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Hans Valerie (Yoruxyv)
  * SPDX-License-Identifier: AGPL-3.0-only
  * Original implementation only. See docs/licensing.md for exclusions.
+ * Cinematic arrivals, 28 December 2026.
  */
 .desk-dialog.visitor-dialog {
   --bar: 76px;
@@ -399,7 +400,7 @@
       transform: var(--visitor-layer, translateZ(0));
       animation:
         visitor-enter 1ms 154ms step-end backwards,
-        visitor-layer 1ms 714ms step-end backwards;
+        visitor-layer 1ms 872ms step-end backwards;
     }
     & #mv-frame,
     & #mv-frame > g > g:not([class]),
@@ -435,64 +436,66 @@
     & #mv-frame > g > use {
       animation-delay: 411ms;
     }
+    /* Spread the glass and kitten paints across the remaining crossing.
+       The paced path admits mounts before 160 ms only. Last delay 1196 ms. */
     & #mv-frame > g > use[href='#mv-star'] {
-      animation-delay: 448ms;
+      animation-delay: 490ms;
     }
     & #mv-frame > g > rect {
-      animation-delay: 479ms;
+      animation-delay: 537ms;
     }
     & .visitor-lantern {
-      animation-delay: 521ms;
+      animation-delay: 582ms;
     }
     & .visitor-lights {
-      animation-delay: 565ms;
+      animation-delay: 624ms;
     }
     & .visitor-glass {
-      animation-delay: 595ms;
+      animation-delay: 669ms;
     }
     & #mv-ivy0 {
-      animation-delay: 620ms;
+      animation-delay: 704ms;
     }
     & #mv-ivy1 {
-      animation-delay: 665ms;
+      animation-delay: 785ms;
     }
     & .visitor-field {
-      animation-delay: 690ms;
+      animation-delay: 833ms;
     }
     & #mv-kitten {
-      animation-delay: 739ms;
+      animation-delay: 918ms;
     }
     & #mv-kitten > g:not([clip-path]) {
-      animation: visitor-enter 1ms 766ms step-end backwards;
+      animation: visitor-enter 1ms 964ms step-end backwards;
     }
     & #mv-head {
-      animation-delay: 795ms;
+      animation-delay: 1012ms;
     }
     & #mv-swish {
-      animation: visitor-enter 1ms 807ms step-end backwards;
+      animation: visitor-enter 1ms 1045ms step-end backwards;
     }
     & #mv-muzzle {
-      animation-delay: 837ms;
+      animation-delay: 1083ms;
     }
     & #mv-rim {
-      animation: visitor-enter 1ms 848ms step-end backwards;
+      animation: visitor-enter 1ms 1114ms step-end backwards;
     }
     & #mv-gaze {
       --visitor-eye: visitor-enter;
-      animation-delay: 875ms;
+      animation-delay: 1129ms;
     }
   }
   /* Each eye is a <use> instance. Its shadow tree inherits the gate from
      the gaze, but selectors on the dialog cannot reach into that tree.
      Landing or skipping clears the gate on both eyes in the same update. */
   #mv-eye > g {
-    animation: 1ms step-end 904ms backwards var(--visitor-eye, none);
+    animation: 1ms step-end 1154ms backwards var(--visitor-eye, none);
   }
   #mv-look {
-    animation: 1ms step-end 932ms backwards var(--visitor-eye, none);
+    animation: 1ms step-end 1176ms backwards var(--visitor-eye, none);
   }
   #mv-spot {
-    animation: 1ms step-end 959ms backwards var(--visitor-eye, none);
+    animation: 1ms step-end 1196ms backwards var(--visitor-eye, none);
   }
 }
 @keyframes visitor-shadow {
@@ -519,5 +522,58 @@
   .visitor-dialog.boarding:not(.landing)
     :is(.visitor-room, .visitor-field > svg):not([viewBox]) {
     display: var(--flight-unmeasured, revert);
+  }
+}
+
+#visitor-dialog .gold-flight .silk {
+  animation: glimmer 850ms calc(-1 * var(--ink-lag, 0ms)) alternate infinite ease-in-out;
+}
+#visitor-dialog .gold-flight .fanning {
+  animation: moth-wing 148ms calc(1100ms - var(--ink-lag, 0ms)) ease-in-out alternate
+    infinite;
+}
+@keyframes moth-wing {
+  to {
+    transform: scaleX(0.36);
+  }
+}
+
+/* Meet the kitten's existing target. Fade the smaller, interactive moth in
+   only as the carried light reaches it. Skips drop both animation rules. */
+.visitor-dialog.landing .farewell {
+  --sill-y: -3vh;
+  animation: follow-moth 310ms ease-in-out both;
+}
+@media (width <= 620px) {
+  .visitor-dialog.landing .farewell {
+    --sill-y: -7.8vh;
+  }
+}
+.visitor-dialog.landing.boarding :is(#mv-moth, #mv-trail) {
+  animation: moth-awake 78ms 202ms backwards;
+}
+@keyframes moth-awake {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes follow-moth {
+  56% {
+    transform: translate(min(14vw, 10vh), -7vh) rotate(-14deg) scale(0.66);
+    opacity: 1;
+  }
+  to {
+    transform: translate(min(21vw, 16vh, 154px), var(--sill-y)) scale(0.24);
+    opacity: 0;
+  }
+}
+
+/* The first flight reads the selected paths once, including on WebKit. */
+#visitor-dialog .gold-flight {
+  & .silk g path {
+    --curve: 'M0 -9Q-3 -22 -13 -24M0 -9Q3 -22 13 -24';
+  }
+  & .silk > path {
+    --curve: 'M-42 19l1 4 4 1 -4 1 -1 4 -1 -4 -4 -1 4 -1M-26 34l2 2 -2 2 -2 -2M-53 12l1 1 -1 1 -1 -1M-13 29l1 1 -1 1 -1 -1M-35 46l1 1 -1 1 -1 -1';
   }
 }

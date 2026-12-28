@@ -1,0 +1,50 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+// Cinematic arrivals, 28 December 2026.
+
+// Stroke width and ink from the faint edge of the glow to the bright rim.
+// Both waves use the same profile with independent expansion clocks.
+const ripple = [
+  [25, '#ffc26501'],
+  [21, '#ffc26502'],
+  [17, '#ffc26504'],
+  [13, '#ffc26508'],
+  [10, '#ffc2650c'],
+  [7, '#ffc2650f'],
+  [5, '#ffc26510'],
+  [3, '#ffc26512'],
+  [1, '#ffe9ab'],
+] as const;
+---
+
+<svg
+  width="244"
+  height="166"
+  viewBox="-122 -83 244 166"
+  fill="url(#amber)"
+  stroke="#ffe8a2"
+>
+  <g class="swim">
+    <use href="#haze" stroke="none" />
+    <g class="tail">
+      <path />
+      <path fill="none" />
+    </g>
+    <path />
+    <path />
+    <path fill="#ff9037" stroke="none" />
+    <path fill="none" />
+    <circle cx="39" cy="-6" r="2.6" fill="#683216" />
+  </g>
+</svg>
+<svg width="0" height="0" viewBox="-116 -36 232 72" class="ripples" fill="none">
+  {[0, 1].map(() => (
+    <g>
+      {ripple.map(([width, ink]) => (
+        <ellipse rx="97.1" ry="17.76" stroke-width={width} stroke={ink} />
+      ))}
+    </g>
+  ))}
+</svg>

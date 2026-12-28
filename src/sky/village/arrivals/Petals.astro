@@ -1,0 +1,26 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+// Cinematic arrivals, 28 December 2026.
+---
+
+<svg width="248" height="160" viewBox="-124 -80 248 160" fill="url(#amber)">
+  <use href="#haze" />
+  <path class="air" fill="none" stroke="#ffdd94" />
+  {[-70, -46, -17, 0, 22, 48, 72].map((x, i) => (
+    <g
+      transform={
+        'translate(' +
+        x +
+        ' ' +
+        [3, 24, -9, 5, -27, 15, -14][i] +
+        ') rotate(' +
+        i * 53 +
+        ')'
+      }
+    >
+      <use href="#blossom" />
+    </g>
+  ))}
+</svg>

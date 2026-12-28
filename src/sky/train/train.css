@@ -620,3 +620,23 @@
     visibility: hidden;
   }
 }
+
+.train-dialog.landing .farewell {
+  animation: last-carriage 310ms ease-in both;
+}
+@keyframes last-carriage {
+  to {
+    transform: translateX(84px) scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* The first flight reads the selected paths once, including on WebKit. */
+#train-dialog .gold-flight {
+  & .headlamp > path:first-of-type {
+    --curve: 'M-144 6Q-62 8 106 30Q17 21 -144 6M-145 6Q-50 8 48 43Q-4 26 -145 6M-64 21l-32 1 44 1M-26 31l-26 1 45 1M17 47l-25 1 30 1';
+  }
+  & .headlamp > path:last-of-type {
+    --curve: 'M-92 -20l4 -10m10 11 6 -18m19 10 4 -12m51 21 4 -13m18 36 9 -25m15 8 5 -15m24 45 7 -19m6 35 8 -20m-116 31 4 -12m-35 5 6 -17';
+  }
+}

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+// Cinematic arrivals, 28 December 2026.
 import { listeners, onAbort } from '@/shared/listen';
 import type { Setup, Package } from './experience';
 import type { LaunchStar } from '@/sky/painting/painting';
@@ -184,20 +185,39 @@ export function bindExperience(
   const [, progress, retry] = dialog.children;
   if (!load || !(progress instanceof HTMLElement) || !(retry instanceof HTMLElement))
     return;
-  const train = dialog.id === 'train-dialog';
+  const train = load === loadTrain;
   if (train) intent(button, dialog, lifetime);
-  const data = dialog.dataset;
+  const { dataset: data, classList } = dialog;
   let cached: Package | undefined;
   let style: HTMLLinkElement | undefined;
   const loadStyle = (signal: AbortSignal) => {
-    if (style) return;
+    // CSS d:path is unavailable on WebKit. Copy only the selected geometry
+    // into the local SVG before the bloom, even when a previous visit closed
+    // after loading its stylesheet but before reaching the scene.
+    const draw = () => {
+      const layer = dialog.querySelector<HTMLElement>('.gold-flight');
+      if (!layer || signal.aborted) return;
+      for (const path of layer.querySelectorAll('path:not([d])'))
+        path.setAttribute(
+          'd',
+          getComputedStyle(path).getPropertyValue('--curve').slice(1, -1),
+        );
+      if (!style)
+        layer.style.setProperty('--ink-lag', `${performance.now() - start}ms`);
+    };
+    if (style) {
+      queueMicrotask(draw);
+      return;
+    }
     // Never reuse a pending link. Its late load event belongs to the old visit.
+    const start = performance.now();
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = data.stylesheet ?? '';
     return new Promise<void>((resolve, reject) => {
       link.onload = () => {
         signal.onabort = link.onload = link.onerror = null;
+        draw();
         style = link;
         resolve();
       };
@@ -216,8 +236,8 @@ export function bindExperience(
   let timer = 0;
   const stop = () => {
     clearTimeout(timer);
-    dialog.removeAttribute('data-window-flight');
-    dialog.classList.remove('landing');
+    delete data.windowFlight;
+    classList.remove('landing');
     visit?.abort();
     visit = undefined;
   };
@@ -252,12 +272,13 @@ export function bindExperience(
       fragment(refresh).catch((error: unknown) => {
         // A prepared Train script still needs its fragment. Fetch cannot
         // distinguish interrupted bytes from an integrity mismatch. Allow
-        // one fresh verified GET only during the existing first journey.
+        // one fresh verified GET only while the original wisp is flying.
+        // Boarding may continue through a much longer wait for the scene.
         if (
           train &&
           error instanceof TypeError &&
           active() &&
-          dialog.classList.contains('boarding')
+          dialog.querySelector('.wisp')
         )
           return fragment(true);
         throw error;
@@ -282,7 +303,7 @@ export function bindExperience(
     } catch {
       // Failure to create the optional overlay must not strand a live visit.
     }
-    if (!show && pointer) dialog.setAttribute('data-window-flight', '');
+    if (!show && pointer) data.windowFlight = '';
     delivery
       .then(async ([{ present }, module, resource, texture, sound]) => {
         if (!active()) return;
@@ -305,7 +326,7 @@ export function bindExperience(
         refresh = false;
         clearTimeout(timer);
         progress.textContent = '';
-        if (show && dialog.classList.contains('boarding')) {
+        if (show && classList.contains('boarding')) {
           const scene = dialog.lastElementChild;
           if (scene instanceof HTMLElement) {
             scene.inert = true;

@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Hans Valerie (Yoruxyv)
  * SPDX-License-Identifier: AGPL-3.0-only
  * Original implementation only. See docs/licensing.md for exclusions.
+ * Cinematic arrivals, 28 December 2026.
  */
 /* The same named backdrop clock controls the existing optional flight cue. */
 @keyframes desk-star-flight {
@@ -147,5 +148,78 @@
     &.boarding:not(.visitor-dialog, .nursery-dialog, .landing) {
       opacity: 0;
     }
+  }
+}
+
+/* A touch hover can remain latched underneath the modal. */
+@media (pointer: coarse) {
+  body:has(.boarding) .discovery-label {
+    visibility: hidden;
+  }
+}
+/* Only the inert popover plays the painted miniatures. */
+.gold-flight .afterglow {
+  animation: kindled 285ms 1070ms ease-out both;
+  & svg {
+    display: block;
+    /* While a stylesheet is in flight only the complete embers are visible. */
+    &:has(path:not([d])) {
+      visibility: hidden;
+    }
+  }
+  & .headlamp {
+    animation: glimmer 1.2s ease-in-out infinite alternate;
+  }
+  & .reflection {
+    animation: glimmer 0.65s alternate infinite;
+  }
+  & .ash {
+    animation: embers 1.32s 1110ms infinite both;
+  }
+  & .ash + .ash {
+    animation-delay: 1770ms;
+    scale: -0.72 0.85;
+  }
+}
+/* Keep the hidden drawing out of the initial desktop paint. Its animation
+   clocks still run. Uncover before the bloom starts. */
+@media (pointer: fine) {
+  .gold-flight .farewell {
+    animation: unlit 1ms 738ms step-end backwards;
+  }
+}
+@media (pointer: coarse) {
+  .gold-flight .veiled {
+    animation: unlit 1ms 1030ms step-end backwards;
+  }
+}
+@keyframes unlit {
+  from {
+    visibility: hidden;
+  }
+}
+@keyframes kindled {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+}
+@keyframes glimmer {
+  to {
+    opacity: 0.76;
+    transform: translateY(-5px) scale(1.05);
+  }
+}
+@keyframes embers {
+  from {
+    opacity: 0;
+    transform: scale(0.31) translateY(40px);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.18) translateY(-32px);
   }
 }

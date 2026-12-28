@@ -338,7 +338,9 @@ export function* carriage(
     }
     g ??= sheet();
     pages.set(id, g);
-    return finish(coast(g, view, id));
+    // Submit the layers of a cold view at the same boundaries used on
+    // opening. The brush order and synchronous gesture stay intact.
+    return finish(resume({ g, steps: coast(g, view, id) }));
   }
   glass.width = max(1, floor(W * D));
   glass.height = max(1, floor(H * D));

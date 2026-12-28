@@ -1,0 +1,47 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+// Cinematic arrivals, 28 December 2026.
+import type { SceneName } from '@/sky/build/scene-content';
+import Headlight from './arrivals/Headlight.astro';
+import Moth from './arrivals/Moth.astro';
+import Koi from './arrivals/Koi.astro';
+import Star from './arrivals/Star.astro';
+import Petals from './arrivals/Petals.astro';
+import Constellation from './arrivals/Constellation.astro';
+
+interface Props {
+  name: SceneName;
+}
+const { name } = Astro.props;
+const motifs = {
+  train: Headlight,
+  visitor: Moth,
+  moonkeeper: Koi,
+  nursery: Star,
+  wind: Petals,
+  atlas: Constellation,
+};
+const Motif = motifs[name];
+---
+
+<div hidden aria-hidden="true">
+  <div
+    class="afterglow"
+    style="position:absolute;inset:0;margin:auto;width:max-content;height:max-content"
+  >
+    <div class:list={['farewell', { veiled: name !== 'atlas' }]}>
+      <Motif />
+      <svg
+        width="176"
+        height="136"
+        viewBox="-88 -68 176 136"
+        style="position:absolute;inset:0;margin:auto"
+      >
+        <use href="#fire-dust" class="ash" />
+        <use href="#fire-dust" class="ash" />
+      </svg>
+    </div>
+  </div>
+</div>

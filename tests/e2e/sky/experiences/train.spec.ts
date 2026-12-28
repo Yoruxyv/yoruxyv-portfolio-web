@@ -335,11 +335,14 @@ test.describe('Train fragment recovery during the first journey', () => {
       const light = page.locator('#train-dialog .wisp');
       await expect(light).toHaveCount(1);
       await expect(light).toHaveCount(0);
+      await expect(page.locator('#train-dialog .gold-flight i')).toHaveCount(0);
+      await expect(page.locator('#train-dialog .gold-flight .afterglow')).toBeVisible();
     } finally {
       held.resolve(undefined);
     }
     await expect(page.locator(retry)).toBeFocused();
     expect(attempts).toBe(1);
+    await expect(page.locator('#train-dialog .gold-flight')).toHaveCount(0);
     await expect(page.locator('[data-train]')).toHaveCount(0);
   });
 
