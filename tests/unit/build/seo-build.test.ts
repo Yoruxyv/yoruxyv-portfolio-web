@@ -12,10 +12,12 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { nodes } from '../../../scripts/build/check-links';
 import projectContent from '@/content/projects.json';
+import { loadSnapshot } from '@/contributions/load';
+import { repositoryUrl } from '@/contributions/model';
 import { projectSelections } from '@/projects/definition';
 import { profile } from '@/profile/editorial';
 import { githubProfileUrl } from '@/profile/identity';
-import { canonicalHome, localizedUrls } from '@/seo/site';
+import { canonicalHome, localizedPages, localizedUrls } from '@/seo/site';
 import { translate } from '@/i18n/index';
 import {
   approvedBrandMarks,
@@ -213,6 +215,40 @@ it('pins the Train module under the deployment base on every release page', asyn
     expect(attr(shell, 'data-prepare-integrity')).toBe('sha256-' + integrity);
   }
 });
+
+it.each(localizedPages)(
+  'keeps archive links, accessible star counts and UTC days without duplicate metadata in $file',
+  async ({ file, locale }) => {
+    const { repositories } = await loadSnapshot(false);
+    const groups = nodes(parse(await readOutput('release', file))).filter((el) =>
+      attr(el, 'class')?.split(' ').includes('repo-group'),
+    );
+    expect(groups).toHaveLength(repositories.length);
+    for (const [index, repo] of repositories.entries()) {
+      const group = groups[index];
+      if (!group) throw new Error('Missing archive group');
+      expect(attr(group, 'data-repository')).toBeUndefined();
+      expect(attr(group, 'data-stars')).toBeUndefined();
+      const entries = nodes(group);
+      const stars = entries.find((el) => attr(el, 'class') === 'repo-stars');
+      const count = repo.stars.toLocaleString(locale);
+      expect(stars && text(stars)).toBe(count);
+      expect(stars && attr(stars, 'aria-label')).toBe(
+        translate(locale, 'contributions.starsLabel', { count }),
+      );
+      const url = repositoryUrl(repo);
+      const links = entries.filter((el) => el.tagName === 'a');
+      expect(links.map((el) => attr(el, 'href'))).toEqual([
+        url,
+        ...repo.pulls.map((pull) => `${url}/pull/${pull.number}`),
+      ]);
+      const dates = entries.filter((el) => el.tagName === 'time');
+      expect(dates.map((el) => attr(el, 'datetime'))).toEqual(
+        repo.pulls.map((pull) => new Date(pull.mergedAt).toISOString().slice(0, 10)),
+      );
+    }
+  },
+);
 
 it('offers corresponding source and licensing for the exact build revision', async () => {
   const elements = nodes(parse(await readOutput('release', 'index.html')));

@@ -159,6 +159,9 @@ export function repositoryUrl(repository: { owner: string; name: string }): stri
   return `https://github.com/${repository.owner}/${repository.name}`;
 }
 
+/** Match the archive's visible UTC day even when the merge instant has an offset. */
+export const mergeDay = (value: string) => new Date(value).toISOString().slice(0, 10);
+
 export const formatDate = (date: string, month: 'long' | 'short' = 'short') =>
   new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
