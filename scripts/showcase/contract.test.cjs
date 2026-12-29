@@ -13,6 +13,7 @@ const {
   names,
   recipe,
   releaseIdentity,
+  readRegular,
   checkSize,
   signature,
   budget,
@@ -20,7 +21,7 @@ const {
   schedule,
 } = require('./contract.cjs');
 const { context, verifiedSource } = require('./github.cjs');
-const { plan } = require('./ci.cjs');
+const { plan, outputValue } = require('./ci.cjs');
 const { authorize, lease, snapshot } = require('./publish.cjs');
 const { checkFolder, checkMedia } = require('./generate.cjs');
 const cap = budget('.');
@@ -260,6 +261,32 @@ test('the gallery includes both files, with no extra byte or invalid frame rate'
   );
   assert.deepEqual(new Set(schedule()), new Set([16, 17]));
 });
+test('only typed IDs and canonical digests can enter Actions command files', () => {
+  for (const name of ['run', 'fence', 'archive']) {
+    assert.equal(outputValue(name, 18155088030), '18155088030');
+    for (const value of [0, null, [], '11', 1.5, 2 ** 53, -1, '1\ninjected=true'])
+      assert.throws(() => outputValue(name, value));
+  }
+  const sha = '0'.repeat(39) + 'a';
+  assert.equal(outputValue('revision', sha), sha);
+  assert.equal(outputValue('expected', 'empty'), 'empty');
+  assert.equal(outputValue('expected', sha), sha);
+  for (const name of ['digest', 'key']) {
+    assert.equal(outputValue(name, hash('proof')), hash('proof'));
+    assert.throws(() => outputValue(name, sha));
+  }
+  for (const value of [
+    sha + '\n',
+    sha + '\rinject=true',
+    sha.toUpperCase(),
+    [sha],
+    'empty',
+    hash(sha),
+  ])
+    assert.throws(() => outputValue('revision', value));
+  assert.throws(() => outputValue('unexpected', sha));
+});
+
 test('manual initialization, preview isolation and optimistic leases', () => {
   const base = {
     GITHUB_ACTIONS: 'true',
@@ -347,8 +374,50 @@ test('missing, corrupt, mismatched and extraneous candidate files stop before wr
   fs.writeFileSync(path.join(dir, 'extra'), 'unexpected');
   assert.throws(() => checkFolder(dir, cap));
 });
+test('a growing or oversized file fails within the original read bound', (t) => {
+  const { dir, data } = candidate(t);
+  const file = path.join(dir, names[1]);
+  const size = data[1].length;
+  assert.throws(() => readRegular(file, size - 1), /oversized/);
+  assert.deepEqual(readRegular(file, size), data[1]);
+  const read = fs.readSync;
+  const intercepted = t.mock.method(
+    fs,
+    'readSync',
+    (...args) => {
+      assert.equal(typeof args[0], 'number');
+      fs.appendFileSync(file, 'extra');
+      return read(...args);
+    },
+    { times: 1 },
+  );
+  assert.throws(() => readRegular(file, size), /changed while reading/);
+  assert.equal(intercepted.mock.callCount(), 1);
+});
+
+test('the writer keeps the validated bytes even if the artifact paths are replaced', (t) => {
+  const { dir, record, data } = candidate(t);
+  const verified = checkFolder(dir, cap, record.key);
+  const expected = [...data, fs.readFileSync(path.join(dir, 'manifest.json'))];
+  for (const n of [...names, 'manifest.json']) {
+    const file = path.join(dir, n);
+    fs.unlinkSync(file);
+    fs.writeFileSync(file, 'replacement');
+  }
+  const blobs = [];
+  function git(args, input) {
+    if (args[0] === 'remote') return 'https://github.com/' + repo;
+    if (args[0] === 'hash-object') blobs.push(input);
+    else assert.equal(args[0], 'mktree');
+    return revision;
+  }
+  snapshot(git, verified.files, 'empty', null, cap);
+  assert.deepEqual(blobs.slice(0, 3), expected);
+});
+
 test('snapshot retains only the last verified pair and refuses damaged rollback media', (t) => {
   const { dir, record, data } = candidate(t);
+  const { files: validated } = checkFolder(dir, cap, record.key);
   const old = 'e'.repeat(40),
     trees = [];
   function git(args, input) {
@@ -380,11 +449,11 @@ test('snapshot retains only the last verified pair and refuses damaged rollback 
         assert.fail('Unexpected Git command');
     }
   }
-  snapshot(git, dir, 'empty', null, cap);
+  snapshot(git, validated, 'empty', null, cap);
   assert(!trees.at(-1).includes('previous'));
-  snapshot(git, dir, revision, record, cap);
+  snapshot(git, validated, revision, record, cap);
   assert(trees.at(-1).includes(old + '\tprevious'));
   assert.equal(trees.at(-1).trim().split('\n').length, 3);
   data[1][0] = 0;
-  assert.throws(() => snapshot(git, dir, revision, record, cap));
+  assert.throws(() => snapshot(git, validated, revision, record, cap));
 });

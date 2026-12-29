@@ -6,13 +6,30 @@ const process = require('node:process');
 const fs = require('node:fs');
 const path = require('node:path');
 const console = require('node:console');
-const { budget, fromRelease, signature } = require('./contract.cjs');
+const { budget, fromRelease, signature, readRegular } = require('./contract.cjs');
 const { shouldCapture, generate } = require('./generate.cjs');
 const { eventData, verifiedSource, base, receipts } = require('./github.cjs');
 const env = process.env;
+// Actions command files are line-oriented. Serialize only the expected numeric
+// fields and fixed-width hex values, preserving leading zeroes on object IDs.
+function outputValue(name, value) {
+  if (['archive', 'run', 'fence'].includes(name)) {
+    assert(Number.isSafeInteger(value) && value > 0, 'Invalid Actions ID');
+    return value.toFixed(0);
+  }
+  if (name === 'expected' && value === 'empty') return 'empty';
+  assert(['revision', 'expected', 'digest', 'key'].includes(name));
+  const width = name === 'revision' || name === 'expected' ? 40 : 64;
+  assert(
+    typeof value === 'string' && value.length === width && /^[0-9a-f]+$/.test(value),
+    'Invalid Actions digest',
+  );
+  return BigInt('0x' + value)
+    .toString(16)
+    .padStart(width, '0');
+}
 function output(name, value) {
-  assert(/^[a-z0-9]+$/.test(String(value)));
-  fs.appendFileSync(env.GITHUB_OUTPUT, name + '=' + value + '\n');
+  fs.appendFileSync(env.GITHUB_OUTPUT, name + '=' + outputValue(name, value) + '\n');
 }
 function summary(line) {
   console.log(line);
@@ -37,14 +54,14 @@ async function command(step) {
     for (const k of ['run', 'archive', 'revision', 'fence']) output(k, selected[k]);
     summary(
       'Verified production source ' +
-        selected.revision +
+        outputValue('revision', selected.revision) +
         ' from Quality run ' +
-        selected.run +
+        outputValue('run', selected.run) +
         '.',
     );
     return;
   }
-  const receipt = JSON.parse(fs.readFileSync(proof));
+  const receipt = JSON.parse(readRegular(proof, 65536));
   const source = fromRelease(path.join(tmp, 'release'), receipt, env.REVISION);
   const key = signature(source),
     cap = budget('.');
@@ -89,7 +106,7 @@ async function command(step) {
   );
   output('digest', digest);
 }
-module.exports = { plan };
+module.exports = { plan, outputValue };
 if (require.main === module)
   command(process.argv[2]).catch((e) => {
     console.error('Showcase stopped.', e.message);

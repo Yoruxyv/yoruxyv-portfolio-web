@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   signature,
+  readRegular,
   names,
   checkSize,
   recipe,
@@ -81,24 +82,17 @@ function checkMedia(file, bytes) {
 }
 function checkFolder(folder, budget, key) {
   assert.deepEqual(fs.readdirSync(folder).sort(), [...names, 'manifest.json'].sort());
-  function regular(name, max) {
-    const p = path.join(folder, name);
-    const info = fs.lstatSync(p);
-    assert(
-      info.isFile() && info.size > 0 && info.size <= max,
-      'Invalid candidate file',
-    );
-    return fs.readFileSync(p);
-  }
-  const json = regular('manifest.json', 8192);
+  const json = readRegular(path.join(folder, 'manifest.json'), 8192);
+  const files = { 'manifest.json': json };
   const record = JSON.parse(json);
   checkRecord(record, budget, key);
   assert.equal(record.recipe, recipe);
   for (const f of record.files) {
-    const bytes = regular(f.name, f.bytes);
+    const bytes = readRegular(path.join(folder, f.name), f.bytes);
     checkMedia(f, bytes);
+    files[f.name] = bytes;
   }
-  return { record, digest: hash(json) };
+  return { record, digest: hash(json), files };
 }
 async function generate(source, budget, out) {
   const { capture } = require('./capture.cjs');

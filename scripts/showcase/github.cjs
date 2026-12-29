@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Buffer } = require('node:buffer');
 const { execFileSync } = require('node:child_process');
-const { repo, branch } = require('./contract.cjs');
+const { repo, branch, readRegular } = require('./contract.cjs');
 const { fetch, AbortSignal } = globalThis;
 const env = process.env;
 const events = ['push', 'schedule', 'workflow_dispatch'];
@@ -125,9 +125,7 @@ function receipt(run) {
   );
   assert.deepEqual(fs.readdirSync(dir), ['vercel-deployment.json']);
   const file = path.join(dir, 'vercel-deployment.json');
-  const stat = fs.lstatSync(file);
-  assert(stat.isFile() && stat.size <= 65536);
-  return JSON.parse(fs.readFileSync(file));
+  return JSON.parse(readRegular(file, 65536));
 }
 async function verifiedSource(ctx, api = get, read = receipt) {
   const page = await api('actions/artifacts?name=vercel-deployment&per_page=100');

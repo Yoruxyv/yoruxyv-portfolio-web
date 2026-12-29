@@ -6,8 +6,7 @@ const process = require('node:process');
 const { Buffer } = require('node:buffer');
 // The writer never executes the release, installs modules or launches a browser.
 const assert = require('node:assert/strict');
-const fs = require('node:fs'),
-  path = require('node:path');
+const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { branch, repo, names, budget, limit } = require('./contract.cjs');
 const { eventData, receipts, base } = require('./github.cjs');
@@ -69,7 +68,7 @@ function authenticatedGit(env) {
   };
 }
 
-function snapshot(git, dir, oid, previous, cap) {
+function snapshot(git, files, oid, previous, cap) {
   assert.equal(
     git(['remote', 'get-url', '--push', 'origin']).replace(/\.git$/, ''),
     'https://github.com/' + repo,
@@ -77,10 +76,7 @@ function snapshot(git, dir, oid, previous, cap) {
   const tree = (entries) => git(['mktree'], entries.sort().join('\n') + '\n');
   const current = tree(
     [...names, 'manifest.json'].map((name) => {
-      const blob = git(
-        ['hash-object', '-w', '--stdin'],
-        fs.readFileSync(path.join(dir, name)),
-      );
+      const blob = git(['hash-object', '-w', '--stdin'], files[name]);
       return '100644 blob ' + blob + '\t' + name;
     }),
   );
@@ -138,12 +134,12 @@ async function publish() {
   const dir = path.join(env.RUNNER_TEMP, 'pair'),
     cap = budget('.');
   assert.match(env.PLANNED_KEY, /^[a-f0-9]{64}$/);
-  const { record, digest } = checkFolder(dir, cap, env.PLANNED_KEY);
+  const { record, digest, files } = checkFolder(dir, cap, env.PLANNED_KEY);
   assert.equal(digest, env.PAIR_DIGEST, 'Untrusted candidate digest');
   const { oid, record: previous } = await base();
   authorize(ctx, env, record, oid);
   const git = authenticatedGit(env);
-  const tree = snapshot(git, dir, oid, previous, cap);
+  const tree = snapshot(git, files, oid, previous, cap);
   if (
     previous?.files.every((f, i) => f.sha256 === record.files[i].sha256) &&
     previous.key === record.key

@@ -7,7 +7,36 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const file = (root, p) => fs.readFileSync(path.join(root, p));
+const { Buffer } = require('node:buffer');
+// Check and read one handle. On Windows Node has no O_NOFOLLOW, so also
+// compare the opened file identity with the directory entry before reading.
+function readRegular(filename, max) {
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  const fd = fs.openSync(filename, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  try {
+    const stat = fs.fstatSync(fd);
+    assert(stat.isFile() && stat.size <= max, 'Invalid or oversized artifact file');
+    if (!O_NOFOLLOW) {
+      const entry = fs.lstatSync(filename);
+      assert(
+        entry.isFile() && entry.dev === stat.dev && entry.ino === stat.ino,
+        'Unexpected artifact link or replacement',
+      );
+    }
+    const data = Buffer.alloc(stat.size + 1);
+    let offset = 0;
+    while (offset < data.length) {
+      const n = fs.readSync(fd, data, offset, data.length - offset);
+      if (!n) break;
+      offset += n;
+    }
+    assert.equal(offset, stat.size, 'Artifact changed while reading');
+    return data.subarray(0, offset);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+const file = (root, p) => readRegular(path.join(root, p), 100_000_000);
 const repo = 'Yoruxyv/yoruxyv-portfolio-web';
 const branch = 'chore/readme-showcase';
 const raw =
@@ -122,21 +151,19 @@ function fromRelease(directory, receipt, revision) {
     total += bytes;
     assert(total <= 100_000_000, 'Oversized release');
     const filename = path.join(directory, '.vercel/output', p);
-    const stat = fs.lstatSync(filename);
+    const body = readRegular(filename, bytes);
     assert(
-      stat.isFile() &&
-        stat.size === bytes &&
-        hash(fs.readFileSync(filename)) === sha256,
+      body.length === bytes && hash(body) === sha256,
       'Release inventory mismatch',
     );
     if (p === 'config.json') continue;
     const url = p === 'static/index.html' ? '/' : p.slice(6);
     assert(!Object.hasOwn(entries, url));
-    entries[url] = { key: sha256, mime: types[path.extname(p).slice(1)], bytes, p };
+    entries[url] = { key: sha256, mime: types[path.extname(p).slice(1)], bytes, body };
   }
-  return source(entries, (e) => file(directory, '.vercel/output/' + e.p), revision);
+  return source(entries, revision);
 }
-function source(index, read, expected) {
+function source(index, expected) {
   function asset(url) {
     assert(
       /^\/[A-Za-z0-9_./-]*$/.test(url) && !url.includes('..') && !url.includes('//'),
@@ -144,7 +171,7 @@ function source(index, read, expected) {
     const e = index[url];
     assert(e?.mime, 'Unrecognized browser resource ' + url);
     assert.match(e.key, /^[a-f0-9]{64}$/);
-    const body = read(e);
+    const body = Buffer.from(e.body);
     if (e.bytes !== undefined) assert.equal(body.length, e.bytes);
     assert.equal(hash(body), e.key, 'Unexpected asset digest for ' + url);
     return { contentType: e.mime, body };
@@ -208,6 +235,7 @@ function signature(input) {
 }
 module.exports = {
   hash,
+  readRegular,
   repo,
   branch,
   names,
