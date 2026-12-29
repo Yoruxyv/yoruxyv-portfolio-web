@@ -8,8 +8,8 @@ This is my interactive developer portfolio, inspired by Vincent van Gogh’s _Th
 
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: no-preference)" srcset="docs/assets/showcase/living-painting.webp">
-    <img src="docs/assets/starry-night-hero.webp" alt="Hans Valerie’s portfolio beside the swirling blue sky and lit village of Vincent van Gogh’s The Starry Night">
+    <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/Yoruxyv/yoruxyv-portfolio-web/refs/heads/chore/readme-showcase/current/living-painting.webp">
+    <img src="https://raw.githubusercontent.com/Yoruxyv/yoruxyv-portfolio-web/refs/heads/chore/readme-showcase/current/starry-night-hero.webp" alt="Hans Valerie’s portfolio beside the swirling blue sky and lit village of Vincent van Gogh’s The Starry Night">
   </picture>
 </p>
 

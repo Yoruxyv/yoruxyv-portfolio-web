@@ -1,6 +1,12 @@
 # Capturing A Living Starry Night
 
-The eight animated previews show the English portfolio at [E8.6](https://github.com/Yoruxyv/hans-portfolio-web/tree/b6ad696e9e79af8632e3123cdd6c0a3c64424e1a). They belong to the [repository README](../../../README.md). The website loads its own artwork and scene resources.
+The portfolio and profile READMEs share a [generated hero and reduced-motion image](../../operations/readme-showcase.md). The four-second animation has 240 distinct frames at 960 × 546. Both files come from the verified production release and stay outside the website build.
+
+The other 20 gallery files use 11,181,270 bytes. That leaves 5,595,946 bytes for the generated pair under the 16 MiB limit. The [initial generation](https://github.com/Yoruxyv/yoruxyv-portfolio-web/actions/runs/52560000955) used 5,120,958 bytes for motion and 211,204 bytes for the still, bringing the gallery to 16,513,432 bytes. Each refresh checks the combined size again.
+
+## Original capture record
+
+The eight animated previews archived here show the English portfolio at [E8.6](https://github.com/Yoruxyv/hans-portfolio-web/tree/b6ad696e9e79af8632e3123cdd6c0a3c64424e1a). The [repository README](../../../README.md) retains seven of these takes. The painting and its still remain here as historical evidence. The website loads its own artwork and scene resources.
 
 ## The takes
 
@@ -33,7 +39,7 @@ Average FPS divides the encoded frame count by the sum of the WebP frame duratio
 - **What the Wind Kept and The Sea Between Stops.** The bells wait more than 22 ms between draws and the train waits more than 21 ms. Most frames in both takes last 27 or 28 ms. One train frame lasts 55 ms.
 - **Celestial Atlas.** The page turns reach 60 FPS. The cover stays still for 502 ms and the last spread for 965 ms.
 
-The eight animations total **16,296,860 bytes**. The seven village and planet stills add 201,762 bytes. With the existing 198,450-byte hero, these previews use 16,697,072 bytes.
+The eight animations total **16,296,860 bytes**. The seven village and planet stills add 201,762 bytes. With the original 198,450-byte hero, these previews use 16,697,072 bytes.
 
 ## Portfolio stills
 
@@ -50,7 +56,7 @@ The viewport was 1000 × 1250 CSS pixels at a device pixel ratio of 1.5 with mot
 | [Quote and footer](footer.webp)     | 496 × 322 |      8,192 |
 | [Colophon](colophon.webp)           | 496 × 361 |     18,782 |
 
-The six stills add **79,700 bytes**. Together the gallery uses **16,776,772 of 16,777,216 bytes** in the 16 MiB README media budget. The captures stay under `docs/assets/` and are excluded from the website build.
+The six stills add **79,700 bytes**. Together the original gallery used **16,776,772 of 16,777,216 bytes** in the 16 MiB README media budget. The captures stay under `docs/assets/` and are excluded from the website build.
 
 ## Credits
 
