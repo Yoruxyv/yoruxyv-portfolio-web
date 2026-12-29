@@ -61,6 +61,7 @@ jobs:
         run: |
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner
           "$RUNNER_TEMP/gitleaks" dir --redact --no-banner --config .gitleaks.toml
+          GITLEAKS_BINARY="$RUNNER_TEMP/gitleaks" node --test scripts/showcase/secrets.test.cjs
   codeql:
     name: JavaScript / TypeScript CodeQL
     runs-on: ubuntu-latest
