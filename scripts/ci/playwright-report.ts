@@ -50,7 +50,14 @@ export default class InventoryReporter implements Reporter {
     }));
     writeFileSync(
       `playwright-${shard ?? 'inventory'}.json`,
-      JSON.stringify({ shard, status: result.status, tests }),
+      JSON.stringify({
+        shard,
+        status: result.status,
+        tests,
+        attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+        revision: process.env.PORTFOLIO_SOURCE_REVISION,
+        build: process.env.BUILD_SHA,
+      }),
     );
   }
 }
