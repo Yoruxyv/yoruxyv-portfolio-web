@@ -29,11 +29,15 @@ export function deployedInventory(
   assert(typeof raw === 'string');
   assert.equal(sha256(Buffer.from(raw)), release['manifestSha256']);
   const manifest = object(JSON.parse(raw));
-  assert.equal(manifest['revision'], home.revision);
+  const revision = manifest['revision'];
+  assert(typeof revision === 'string' && /^[a-f0-9]{40}$/.test(revision));
+  assert.equal(revision, home.revision);
   assert.deepEqual(manifest['observations'], inventory['observations']);
   assert.deepEqual(manifest['observations'], release['observations']);
   const pages = object(manifest['pageSha256']);
-  assert.equal(pages['index.html'], home.digest);
+  const digest = pages['index.html'];
+  assert(typeof digest === 'string' && /^[a-f0-9]{64}$/.test(digest));
+  assert.equal(digest, home.digest);
   const { urls, localFiles } = renderedInventory(document, home.revision, true, now);
   assert(localFiles && urls.length);
   const files = manifest['files'];
@@ -54,6 +58,8 @@ export function deployedInventory(
   assert(paths.has('static/' + cvPath));
   return {
     ...inventory,
+    revision,
+    digest,
     urls: [
       ...new Set([
         ...urls,
@@ -80,10 +86,6 @@ async function discover() {
   const branch = process.env.DEFAULT_BRANCH;
   assert(output && repo && branch);
   const home = await servingHome();
-  appendFileSync(
-    output,
-    'revision=' + home.revision + '\ndigest=' + home.digest + '\n',
-  );
   const ids = gh(
     'run',
     'list',
@@ -134,7 +136,12 @@ async function discover() {
       );
       const path = join(dir, 'verified.json');
       writeFileSync(path, JSON.stringify(verified));
-      appendFileSync(output, 'inventory=' + path + '\n');
+      // Workflow outputs come from the verified release manifest. The public
+      // page only establishes which release matches the serving deployment.
+      appendFileSync(
+        output,
+        `inventory=${path}\nrevision=${verified.revision}\ndigest=${verified.digest}\n`,
+      );
       console.log(
         'Verified serving release ' + home.revision + ' from Quality run ' + id + '.',
       );

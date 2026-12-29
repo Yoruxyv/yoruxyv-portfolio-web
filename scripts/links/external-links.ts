@@ -558,14 +558,34 @@ function localPages(binary: string, directory: string) {
   return pages;
 }
 
+/** A missing receipt can require a fallback build. In that case observe the
+ * apex at scan time and keep unverified response data out of workflow files. */
+export async function scanIdentity(
+  mode: Mode,
+  env: NodeJS.ProcessEnv = process.env,
+  read = servingHome,
+) {
+  if (mode === 'pr' || env.LINK_PRODUCTION !== 'true') return;
+  if (env.LINK_REUSED_PRODUCTION === 'true')
+    return { revision: env.LINK_SERVING_REVISION, digest: env.LINK_SERVING_DIGEST };
+  const current = await read().catch(() => undefined);
+  if (!current) return;
+  console.log('Fallback observation of serving commit ' + current.revision + '.');
+  return {
+    revision:
+      current.revision === env.GITHUB_SHA ? env.GITHUB_SHA : 'different from checkout',
+    digest: current.digest,
+  };
+}
+
 function scheduledCandidates(
   binary: string,
   directory: string,
   mode: 'daily' | 'full',
   revision: string,
+  served: string | undefined,
 ) {
   const managed = process.env.LINK_PRODUCTION === 'true';
-  const served = process.env.LINK_SERVING_REVISION;
   const reuse = process.env.LINK_REUSED_PRODUCTION === 'true';
   const sameRevision = !managed || revision === served;
   const source = collectSource(
@@ -593,7 +613,12 @@ function scheduledCandidates(
   return { urls, inventory };
 }
 
-function collectCandidates(binary: string, directory: string, mode: Mode) {
+function collectCandidates(
+  binary: string,
+  directory: string,
+  mode: Mode,
+  served: string | undefined,
+) {
   const revision = git('rev-parse', 'HEAD').trim();
   if (mode === 'pr') {
     const baseSha = process.env.LINK_BASE_SHA ?? '';
@@ -620,7 +645,7 @@ function collectCandidates(binary: string, directory: string, mode: Mode) {
     );
     return { urls: plan.urls, inventory };
   }
-  return scheduledCandidates(binary, directory, mode, revision);
+  return scheduledCandidates(binary, directory, mode, revision, served);
 }
 
 function reportPrelaunch(plan: ReturnType<typeof planPrelaunchScan>) {
@@ -635,7 +660,7 @@ function reportPrelaunch(plan: ReturnType<typeof planPrelaunchScan>) {
 export async function reconcilePromotion(
   mode: Mode,
   remaining: ReturnType<typeof classifyReport>['failed'],
-  digest = process.env.LINK_SERVING_DIGEST,
+  digest: string | undefined,
   read = servingHome,
 ) {
   const affected = (f: (typeof remaining)[number]) =>
@@ -660,7 +685,8 @@ async function run() {
     throw new Error('Missing scanner configuration.');
   const directory = mkdtempSync(join(tmpdir(), 'portfolio-urls-'));
   try {
-    const candidates = collectCandidates(binary, directory, mode);
+    const identity = await scanIdentity(mode);
+    const candidates = collectCandidates(binary, directory, mode, identity?.revision);
     const plan = planPrelaunchScan(
       candidates.urls,
       candidates.inventory,
@@ -692,7 +718,7 @@ async function run() {
         ...second.failed,
       ];
     }
-    remaining = await reconcilePromotion(mode, remaining);
+    remaining = await reconcilePromotion(mode, remaining, identity?.digest);
     const { broken, inconclusive, review, failed } = auditOutcome(mode, remaining);
     await reportReview(urls, first, second, review);
     summary(

@@ -7,6 +7,7 @@ import { productionUrl, sha256 } from '../../../scripts/release/vercel-release';
 import {
   scheduledTargets,
   servingHome,
+  scanIdentity,
   reconcilePromotion,
   classifyLink,
 } from '../../../scripts/links/external-links';
@@ -62,6 +63,34 @@ it('uses the fixed apex and exact served bytes, rejecting error pages and missin
   await expect(
     servingHome(() => Promise.resolve(new Response('loading'))),
   ).rejects.toThrow();
+});
+
+it('only forwards verified release metadata and never exports a fallback response', async () => {
+  const read = vi.fn(() => Promise.resolve(home));
+  const env = { LINK_PRODUCTION: 'true', GITHUB_SHA: revision };
+  const live = deployedInventory(home, inventory, receipt, now);
+  expect(await scanIdentity('pr', env, read)).toBeUndefined();
+  expect(await scanIdentity('daily', {}, read)).toBeUndefined();
+  expect(
+    await scanIdentity(
+      'full',
+      {
+        ...env,
+        LINK_REUSED_PRODUCTION: 'true',
+        LINK_SERVING_REVISION: live.revision,
+        LINK_SERVING_DIGEST: live.digest,
+      },
+      read,
+    ),
+  ).toEqual(home);
+  expect(read).not.toHaveBeenCalled();
+  expect(await scanIdentity('daily', env, read)).toEqual(home);
+  expect(
+    await scanIdentity('full', { ...env, GITHUB_SHA: 'b'.repeat(40) }, read),
+  ).toEqual({ revision: 'different from checkout', digest: home.digest });
+  expect(
+    await scanIdentity('daily', env, () => Promise.reject(new Error('offline'))),
+  ).toBeUndefined();
 });
 
 it('keeps the previous deployment and third-party links covered while all new Engineering routes await publication', () => {
