@@ -7,6 +7,7 @@ import {
   author,
   categories,
   externalMergedPullQuery,
+  mergeDay,
   minimumStars,
   repositoryUrl,
   summarize,
@@ -126,12 +127,7 @@ const archiveDate = date(snapshot.observedAt);
   </div>
   <div class="ledger" id="contribution-ledger" data-no-sky>
     {repositories.map((repo, index) => (
-      <section
-        class="repo-group reveal"
-        data-repository={`${repo.owner}/${repo.name}`}
-        data-stars={repo.stars}
-        aria-labelledby={`repo-${index}`}
-      >
+      <section class="repo-group reveal" aria-labelledby={`repo-${index}`}>
         <div class="repo-heading">
           <h3 class="repo-name" id={`repo-${index}`}>
             <a href={repositoryUrl(repo)} target="_blank" rel="noopener noreferrer">
@@ -193,7 +189,7 @@ const archiveDate = date(snapshot.observedAt);
               </div>
               <div class="merge-info">
                 <span>{t('contributions.merged')}</span>
-                <time datetime={pull.mergedAt}>{date(pull.mergedAt)}</time>
+                <time datetime={mergeDay(pull.mergedAt)}>{date(pull.mergedAt)}</time>
               </div>
             </li>
           ))}

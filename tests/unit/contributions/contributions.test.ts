@@ -6,6 +6,7 @@ import historical from '@/contributions/historical.json';
 import {
   categories,
   formatDate,
+  mergeDay,
   orderRepositories,
   repositoryUrl,
   snapshotSchema,
@@ -94,8 +95,11 @@ describe('snapshot contract', () => {
     );
     expect(formatDate('2026-12-07', 'long')).toBe('7 December 2026');
   });
-  it('prints V14 short date labels in UTC', () => {
-    expect(formatDate('2026-09-02T01:00:00+02:00')).toBe('1 Sep 2026');
+  it('keeps the machine date and visible label on the same UTC day', () => {
+    const mergedAt = '2026-09-02T01:00:00+02:00';
+    expect(formatDate(mergedAt)).toBe('1 Sep 2026');
+    expect(mergeDay(mergedAt)).toBe('2026-09-01');
+    expect(mergeDay('2026-12-31T23:15:00-03:00')).toBe('2027-01-01');
   });
   it('rejects duplicated repositories, pull identities, categories, alien URLs and malformed metadata', () => {
     const repo = sample.repositories[0];
