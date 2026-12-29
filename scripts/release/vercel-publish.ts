@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import assert from 'node:assert/strict';
-import { cvPath, localizedPages } from '#portfolio-site';
+import { cvPath, sitePages } from '#portfolio-site';
 import { spawnSync } from 'node:child_process';
 import { renameSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -175,7 +175,7 @@ async function verifyAssetResponse(
       actualSha256: digest,
     };
   }
-  if (localizedPages.some(({ image }) => image === path))
+  if (sitePages.some(({ image }) => image === path))
     assert(
       response.headers.get('content-type')?.startsWith('image/jpeg'),
       'The social card must be image/jpeg.',
@@ -287,7 +287,7 @@ async function checkBatchFailures(
     ({ diagnostics: asset }) =>
       !asset.mismatch ||
       asset.vercelCache !== 'HIT' ||
-      !localizedPages.some(({ path }) => '/' + path === asset.path),
+      !sitePages.some(({ path }) => '/' + path === asset.path),
   );
   if (terminal) throw terminal;
   for (const error of errors) {
@@ -338,7 +338,7 @@ export async function smokeDeployment(
   assets.push(cv);
   const verify = async (file: (typeof assets)[number]) => {
     const path = file.path.slice('static/'.length);
-    const page = localizedPages.find(({ file }) => file === path);
+    const page = sitePages.find(({ file }) => file === path);
     const target = new URL(page?.path ?? path, origin);
     let response: Response | undefined;
     try {
@@ -510,7 +510,7 @@ async function api(base: string, path: string, token: string, deadline?: AbortSi
 }
 
 async function verifyDomains() {
-  const paths = new Set(localizedPages.flatMap(({ path, image }) => [path, image]));
+  const paths = new Set(sitePages.flatMap(({ path, image }) => [path, image]));
   paths.add(cvPath);
   for (const path of paths) {
     const response = await fetch(`https://${wwwHost}/${path}`, {

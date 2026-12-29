@@ -43,7 +43,7 @@ The [story catalog](../../src/content/stories.json) uses independently authored 
 
 ## Technology marks
 
-The [personal CV](../cv.md) is reserved personal material. Replace it when adapting this site.
+The [Engineering illustrations](../engineering/behind-the-engineering.md) include three AI-assisted landscape and invitation exports. The [art inventory](../../src/engineering/build/media.ts) records their exact bytes, dimensions and digests. The three exports and the [personal CV](../cv.md) are separate from the original software implementation. The painting study uses the same credited reproduction and traced geometry as the homepage.
 
 Semantix and Tachyron retain their source PNGs beside lossless WebP delivery copies. The [provenance record](../../src/content/provenance.json) preserves both file digests. Validation compares decoded pixels before serving the smaller files. The build also groups monochrome technology paths into one local SVG with a view per mark. Flutter and Dart retain their separate brand assets and notices.
 

@@ -196,11 +196,16 @@ export function serves(asset: Asset, owner: string) {
 function requestIssue(
   asset: Asset | undefined,
   route: string,
+  engineering: boolean,
   owner: string | undefined,
   requested: number | undefined,
   generation: number,
 ) {
   if (!asset || (asset.route && asset.route !== route)) return 'Unassigned request: ';
+  // A selection on the homepage never authorizes a second document's resources.
+  if (engineering)
+    return serves(asset, 'engineering') ? undefined : 'Unselected resource: ';
+  if (asset.owner === 'engineering') return 'Unselected resource: ';
   if (
     asset.owner !== 'page' &&
     (!owner || !serves(asset, owner) || requested !== generation)
@@ -277,16 +282,18 @@ export function requestIssues(
   events: SessionEvent[],
 ) {
   const issues: string[] = [];
+  const engineering = review.files.get(route)?.owner === 'engineering';
   let selection: Selection = { generation: 0, trainUsed: false };
   for (const event of events) {
     if (event.kind !== 'request') {
       selection = nextSelection(selection, event, issues);
       continue;
     }
-    if (consumePreparation(review, selection, event)) continue;
+    if (!engineering && consumePreparation(review, selection, event)) continue;
     const issue = requestIssue(
       review.files.get(event.path),
       route,
+      engineering,
       selection.owner,
       event.generation,
       selection.generation,
@@ -313,13 +320,18 @@ function inventoryIssues(report: Report, review: Ownership) {
 
 function checkRoute(
   route: Report['routes'][number],
+  owner: 'page' | 'engineering',
   review: Ownership,
   issues: string[],
 ) {
-  if (review.templates.get(route.file) !== route.templateSha256)
+  const template =
+    owner === 'engineering'
+      ? createHash('sha256').digest('hex')
+      : review.templates.get(route.file);
+  if (template !== route.templateSha256)
     issues.push('Changed template content: ' + route.file);
   for (const path of [...route.entry, ...route.hintedPaths]) {
-    if (review.files.get(path)?.owner !== 'page')
+    if (review.files.get(path)?.owner !== owner)
       issues.push('Automatic dependency: ' + path);
   }
 }
@@ -336,7 +348,9 @@ export function performanceAccounting(
 ) {
   const issues = inventoryIssues(report, review);
   checkChunks(report, chunks, review, issues);
-  for (const route of report.routes) checkRoute(route, review, issues);
+  for (const route of report.routes) checkRoute(route, 'page', review, issues);
+  for (const route of report.engineering)
+    checkRoute(route, 'engineering', review, issues);
   return { issues, distribution: distributionByOwner(report, review) };
 }
 
@@ -362,7 +376,9 @@ function distributionByOwner(report: Report, review: Ownership) {
     return {
       owner,
       total: costs(),
-      routes: report.routes.map(({ file }) => ({ file, ...costs(file) })),
+      routes: (owner === 'engineering' ? report.engineering : report.routes).map(
+        ({ file }) => ({ file, ...costs(file) }),
+      ),
     };
   });
 }

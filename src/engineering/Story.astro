@@ -1,0 +1,189 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+import type { chapters, Copy } from './build/copy';
+import { evidence, reading, references } from './build/copy';
+import { formatTime, gaps, railStart, schedules } from './measurements';
+import Painting from './Painting.astro';
+import Fairy from './Fairy.astro';
+import Railway from './Railway.astro';
+import Signals from './Signals.astro';
+
+interface Props {
+  chapter: (typeof chapters)[number];
+  index: string;
+  copy: Copy;
+  space: string;
+}
+
+const { chapter, index, copy, space } = Astro.props;
+const railway = chapter === 'railway';
+const finish = schedules[1].finish;
+---
+
+<section id={chapter} class="story" aria-labelledby={`title-${chapter}`}>
+  <div class="title">
+    <p>
+      <span class="mini">{copy.title}</span>
+      <span class="index">{index}</span>
+    </p>
+    <h2 id={`title-${chapter}`}>
+      {copy[`${chapter}.title`]}
+      {space}
+      <em>{copy[`${chapter}.emphasis`]}</em>
+    </h2>
+  </div>
+  <div class="art">
+    <div class="scene">
+      {chapter === 'painting' && <Painting copy={copy} />}
+      {chapter === 'fairy' && <Fairy copy={copy} />}
+      {railway && <Railway />}
+    </div>
+    <div class="control">
+      {chapter === 'painting' ? (
+        <>
+          <button type="button" data-set="0">
+            {copy['painting.together']}
+          </button>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value="100"
+            aria-label={copy['painting.range']}
+          />
+          <button type="button" data-set="100">
+            {copy['painting.apart']}
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            class="play"
+            data-play={copy.play}
+            data-pause={copy.pause}
+            data-replay={copy.replay}
+            data-step={copy.step}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M7 3 21 12 7 21Z" />
+            </svg>
+            <span>{copy.play}</span>
+          </button>
+          <input
+            type="range"
+            min="0"
+            max={railway ? finish : 100}
+            value={railway ? railStart : 21}
+            aria-label={copy[`${chapter}.range`]}
+          />
+          {railway && (
+            <span class="timer">
+              <span>{formatTime(railStart)}</span>
+              <small> / {formatTime(finish)}</small>
+            </span>
+          )}
+        </>
+      )}
+    </div>
+    {railway && <Signals copy={copy} />}
+    <p class="caption">{copy[`${chapter}.caption`]}</p>
+  </div>
+  <div class="copy">
+    <p>{copy[`${chapter}.text`]}</p>
+    {chapter === 'fairy' && (
+      <div class="compare">
+        <div class="mode" role="group" aria-label={copy['fairy.phase']}>
+          <button type="button" aria-pressed="true">
+            {copy['fairy.takeoff']}
+          </button>
+          <button type="button" aria-pressed="false">
+            {copy['fairy.turn']}
+          </button>
+        </div>
+        <div class="comparison" aria-live="polite">
+          <div>
+            <small>{copy.before}</small>
+            <strong>{gaps[0][0]} ms</strong>
+          </div>
+          <span aria-hidden="true">→</span>
+          <div>
+            <small>{copy.after}</small>
+            <strong>{gaps[0][1]} ms</strong>
+          </div>
+        </div>
+      </div>
+    )}
+    {railway && (
+      <div class="compare">
+        <div class="mode" role="group" aria-label={copy['railway.jobs']}>
+          <button type="button" aria-pressed="false">
+            {copy['railway.two']} <b>{formatTime(schedules[0].finish)}</b>
+          </button>
+          <button type="button" aria-pressed="true">
+            {copy['railway.four']} <b>{formatTime(finish)}</b>
+          </button>
+        </div>
+      </div>
+    )}
+    <p class="insight">{copy[`${chapter}.hint`]}</p>
+  </div>
+  <div class="reading">
+    <details>
+      <summary>
+        <i aria-hidden="true">+</i>
+        {copy[`${chapter}.more`]}
+      </summary>
+      <div class="notes">
+        {reading[chapter].map((id) => {
+          const note = copy.notes[id];
+          return (
+            <div>
+              <h3>{note.title}</h3>
+              <p>{note.body}</p>
+              <div class="refs">
+                {id === 'runs' ? (
+                  <>
+                    <span>{note.label}</span>
+                    {schedules.map((run, i) => (
+                      <a
+                        tabindex="0"
+                        href={references.runs[i]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={note.label + ' · ' + formatTime(run.finish)}
+                      >
+                        {formatTime(run.finish)} <span aria-hidden="true">↗</span>
+                      </a>
+                    ))}
+                  </>
+                ) : (
+                  <a
+                    tabindex="0"
+                    href={references[id]}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {note.label} <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {chapter === 'fairy' && <p class="method">{copy['fairy.method']}</p>}
+    </details>
+    <a
+      tabindex="0"
+      href={evidence[chapter]}
+      class="evidence"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {copy[`${chapter}.evidence`]} <span aria-hidden="true">↗</span>
+    </a>
+  </div>
+</section>

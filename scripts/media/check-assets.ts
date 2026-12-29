@@ -13,6 +13,7 @@ import {
 import { recordLiveBudget } from '../performance/live-budget';
 import { gzipSync } from 'node:zlib';
 import provenance from '@/content/provenance.json';
+import { invitation, railwayLayers } from '@/engineering/build/media';
 import { cvByteLimit } from '@/profile/cv';
 import { loadProfile } from '@/profile/load';
 import {
@@ -34,6 +35,7 @@ const budgets = {
   font: 74 * kib,
   hero: 770 * kib,
   lazyImages: lazyImageBudget,
+  railwayLayers: 236 * kib,
   windTexture: windTextureLimit,
 };
 
@@ -43,18 +45,22 @@ for (const file of await readdir('src/shared', { recursive: true })) {
 }
 
 const assets = await readdir('dist/_astro');
-// Only this exact fingerprinted texture has a separate allowance. The full
-// distribution inventory still owns and charges every file, including Wind.
+// The Wind texture and the two layers exclusive to Engineering each have their
+// own caps. The homepage invitation remains in the original lazy image budget.
 const wind = assets.find((file) => /^wind\.[\w-]{8}\.webp$/.test(file));
 if (!wind) throw new Error('Missing Wind texture.');
 const valley = await readFile(join('dist/_astro', wind));
 const artworkPaths = new Set(publicArtwork.map(({ file }) => 'media/' + file));
+const railway = railwayLayers.map(({ file }) => 'media/' + file);
 const lazyImagePaths = (await readdir('dist', { recursive: true, withFileTypes: true }))
   .filter((entry) => entry.isFile() && imageExtension.test(entry.name))
   .map((entry) =>
     relative('dist', join(entry.parentPath, entry.name)).split(sep).join('/'),
   )
-  .filter((path) => !artworkPaths.has(path) && path !== '_astro/' + wind);
+  .filter(
+    (path) =>
+      !artworkPaths.has(path) && path !== '_astro/' + wind && !railway.includes(path),
+  );
 async function total(
   directory: string,
   files: string[],
@@ -113,6 +119,7 @@ const measured = {
     (await readFile('dist/media/painting-shader.glsl')).length,
   windTexture: valley.length,
   lazyImages: await total('dist', lazyImagePaths, imageExtension),
+  railwayLayers: await total('dist', railway, imageExtension),
 };
 for (const key of Object.keys(measured)) {
   const budget = Object.entries(budgets).find(([name]) => name === key)?.[1];
@@ -147,6 +154,21 @@ if (
   !valley.equals(await readFile('src/sky/wind/wind.webp'))
 )
   throw new Error('Invalid Wind texture.');
+
+for (const item of [invitation, ...railwayLayers]) {
+  const image = await readFile(join('dist/media', item.file));
+  const info = await sharp(image).metadata();
+  if (
+    image.length !== item.bytes ||
+    sha256(image) !== item.sha256 ||
+    info.format !== 'webp' ||
+    (info.pages ?? 1) !== 1 ||
+    !info.hasAlpha ||
+    info.width !== item.width ||
+    info.height !== item.height
+  )
+    throw new Error('Invalid Engineering artwork: ' + item.file);
+}
 
 const images = [
   provenance.artwork,
@@ -211,7 +233,7 @@ console.log('Aggregate gzip bytes', {
   staticRaw: report.distributionBytes,
 });
 console.table(
-  report.routes.map((r) => ({
+  [...report.routes, ...report.engineering].map((r) => ({
     route: r.file,
     initial: r.text.brotli,
     html: r.html.brotli,

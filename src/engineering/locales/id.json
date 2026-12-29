@@ -1,0 +1,115 @@
+{
+  "title": "Di balik rekayasa",
+  "back": "Kembali ke portofolio",
+  "description": "Jelajahi desa dalam lukisan, bandingkan gerakan di ponsel, dan ikuti perubahan portofolio melalui pengujian otomatis.",
+  "painting.text": "Saya memakai Astro untuk membuat HTML statis dalam tiga bahasa dari berkas lokal dan salinan data GitHub. Isi situs bisa langsung dibaca meski langit tetap diam.",
+  "fairy.text": "Gambar yang tersimpan di cache pun perlu waktu untuk dirender. Di Midnight Visitor, saya memangkas area kaca di luar lengkungan. Pada ponsel dalam posisi tegak, saya menjadwalkan penggambaran awal ruangan dan anak kucing secara bertahap.",
+  "railway.text": "Kereta mewakili tugas uji peramban yang selesai terakhir di GitHub Actions. Dua grup sudah berjalan paralel. Saya membagi berkas uji tiap grup menjadi dua dan menjalankan pemeriksaan tautan bersamaan dengan pengujian.",
+  "painting.hint": "Geser untuk menyatukan lapisan. Langit dan desa berasal dari satu gambar. Shader WebGL membaca peta kedalaman yang digambar tangan untuk menentukan jarak pergeseran tiap sapuan kuas. Enam tombol tetap sejajar dengan jendela di lukisan.",
+  "fairy.hint": "Beralih dari Awal ke Belokan. Jeda awal berkurang hampir separuh, tetapi gerak saat berbelok makin tersendat. Saya ingin peri terbang mulus tanpa kehilangan detail.",
+  "railway.hint": "Lampu menandai grup yang aktif. Saya menunggu {minutes} menit {seconds} detik lebih singkat hingga semua pemeriksaan lolos, tetapi total waktu runner bertambah {extra} detik.",
+  "painting.evidence": "Catatan grafis",
+  "painting.title": "Di balik",
+  "painting.emphasis": "lukisan.",
+  "fairy.evidence": "Pengukuran ponsel",
+  "fairy.title": "Saat peri",
+  "fairy.emphasis": "tersendat.",
+  "railway.evidence": "Alur verifikasi",
+  "railway.title": "Lebih cepat",
+  "railway.emphasis": "lolos uji.",
+  "painting.nav": "Lukisan",
+  "fairy.nav": "Gerak",
+  "painting.caption": "Ilustrasi lapisan · The Starry Night, Vincent van Gogh",
+  "fairy.caption": "Kecepatan ⅙ · Median jeda terpanjang antarbingkai yang dicatat Chrome dalam empat pasang uji di satu ponsel Android",
+  "railway.caption": "Dua pemeriksaan kode · Masing-masing {passed} lulus, {skipped} dilewati · Des 2026",
+  "play": "Putar",
+  "pause": "Jeda",
+  "replay": "Ulangi",
+  "step": "Langkah",
+  "fairy.phase": "Fase terbang",
+  "fairy.takeoff": "Awal",
+  "fairy.turn": "Belokan",
+  "railway.jobs": "Tugas peramban",
+  "railway.two": "Dua grup",
+  "railway.four": "Empat grup",
+  "painting.together": "Satukan",
+  "painting.range": "Jarak antarlapisan",
+  "painting.apart": "Pisahkan",
+  "fairy.range": "Penerbangan peri",
+  "railway.range": "Waktu alur kerja",
+  "before": "Sebelum",
+  "after": "Sesudah",
+  "skip": "Langsung ke kisah",
+  "portfolio": "Portofolio",
+  "next": "Berikutnya",
+  "railway.queued": "Antrean",
+  "railway.select": "Memilih pemeriksaan",
+  "railway.build": "Membangun situs",
+  "railway.active": "1 grup aktif",
+  "railway.verify": "Verifikasi hasil",
+  "railway.wait": "Menunggu",
+  "railway.gate": "Pemeriksaan akhir",
+  "railway.passed": "Pemeriksaan lolos",
+  "railway.checkLinks": "Memeriksa tautan",
+  "railway.links": "Tautan",
+  "railway.pending": "Menunggu",
+  "railway.running": "Berjalan",
+  "railway.complete": "Lolos",
+  "railway.realtime": "Putar dalam waktu nyata",
+  "railway.fast": "Putar satu menit per detik",
+  "painting.sky": "Langit",
+  "painting.village": "Desa",
+  "painting.targets": "Tombol",
+  "railway.parallel": "{count} grup paralel",
+  "notes": {
+    "architecture": {
+      "title": "Bingkai pertama",
+      "body": "CSS mengatur ukuran lukisan. Setelah gambar tampil, TypeScript memulai animasi. Jika WebGL gagal, Canvas 2D bisa menggerakkan bagian kecil lukisan. Jika itu pun gagal, gambar tetap terlihat.",
+      "label": "Arsitektur situs statis"
+    },
+    "windows": {
+      "title": "Enam jendela",
+      "body": "Saya menyimpan posisi jendela relatif terhadap lukisan. CSS menyesuaikan area sentuh di layar sempit. Setiap tombol punya nama yang bisa dibaca pembaca layar. Navigasi papan ketik dan mode pengurangan gerak melewati penerbangan peri.",
+      "label": "Posisi jendela"
+    },
+    "scenes": {
+      "title": "Satu adegan setiap kali",
+      "body": "Saya memisahkan HTML, CSS, dan kode tiap adegan agar membuka Train tak ikut memuat lima adegan lain. Saya pun perlu menangani pemuatan awal yang lambat, percobaan ulang, dan pelepasan sumber daya saat adegan ditutup.",
+      "label": "Pemisahan adegan"
+    },
+    "raster": {
+      "title": "Dari berkas ke bingkai",
+      "body": "Pramuat bisa mengambil berkas lebih awal. Peramban masih harus mendekode gambar dan menyiapkan grafis. Rasterisasi mengubah bentuk menjadi piksel. Setelah lapisan digabung, bingkai belum tentu langsung tampil. Satu jeda terjadi saat rasterisasi, tetapi saya belum bisa memastikan seluruh jeda itu berasal dari GPU.",
+      "label": "Menelusuri jeda"
+    },
+    "light": {
+      "title": "Saat peri terbang",
+      "body": "First Light berjalan terpisah dari pemuatan adegan. Di desktop yang memenuhi syarat, saya memanfaatkan waktu senggang untuk menyiapkan grafis. Menahan penunjuk di atas Train selama 450 ms bisa memicu persiapan lanjutan. Saat adegan dimuat, peri berubah menjadi lampu depan kereta atau ngengat. Saat adegan dibuka lagi, aset bisa dipakai ulang dan penerbangan lebih singkat.",
+      "label": "First Light"
+    },
+    "trials": {
+      "title": "Konsekuensi perbaikan",
+      "body": "Saya membuang lapisan gradasi tambahan yang menunda bingkai di tengah penerbangan. Bayangan di danau saya pertahankan karena air tampak kusam tanpanya. Untuk membatasi penggunaan memori, saya melepas kanvas Train yang tak terpakai paling lambat 35 detik setelah First Light selesai.",
+      "label": "Perubahan yang saya urungkan"
+    },
+    "shards": {
+      "title": "Waktu tunggu terlama",
+      "body": "Jalur kritis adalah rangkaian tugas yang menentukan waktu selesai. Durasi tugas uji terlama turun dari {slow} menjadi {fast} detik. Pemeriksaan tautan tak perlu lagi menunggu laporan pengujian.",
+      "label": "Cara saya membagi pengujian"
+    },
+    "runs": {
+      "title": "Pengujian yang sama",
+      "body": "Tiap grup, atau shard, memeriksa sidik digital hasil build. Saya mencocokkan empat laporan dengan daftar uji. Jika ada ID pengujian yang hilang atau tercatat dua kali, verifikasi gagal. Waktu tiap runner tetap dihitung meski tugasnya tumpang tindih. Dua proses belum cukup untuk memperkirakan penghematan rata-rata.",
+      "label": "Bandingkan kedua proses"
+    },
+    "parity": {
+      "title": "Lolos uji dan terbit",
+      "body": "Setelah kode digabung, proses rilis memeriksa revisi baru dengan data terbaru. Saat ditinjau, ukuran beranda bahasa Mandarin setelah kompresi pernah 4 bita di bawah batas. Saat rilis, ukurannya justru 55 bita di atas batas. Publikasi pun terhenti.",
+      "label": "Mengapa rilis terhenti"
+    }
+  },
+  "painting.more": "Cara kerja jendela",
+  "fairy.more": "Ikuti satu bingkai",
+  "fairy.method": "Saya melewati First Light dan mengunduh ulang berkas untuk kedua versi. Awal mencakup 600 ms pertama setelah klik. Belokan mencakup rentang 800–1.000 ms sejak peri mulai terbang. Sepanjang penerbangan, median jeda terpanjang turun dari 108 ke 79 ms di ponsel dan dari 59 ke 56 ms dalam empat pasang uji terpisah di desktop. Lintasan hanya ilustrasi.",
+  "railway.more": "Di balik pemeriksaan"
+}

@@ -8,13 +8,14 @@ import { join } from 'node:path';
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import { loadActivity } from '@/activity/load';
 import { repositoryUrl, snapshotSchema, summarize } from '@/contributions/model';
+import { chapters, storyCopy } from '@/engineering/build/copy';
 import { categoryLabel } from '@/i18n/index';
 import { checkCvActions, verifyCv } from '@/profile/cv';
 import { loadProfile } from '@/profile/load';
 import { avatarPath } from '@/profile/snapshot';
-import { localizedPages, releaseBase } from '@/seo/site';
-import { siteBase } from './site-base';
+import { engineeringPages, localizedPages, releaseBase } from '@/seo/site';
 import { nodes } from './check-links';
+import { siteBase } from './site-base';
 
 const snapshotBytes = await readFile('src/contributions/live.json');
 const snapshot = snapshotSchema.parse(JSON.parse(snapshotBytes.toString('utf8')));
@@ -45,14 +46,36 @@ const hasClass = (node: DefaultTreeAdapterTypes.Element, name: string) =>
   attr(node, 'class')?.split(' ').includes(name);
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const pageSha256: Record<string, string> = {};
-
 const base = siteBase(releaseBase());
-for (const { file, locale } of localizedPages) {
+
+async function documentFor(file: string, locale: string) {
   const html = await readFile(join('dist', file));
   const elements = nodes(parse(html.toString('utf8')));
   const document = elements.find((element) => element.tagName === 'html');
   assert(document);
   assert.equal(attr(document, 'lang'), locale);
+  pageSha256[file] = digest(html);
+  return elements;
+}
+
+// These documents are editorial. Verify their own language and chapters before
+// handing their byte digests to the same packaging check as the homepages.
+for (const { file, locale } of engineeringPages) {
+  const elements = await documentFor(file, locale);
+  const title = elements.find((node) => node.tagName === 'h1');
+  assert(title);
+  assert.equal(text(title), storyCopy(locale).title);
+  assert.deepEqual(
+    elements
+      .filter((node) => node.tagName === 'section' && hasClass(node, 'story'))
+      .map((node) => attr(node, 'id')),
+    chapters,
+    `${locale}: Render every Engineering story in reading order`,
+  );
+}
+
+for (const { file, locale } of localizedPages) {
+  const elements = await documentFor(file, locale);
   checkCvActions(elements, base, locale);
   const avatar = elements.find((node) => hasClass(node, 'profile-photo'));
   assert(
@@ -116,7 +139,6 @@ for (const { file, locale } of localizedPages) {
       .sort(),
     `${locale}: Reconcile archive filter counts with the observed categories`,
   );
-  pageSha256[file] = digest(html);
 }
 
 console.log(

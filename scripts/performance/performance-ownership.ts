@@ -136,6 +136,17 @@ export const modules = new Map<string, string>([
   ...['visitor', 'visitor-art', 'visitor-motion'].map(
     (name) => ['src/sky/visitor/' + name + '.ts', 'visitor'] as const,
   ),
+  ...[
+    'stories',
+    'navigation',
+    'painting',
+    'fairy',
+    'train',
+    'railway',
+    'timeline',
+    'motion',
+    'measurements',
+  ].map((name) => ['src/engineering/' + name + '.ts', 'engineering'] as const),
   ...pageModules.map((id) => [id, 'page'] as const),
   ...nurseryModules.map((id) => [id, 'nursery'] as const),
 ]);
@@ -177,11 +188,18 @@ export const publicFiles = [
   ].map((file) => 'media/' + file),
 ];
 
+export const engineeringAssets = [
+  /^_astro\/Engineering\.[\w-]{8}\.css$/,
+  /^_astro\/Engineering\.astro_astro_type_script_index_0_lang\.[\w-]{8}\.js$/,
+];
+
+export const manrope = /^_astro\/manrope-variable\.[\w-]{8}\.woff2$/;
+
 export const pageAssets = [
   /^_astro\/footer\.[\w-]{8}\.svg$/,
   /^_astro\/Portfolio\.[\w-]{8}\.css$/,
   /^_astro\/Portfolio\.astro_astro_type_script_index_0_lang\.[\w-]{8}\.js$/,
-  /^_astro\/manrope-variable\.[\w-]{8}\.woff2$/,
+  manrope,
   /^_astro\/noto-sans-sc-portfolio\.[\w-]{8}\.woff2$/,
   /^_astro\/noto-sans-sc-details\.[\w-]{8}\.woff2$/,
   /^_astro\/night-currents\.[\w-]{8}\.webp$/,

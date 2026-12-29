@@ -18,10 +18,12 @@ import { projectSelections } from '@/projects/definition';
 import { profile } from '@/profile/editorial';
 import { githubProfileUrl } from '@/profile/identity';
 import { resolveTechnologyIcon } from '@/projects/technology-icon';
+import { storyCopy } from '@/engineering/build/copy';
 import {
   cvFile,
   cvPath,
   canonicalHome,
+  engineeringPages,
   localizedPages,
   localizedUrls,
 } from '@/seo/site';
@@ -306,7 +308,10 @@ it('offers corresponding source and licensing for the exact build revision', asy
     (el) => el.tagName === 'button' && text(el) === 'Colophon',
   );
   expect(trigger && attr(trigger, 'aria-controls')).toBe('colophon');
-  expect(links.map(text)).not.toContain('Source code');
+  const footerSource = links.filter((link) => text(link) === 'Source code');
+  expect(footerSource.map((link) => attr(link, 'href'))).toEqual([
+    repo + '/tree/' + sourceRevision,
+  ]);
   const license = links.find((link) => text(link) === 'License & attribution');
   expect(source && attr(source, 'href')).toBe(`${repo}/tree/${sourceRevision}`);
   expect(license && attr(license, 'href')).toBe(
@@ -469,8 +474,27 @@ Disallow:
     );
     const sitemap = await readOutput(mode, 'sitemap.xml');
     const pages = localizedUrls(new URL(productionUrl));
+    const engineering = localizedUrls(new URL(productionUrl), engineeringPages);
+    for (const { file, locale, url, image } of engineering) {
+      const html = await readOutput(mode, file);
+      expect(html).toContain('<html lang="' + locale + '">');
+      expect(html).toContain('<link rel="canonical" href="' + url + '">');
+      expect(html).toContain(storyCopy(locale).description);
+      expect(html).toContain(
+        'property="og:image" content="' + productionUrl + image + '?v=2"',
+      );
+      expect(html.includes('<meta name="robots" content="noindex">')).toBe(!indexable);
+      for (const alt of [
+        ...engineering,
+        { locale: 'x-default', url: productionUrl + 'engineering/' },
+      ]) {
+        const tag = 'hreflang="' + alt.locale + '" href="' + alt.url + '"';
+        expect(html).toContain(tag);
+        expect(sitemap).toContain(tag);
+      }
+    }
     expect(sitemap.match(/<loc>.*?<\/loc>/g)).toEqual(
-      pages.map(({ url }) => `<loc>${url}</loc>`),
+      [...pages, ...engineering].map(({ url }) => `<loc>${url}</loc>`),
     );
     for (const { file, locale, url, image } of pages) {
       const document = await readOutput(mode, file);

@@ -1,0 +1,116 @@
+/* Copyright (c) 2026 Hans Valerie (Yoruxyv)
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Original implementation only. See docs/licensing.md for exclusions.
+ */
+/* Reveal marks with the existing screenshot observer. Reserve their space in the row. */
+.project:not(:has(.project-visual img)) .project-tech img {
+  display: none;
+}
+/* The night sky measures this shelf even before it scrolls into view. */
+.story-invite.story-shelf {
+  margin: 0;
+  display: grid;
+  position: relative;
+}
+.story-invite img {
+  width: 100%;
+  height: auto;
+}
+.story-invite a {
+  display: flex;
+  align-items: center;
+}
+.story-invite a::before {
+  content: '';
+  background: radial-gradient(closest-side, #ffcf7640, transparent);
+  opacity: 0;
+}
+.story-invite a:is(:hover, :focus-visible)::before {
+  opacity: 1;
+}
+.story-invite a:is(:hover, :focus-visible) {
+  color: var(--gold-accent);
+}
+.story-invite a:focus-visible {
+  outline: 2px solid var(--gold-accent);
+  outline-offset: -3px;
+}
+.story-invite a {
+  transition: color 0.28s;
+}
+.story-invite a::before {
+  transition: opacity 0.36s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.motion-off) .story-invite .recent-pr {
+    transition: translate 0.3s;
+  }
+  body:not(.motion-off) .story-invite a:is(:hover, :focus-visible) .recent-pr {
+    translate: 4px;
+  }
+}
+/* Keep the activity row's exact insets, including its one-pixel edge, without painting it. */
+#inside .story-invite.recent-entry {
+  border-color: transparent;
+  background: none;
+  grid-template-columns: 100%;
+  padding-inline: 0;
+  gap: 0;
+}
+.story-invite picture,
+.story-invite > div {
+  grid-area: 1/1;
+  content-visibility: auto;
+}
+/* Reserve the image ratio while its download and the links' layout are deferred.
+   A fixed placeholder here moves the sky below the invitation on phones. */
+.story-invite picture {
+  width: 100%;
+  align-self: start;
+  margin-bottom: 44px;
+}
+.story-invite > div {
+  overflow-clip-margin: 10px;
+  display: flex;
+  align-self: stretch;
+  border-radius: inherit;
+}
+.story-invite a {
+  flex: 1;
+  position: relative;
+  justify-content: center;
+  gap: 8px;
+  border-radius: inherit;
+  padding-bottom: 10px;
+  align-items: end;
+}
+.story-invite a::before {
+  position: absolute;
+  inset: 0 0 42px;
+}
+.story-invite a small {
+  display: none;
+}
+.story-invite a:focus-visible {
+  outline-offset: -4px;
+}
+.story-invite a:is(:hover, :focus-visible) span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+@media (max-width: 760px) {
+  .story-invite a {
+    gap: 4px;
+    padding-bottom: 11px;
+  }
+  .story-invite .recent-pr {
+    font-size: 13px;
+  }
+  .story-invite a span:first-child {
+    display: none;
+  }
+  .story-invite a small {
+    display: inline;
+    font-size: 13px;
+  }
+}

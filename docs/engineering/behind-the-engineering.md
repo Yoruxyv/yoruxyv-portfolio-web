@@ -1,0 +1,30 @@
+# Behind the Engineering
+
+After the highlighted projects, three linked illustrations on the starfield open the corresponding story in a separate static document. The three language versions share the fragments `#painting`, `#fairy` and `#railway`. The header, contribution count and calls to action above the projects remain independent. The [CV](../cv.md) belongs to the About profile.
+
+## Reading the three stories
+
+- **Inside the painting** separates a single reproduction into an explanatory layer study. [The traces](../../src/shared/painting-contours.ts) also drive depth mask generation. The actual renderer samples a depth map. The illustration does not imply that the portfolio downloads separate paintings. [Rendering surfaces](../architecture/sky.md#rendering-surfaces)
+- **Why the fairy hesitates** replays the median peak gaps for the first 600 ms and the 800–1,000 ms turn in four paired physical phone visits. The motion runs at one sixth speed. Positions along the two paths are illustrative. The early gap improved from 108.32 to 54.98 ms while the turn worsened from 29.6 to 79.2 ms. Fetching assets early still leaves graphics setup, GPU rasterization and presentation. A smooth desktop run cannot establish smooth motion on a phone. [Portrait openings, including the remaining limitations](portrait-openings.md#phase-9-qualification-on-desktop-and-phone)
+- **A faster way to green** follows the browser job that finished last in each check. Lantern Bay shows elapsed time from workflow creation to the final gate. The lamps correspond to individual running groups. Check marks show finished jobs. The links signal tracks a separate job. The train accelerates and brakes within its own recorded interval. Its distance gives no estimate of test throughput.
+
+| First GitHub Actions attempt                                                             | Browser intervals in seconds   | Link check | Verification | Final gate | Summed job seconds |
+| ---------------------------------------------------------------------------------------- | ------------------------------ | ---------- | ------------ | ---------- | -----------------: |
+| [Two groups](https://github.com/Yoruxyv/yoruxyv-portfolio-web/actions/runs/52447306828)  | 45–747, 45–767                 | 796–806    | 772–794      | 812–815    |              2,112 |
+| [Four groups](https://github.com/Yoruxyv/yoruxyv-portfolio-web/actions/runs/52448033056) | 82–454, 83–450, 82–465, 82–503 | 82–94      | 509–528      | 545–548    |              2,202 |
+
+Both runs checked the same 541 test identities, including 536 passes and five skips each. Both already used parallelism. Splitting each browser workload and checking links alongside it shortened the longest chain of dependent jobs in this comparison. The second run took 267 fewer elapsed seconds and consumed 90 more summed job seconds. These are two observations, subject to queue and runner variation. They do not predict a typical saving or billing change. [Verification and release](../operations/verification-and-release.md#hosted-checks-and-maintenance)
+
+## Reading further
+
+Each story pairs its interactive control with an immediate explanation and a native disclosure. Keep the evidence link beside the disclosure when expanded. The extra notes link to the original architecture, experiments, pull requests and workflow runs. Their links are pinned in the [build-time source list](../../src/engineering/build/copy.ts). The browser may mark a native fragment destination as keyboard-visible even after a tap. The heading marks that focus while individual controls retain their own outlines.
+
+The [original Astro migration](https://github.com/Yoruxyv/yoruxyv-portfolio-web/pull/1) preserves a static portfolio. [First Light](first-light.md#bounded-graphics-work) and [the fairy arrival](cinematic-arrivals.md#the-first-opening) have independent clocks. The direct phone comparisons bypassed First Light and used fresh scene transfers on both builds. They do not measure a cache effect. [The production budget case](https://github.com/Yoruxyv/yoruxyv-portfolio-web/pull/111) explains why a green pull request could still exceed the HTML budget after merging.
+
+## Maintaining the experience
+
+- Keep [measured intervals](../../src/engineering/measurements.ts) and the [clock model](../../src/engineering/timeline.ts) separate from [train geometry](../../src/engineering/train.ts). Scrubbing, playback, labels and reduced-motion steps all use the same clock. The 60× control switches to real time. Selecting a different story stops playback. The page also suspends when hidden.
+- Preserve the static reading order and native anchors. JavaScript adds keyboard tabs, a language menu that keeps the selected fragment, and sliders. With reduced motion, use Step or the arrow keys. Check play, pause, seeking, the last-second gate, failed media, return focus and all three languages on desktop and narrow screens.
+- The footer returns to the localized homepage at `#inside` on the left. The gold links on the right move to adjacent stories. The header keeps the source link. The document’s `rel="license"` link points to the same revision as the visible License & attribution link in the homepage footer.
+- Keep [localized copy](../../src/engineering/locales) and pinned documentation links at build time. The [page](../../src/engineering/Engineering.astro) owns the interactive code and styles. The homepage uses one lazy decorative image, three native links and small styles counted with HTML. Project icons reserve space and become visible with the existing screenshot observer. Check [delivery budgets](../operations/verification-and-release.md#independent-documents) before changing this split.
+- The illustrations, implementation, research and writing used AI assistance. [Credits and media provenance](../provenance/evidence-and-credits.md) record the artwork sources. Keep private investigation material, editable application documents and unapproved PDF drafts out of public assets.

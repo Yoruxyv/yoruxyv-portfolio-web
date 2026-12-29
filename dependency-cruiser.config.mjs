@@ -26,10 +26,10 @@ export default {
       name: 'browser-stays-client-side',
       severity: 'error',
       from: {
-        path: '^src/(?:browser/|sky/(?!build/|moonkeeper/moonkeeper-paths\\.ts$)(?!.*\\.d\\.ts$).+\\.ts$|(?:profile|projects|contributions|evidence)/[^/]+\\.browser\\.ts$)',
+        path: '^src/(?:browser/|engineering/(?!measurements\\.ts$)[^/]+\\.ts$|sky/(?!build/|moonkeeper/moonkeeper-paths\\.ts$)(?!.*\\.d\\.ts$).+\\.ts$|(?:profile|projects|contributions|evidence)/[^/]+\\.browser\\.ts$)',
       },
       to: {
-        path: '^(?:scripts/|src/(?:activity|content|components|contributions|evidence|pages|profile|projects)/(?![^/]+\\.browser\\.ts$)|src/sky/(?:build/|moonkeeper/moonkeeper-paths\\.ts$))',
+        path: '^(?:scripts/|src/(?:activity|content|components|contributions|evidence|pages|profile|projects)/(?![^/]+\\.browser\\.ts$)|src/engineering/(?:build|locales)/|src/sky/(?:build/|moonkeeper/moonkeeper-paths\\.ts$))',
       },
     },
     {
@@ -39,7 +39,7 @@ export default {
         path: '^scripts/github/(?!(?:activity|contributions|profile)/sync\\.ts$)',
       },
       to: {
-        path: '^src/(?:(?:browser|components|pages|sky)/|content/(?!projects\\.json$|provenance\\.json$)|evidence/(?!tachyron/record\\.json$)|profile/(?!(?:identity|snapshot)\\.ts$)|projects/(?!definition\\.ts$)|activity/(?!model\\.ts$))',
+        path: '^src/(?:(?:browser|components|pages|sky|engineering)/|content/(?!projects\\.json$|provenance\\.json$)|evidence/(?!tachyron/record\\.json$)|profile/(?!(?:identity|snapshot)\\.ts$)|projects/(?!definition\\.ts$)|activity/(?!model\\.ts$))',
       },
     },
     {

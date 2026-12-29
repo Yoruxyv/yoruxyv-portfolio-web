@@ -1,0 +1,197 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+import { media } from '@/shared/media';
+import { contours } from '@/shared/painting-contours';
+import { painting } from '@/sky/build/artwork';
+import type { Copy } from './build/copy';
+import { star, targets } from './build/illustrations';
+import Dust from './Dust.astro';
+
+interface Props {
+  copy: Copy;
+}
+const { copy } = Astro.props;
+const tags = [copy['painting.sky'], copy['painting.village'], copy['painting.targets']];
+const image = media('starry-night-1080.avif');
+
+// Use the same source coordinates for the depth contours and the interactive targets.
+const grid = Array.from(
+  { length: 17 },
+  (_, i) => `M${i * 117.4375} 0V1500M0 ${i * 93.75}H1879`,
+).join('');
+const projection = 'matrix(.224 -.062 .15 .086 58 163)';
+---
+
+<svg class="plate" viewBox="0 0 820 615" aria-hidden="true">
+  <defs>
+    {contours.map(({ path }, i) => (
+      <path id={`outline-${i}`} d={path} />
+    ))}
+    <image
+      id="original"
+      href={image}
+      data-fallback={media(painting.file)}
+      width="1879"
+      height="1500"
+      preserveAspectRatio="none"
+    />
+    <clipPath id="village">
+      {contours.map((_, i) => (
+        <use href={`#outline-${i}`} />
+      ))}
+    </clipPath>
+    <mask id="heaven" maskUnits="userSpaceOnUse" x="0" y="0" width="1879" height="1500">
+      <rect width="1879" height="1500" fill="white" />
+      <g fill="black">
+        {contours.map((_, i) => (
+          <use href={`#outline-${i}`} />
+        ))}
+      </g>
+    </mask>
+    <radialGradient id="plane">
+      <stop stop-color="#224c72" />
+      <stop offset="1" stop-color="#0b223a" />
+    </radialGradient>
+    <radialGradient id="spark">
+      <stop stop-color="#fffce2" />
+      <stop offset=".14" stop-color="#ffd278" stop-opacity=".86" />
+      <stop offset="1" stop-color="#e3994b" stop-opacity="0" />
+    </radialGradient>
+    <path id="mesh" fill="none" stroke="#77b8d0" stroke-width="2.1" d={grid} />
+  </defs>
+  <g
+    fill="none"
+    stroke="#91abc9"
+    stroke-width=".7"
+    opacity=".48"
+    transform="translate(380 309)"
+  >
+    <circle r="278" stroke-dasharray="2 7" />
+    <circle r="259" opacity=".67" />
+    <ellipse rx="365" ry="196" transform="rotate(28)" stroke-dasharray="3 6" />
+    <ellipse rx="379" ry="155" transform="rotate(-28)" />
+    <path d="M-378 0H378 M0 -300V300" stroke-dasharray="4 7" />
+  </g>
+  <Dust seed={959} />
+  <g fill="#ffdea0">
+    {[
+      [113, 173],
+      [386, 33],
+      [239, 535],
+      [650, 350],
+      [89, 437],
+      [551, 71],
+    ].map(([x, y]) => (
+      <path transform={`translate(${x} ${y}) scale(.69)`} d={star} />
+    ))}
+  </g>
+  <g class="lines" stroke="#a6c8d7" fill="none" opacity=".76" stroke-width=".95">
+    <path
+      stroke-dasharray="4 6"
+      d="M58 163V437 M479 46.5V320.5M704 175.5V449.5M283 292V566"
+    />
+    <path
+      d="M32 444L503 314M262 572L745 439M25 144L312 309M450 30L738 195"
+      opacity=".6"
+    />
+    <path stroke="#f6e4b1" d="M20 163H38M20 300H38M20 437H38M29 163V437" opacity=".6" />
+  </g>
+  <g class="depth" transform="translate(0 274)">
+    <g transform={projection}>
+      <rect width="1879" height="1500" fill="url(#plane)" />
+      <use href="#mesh" opacity=".65" />
+      <g fill="#5593ab" fill-opacity=".12" stroke="#addcef" stroke-width="4">
+        {contours.map((_, i) => (
+          <use href={`#outline-${i}`} />
+        ))}
+      </g>
+      <path
+        d="M150 612C905 123 576 983 1121 717S1644 383 1812 684"
+        stroke="#e9d495"
+        stroke-dasharray="14 18"
+        fill="none"
+        stroke-width="4"
+        opacity=".86"
+      />
+      {targets.map(({ x, y }) => (
+        <>
+          <circle cx={x} cy={y} r="83" fill="url(#spark)" />
+          <circle
+            cx={x}
+            cy={y}
+            r="21"
+            fill="#fff2b9"
+            stroke="#ffda77"
+            stroke-width="8"
+          />
+        </>
+      ))}
+      <rect width="1879" height="1500" fill="none" stroke="#ffdfa3" stroke-width="4" />
+    </g>
+  </g>
+  <g class="land" transform="translate(0 137)">
+    <g transform={projection}>
+      <rect width="1879" height="1500" fill="#152947" fill-opacity=".61" />
+      <use href="#mesh" opacity=".32" />
+      <use href="#original" clip-path="url(#village)" />
+      <g stroke="#ffe0a1" fill="none" stroke-width="4" opacity=".94">
+        {contours.map((_, i) => (
+          <use href={`#outline-${i}`} />
+        ))}
+      </g>
+      {targets.map(({ x, y }) => (
+        <circle cx={x} cy={y} r="49" fill="url(#spark)" />
+      ))}
+      <rect width="1879" height="1500" fill="none" stroke="#ffdfa3" stroke-width="4" />
+    </g>
+  </g>
+  <g class="paint">
+    <g transform={projection}>
+      <rect width="1879" height="1500" fill="#0c1d37" fill-opacity=".46" />
+      <use href="#original" mask="url(#heaven)" />
+      <use href="#original" clip-path="url(#village)" opacity="0" class="joined" />
+      <g class="window-lights" opacity="0">
+        {targets.map(({ x, y }) => (
+          <g transform={`translate(${x} ${y})`}>
+            <circle r="66" fill="url(#spark)" />
+            <path d={star} fill="#fff2c7" transform="scale(1.4) rotate(7)" />
+          </g>
+        ))}
+      </g>
+      <use
+        href="#outline-0"
+        fill="none"
+        stroke="#ffe2a2"
+        stroke-width="4"
+        class="seam"
+      />
+      <rect width="1879" height="1500" fill="none" stroke="#ffdfa3" stroke-width="4" />
+    </g>
+  </g>
+  <g class="tags">
+    {tags.map((label, i) => (
+      <g transform={`translate(666 ${157 + i * 137})`}>
+        <path d="M0 0L43 -29H133" stroke="#ead59b" fill="none" />
+        <circle r="3" fill="#fbe0a0" />
+        <text
+          x="129"
+          y="-41"
+          font-size="21"
+          font-weight="680"
+          text-anchor="end"
+          fill="#f9e5b1"
+        >
+          {label}
+        </text>
+      </g>
+    ))}
+  </g>
+</svg>
+<noscript>
+  <picture class="still">
+    <source type="image/avif" srcset={image} />
+    <img alt="" src={media(painting.file)} width="1879" height="1500" />
+  </picture>
+</noscript>

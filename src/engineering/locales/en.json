@@ -1,0 +1,115 @@
+{
+  "title": "Behind the Engineering",
+  "back": "Back to the portfolio",
+  "description": "Explore the painted village, compare motion on a phone and follow a portfolio change through automated testing.",
+  "painting.text": "I use Astro because the projects and GitHub data can be assembled before anyone visits. Astro builds static HTML in three languages, so you can read my work even if the painting stays still.",
+  "fairy.text": "The fairy can pause even with the artwork cached. As she flies, the browser draws Midnight Visitor’s room. I trimmed the glass outside the arch and staggered the first draws of the room and kitten on portrait phones.",
+  "railway.text": "The train follows the last browser job to finish in GitHub Actions. Two groups already ran in parallel. I split each group’s test files in two and let the link checker start alongside all four.",
+  "painting.hint": "Slide the layers together. Sky and village share one image. A WebGL shader reads a hand-traced depth map to shift the brushstrokes by different amounts. Six buttons stay aligned with the painted windows.",
+  "fairy.hint": "Switch from Takeoff to Turn. The early pause nearly halved, but the turn got rougher. I’m still working toward a seamless flight with every detail intact.",
+  "railway.hint": "Each lit lamp marks a running group. In these two runs I waited {minutes} min {seconds} s less for green, but the machines logged {extra} more seconds in total.",
+  "painting.evidence": "Rendering notes",
+  "painting.title": "Inside the",
+  "painting.emphasis": "painting.",
+  "fairy.evidence": "Phone measurements",
+  "fairy.title": "Why the fairy",
+  "fairy.emphasis": "hesitates.",
+  "railway.evidence": "Verification workflow",
+  "railway.title": "A faster way",
+  "railway.emphasis": "to green.",
+  "painting.nav": "Painting",
+  "fairy.nav": "Motion",
+  "painting.caption": "Layer study · The Starry Night, Vincent van Gogh",
+  "fairy.caption": "Illustration at ⅙ speed · Median of the longest frame gaps Chrome reported in four paired tests on one Android phone",
+  "railway.caption": "Two code checks · {passed} tests passed, {skipped} skipped in each · Dec 2026",
+  "play": "Play",
+  "pause": "Pause",
+  "replay": "Replay",
+  "step": "Step",
+  "fairy.phase": "Flight phase",
+  "fairy.takeoff": "Takeoff",
+  "fairy.turn": "Turn",
+  "railway.jobs": "Browser jobs",
+  "railway.two": "Two groups",
+  "railway.four": "Four groups",
+  "painting.together": "Together",
+  "painting.range": "Layer separation",
+  "painting.apart": "Apart",
+  "fairy.range": "Fairy flight",
+  "railway.range": "Workflow clock",
+  "before": "Before",
+  "after": "After",
+  "skip": "Skip to story",
+  "portfolio": "Portfolio",
+  "next": "Next",
+  "railway.queued": "Queued",
+  "railway.select": "Selecting checks",
+  "railway.build": "Building site",
+  "railway.active": "1 active group",
+  "railway.verify": "Verifying results",
+  "railway.wait": "Waiting",
+  "railway.gate": "Final check",
+  "railway.passed": "Checks passed",
+  "railway.checkLinks": "Checking links",
+  "railway.links": "Links",
+  "railway.pending": "Pending",
+  "railway.running": "Running",
+  "railway.complete": "Passed",
+  "railway.realtime": "Play in real time",
+  "railway.fast": "Play one minute per second",
+  "painting.sky": "Sky",
+  "painting.village": "Village",
+  "painting.targets": "Targets",
+  "railway.parallel": "{count} in parallel",
+  "notes": {
+    "architecture": {
+      "title": "The first frame",
+      "body": "CSS fits the painting to the screen. TypeScript starts the renderer after the still image appears. If WebGL fails, Canvas 2D can animate small patches. The still image remains underneath.",
+      "label": "Static architecture"
+    },
+    "windows": {
+      "title": "Six windows",
+      "body": "I store each window’s position relative to the painting. CSS adjusts the touch targets on narrow screens. Each button has an accessible name. Keyboard navigation and reduced motion skip the flight.",
+      "label": "Window positions"
+    },
+    "scenes": {
+      "title": "One scene at a time",
+      "body": "I split each scene’s markup, styles and code so opening the train doesn’t fetch five other scenes. That saves work up front. I also have to handle retries and release resources when you close a scene.",
+      "label": "Scene boundaries"
+    },
+    "raster": {
+      "title": "From file to frame",
+      "body": "Preloading can finish the download early. The browser still decodes images and sets up graphics. Rasterization turns shapes into pixels. Compositing combines layers. A finished frame can wait for display. I saw raster work overlap a pause, but the trace couldn’t isolate GPU time.",
+      "label": "Tracing a pause"
+    },
+    "light": {
+      "title": "While the fairy flies",
+      "body": "First Light runs independently of scene loading. On eligible desktops I prepare graphics in idle moments. A 450 ms hover over Train can trigger more work. On a first opening the fairy becomes a headlight for Train or a moth for Visitor as the scene loads. A return can reuse assets and takes a shorter hop.",
+      "label": "First Light"
+    },
+    "trials": {
+      "title": "The cost of a fix",
+      "body": "I dropped an extra gradient layer that delayed frames mid-flight. I kept the lake shadows because removing them dulled the water. To limit memory, I let unused Train canvases expire within 35 seconds of First Light ending.",
+      "label": "What I ruled out"
+    },
+    "shards": {
+      "title": "The longest wait",
+      "body": "The critical path is the chain of jobs that sets the finish time. The slowest browser job fell from {slow} to {fast} seconds. Link checks no longer waited for test reports.",
+      "label": "How I split the tests"
+    },
+    "runs": {
+      "title": "The same tests",
+      "body": "Each group, or shard, checks the build fingerprint. I compare all four reports with the expected test list. Missing or duplicate test IDs block the gate. Overlapping jobs still use separate runners. Two runs can’t predict typical savings.",
+      "label": "Compare runs"
+    },
+    "parity": {
+      "title": "Green and live",
+      "body": "A pull request tests a proposed change. Publishing checks the merged revision with fresh data. Once the Chinese homepage went from four compressed bytes under budget in review to 55 over. That stopped publication.",
+      "label": "Why the release stopped"
+    }
+  },
+  "painting.more": "How the windows work",
+  "fairy.more": "Follow a frame",
+  "fairy.method": "I skipped First Light and fetched fresh files for both builds. Takeoff covers 600 ms after the click. Turn covers 800–1,000 ms into flight. Over the full journey, median peak gaps fell from 108 to 79 ms on the phone and from 59 to 56 ms in four separate desktop pairs. The paths are illustrative.",
+  "railway.more": "Inside the checks"
+}

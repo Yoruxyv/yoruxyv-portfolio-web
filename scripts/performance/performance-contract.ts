@@ -11,11 +11,20 @@ import {
   templates,
   publicFiles,
   pageAssets,
+  engineeringAssets,
+  manrope,
 } from './performance-ownership';
+import {
+  checkEngineeringRoute,
+  checkInvitation,
+  engineeringBudgetIssues,
+  sharedWithEngineering,
+} from './engineering';
+import { invitation, railwayLayers } from '@/engineering/build/media';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { z } from 'zod';
 import { parse } from 'parse5';
+import { z } from 'zod';
 import { checkCvActions, verifyCv } from '@/profile/cv';
 import { cvPath, localizedPages, releaseBase } from '@/seo/site';
 import { nodes } from '../build/check-links';
@@ -223,6 +232,34 @@ function validateRoute(route: Route) {
     throw new Error('Unexpected entry or preload for ' + route.file);
 }
 
+type BuiltModule = Report['modules'][number];
+
+function checkEngineeringImport(module: BuiltModule) {
+  // Direct document links are checked against the two fingerprinted entries.
+  if (module.dynamic.length || (module.eager.length && !module.path.endsWith('.html')))
+    throw new Error('Unexpected Engineering import ' + module.path);
+}
+
+function checkHomepageImports(
+  module: BuiltModule,
+  files: Ownership['files'],
+  isEntry: (path: string) => boolean,
+  scripts: Set<string>,
+  delayed: Set<string>,
+) {
+  const from = files.get(module.path)?.owner ?? '';
+  for (const to of module.dynamic) {
+    const target = files.get(to)?.owner ?? '';
+    // Consume each allowed dependency exactly once, including deferred audio.
+    const valid = isEntry(module.path)
+      ? scripts.delete(to)
+      : delayed.delete(from + ':' + target);
+    if (!valid) throw new Error('Unexpected dynamic import ' + to);
+  }
+  if (module.eager.some((path) => !isEntry(path)))
+    throw new Error('Unexpected static dependency ' + module.path);
+}
+
 function checkImports(report: Report, scripts: Set<string>, files: Ownership['files']) {
   const delayed = new Set([
     'train:train-audio',
@@ -233,16 +270,8 @@ function checkImports(report: Report, scripts: Set<string>, files: Ownership['fi
   ]);
   const isEntry = (path: string) => report.routes.every((r) => r.entry.includes(path));
   for (const module of report.modules) {
-    for (const to of module.dynamic) {
-      const from = files.get(module.path)?.owner ?? '',
-        target = files.get(to)?.owner ?? '';
-      const valid = isEntry(module.path)
-        ? scripts.delete(to)
-        : delayed.delete(from + ':' + target);
-      if (!valid) throw new Error('Unexpected dynamic import ' + to);
-    }
-    if (module.eager.some((path) => !isEntry(path)))
-      throw new Error('Unexpected static dependency ' + module.path);
+    if (files.get(module.path)?.owner === 'engineering') checkEngineeringImport(module);
+    else checkHomepageImports(module, files, isEntry, scripts, delayed);
   }
   if (scripts.size || delayed.size) throw new Error('Missing activation module');
 }
@@ -296,12 +325,20 @@ function validatePreparation(
 function assignPages(
   report: Report,
   paths: string[],
+  base: string,
   fixture: boolean,
   assign: (path: string, owner?: string, route?: string) => void,
 ) {
   for (const path of publicFiles) assign(path);
   for (const name of ['repoditor', 'semantix', 'tachyron'])
     assign('media/' + name + (fixture ? '.png' : '.webp'));
+  assign('media/' + invitation.file);
+  for (const { file } of railwayLayers) assign('media/' + file, 'engineering');
+  for (const pattern of engineeringAssets) assign(one(paths, pattern), 'engineering');
+  for (const route of report.engineering) {
+    assign(route.file, 'engineering', route.file);
+    checkEngineeringRoute(route, base);
+  }
   for (const pattern of pageAssets) assign(one(paths, pattern));
   const avatar = /^profile\/[a-f0-9]{64}\.webp$/;
   if (paths.some((path) => avatar.test(path))) assign(one(paths, avatar));
@@ -309,6 +346,7 @@ function assignPages(
   for (const route of report.routes) {
     assign(route.file, 'page', route.file);
     validateRoute(route);
+    checkInvitation(route, base);
   }
 }
 
@@ -327,7 +365,9 @@ function ownership(
     const sha256 = digests.get(path);
     if (!sha256 || files.has(path))
       throw new Error('Missing or repeated asset assignment ' + path);
-    const consumers = sharedOwners.get(owner);
+    const consumers = sharedWithEngineering(path)
+      ? ['engineering']
+      : sharedOwners.get(owner);
     files.set(path, {
       owner,
       sha256,
@@ -335,7 +375,7 @@ function ownership(
       ...(route ? { route } : {}),
     });
   };
-  assignPages(report, paths, fixture, assign);
+  assignPages(report, paths, base, fixture, assign);
   const textures = new Map([
     ['moonkeeper', one(paths, /^_astro\/moonkeeper\.[\w-]{8}\.webp$/)],
     ['wind', one(paths, /^_astro\/wind\.[\w-]{8}\.webp$/)],
@@ -416,10 +456,13 @@ function checkCss(
 ) {
   for (const match of body.matchAll(/url\(\s*['"]?([^'")\s]+)/gi)) {
     const url = match[1] ?? '';
-    if (
-      !url.startsWith(base) ||
-      review.files.get(url.slice(base.length))?.owner !== owner
-    )
+    const target = url.slice(base.length);
+    const asset = review.files.get(target);
+    const allowed =
+      owner === 'engineering'
+        ? manrope.test(target) && asset?.owner === 'page'
+        : asset?.owner === owner && target !== 'media/' + invitation.file;
+    if (!url.startsWith(base) || !allowed)
       throw new Error('Unexpected CSS dependency in ' + path);
   }
 }
@@ -475,6 +518,8 @@ function checkTexture(
 }
 
 function checkSceneOwnership(body: string, path: string, owner: string) {
+  if (owner !== 'engineering' && railwayLayers.some(({ file }) => body.includes(file)))
+    throw new Error('Engineering media leaked into ' + path);
   if (
     owner !== 'atlas' &&
     /data-atlas[ =>]|fa-(?:book|cover|orbit|leaf|icon)/.test(body)
@@ -592,6 +637,7 @@ export function inspectPerformance(
   if (!sky) throw new Error('Missing lower-sky encounters');
   issues.push(...encounterIssues(sky.total));
   const startup = startupCosts(report);
+  issues.push(...engineeringBudgetIssues(report.engineering));
   const activations = [...experiences, 'colophon', 'keepsake', 'chimes'].map((name) => {
     const owner = distribution.find((item) => item.owner === name);
     if (!owner) throw new Error('Missing ' + name + ' distribution');
