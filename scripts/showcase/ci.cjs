@@ -1,0 +1,97 @@
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+const assert = require('node:assert/strict');
+const process = require('node:process');
+const fs = require('node:fs');
+const path = require('node:path');
+const console = require('node:console');
+const { budget, fromRelease, signature } = require('./contract.cjs');
+const { shouldCapture, generate } = require('./generate.cjs');
+const { eventData, verifiedSource, base, receipts } = require('./github.cjs');
+const env = process.env;
+function output(name, value) {
+  assert(/^[a-z0-9]+$/.test(String(value)));
+  fs.appendFileSync(env.GITHUB_OUTPUT, name + '=' + value + '\n');
+}
+function summary(line) {
+  console.log(line);
+  fs.appendFileSync(env.GITHUB_STEP_SUMMARY, line + '\n\n');
+}
+
+function plan(mode, previous, cap, key) {
+  if (mode === 'initialize')
+    assert.equal(previous, null, 'Generated ref already exists');
+  if (mode === 'refresh' || mode === 'auto')
+    assert(previous, 'Initial publication requires a separate approval');
+  return shouldCapture(previous, cap, key) || mode !== 'auto';
+}
+async function command(step) {
+  const ctx = eventData();
+  const tmp = env.RUNNER_TEMP;
+  const proof = path.join(tmp, 'showcase-receipt.json');
+  if (step === 'locate') {
+    const selected = await verifiedSource(ctx);
+    if (!selected) return summary('No current production deployment for this event.');
+    fs.writeFileSync(proof, JSON.stringify(selected.data), { flag: 'wx' });
+    for (const k of ['run', 'archive', 'revision', 'fence']) output(k, selected[k]);
+    summary(
+      'Verified production source ' +
+        selected.revision +
+        ' from Quality run ' +
+        selected.run +
+        '.',
+    );
+    return;
+  }
+  const receipt = JSON.parse(fs.readFileSync(proof));
+  const source = fromRelease(path.join(tmp, 'release'), receipt, env.REVISION);
+  const key = signature(source),
+    cap = budget('.');
+  if (step === 'plan') {
+    const current = await base();
+    if (String((await receipts(ctx.id))[0]?.id) !== env.FENCE)
+      return summary(
+        'Superseded while checking the release. Keeping the previous pair.',
+      );
+    if (!plan(ctx.mode, current.record, cap, key))
+      return summary(
+        'Hero inputs unchanged. Dependency installation, capture and publication skipped.',
+      );
+    output('key', key);
+    output('expected', current.oid);
+    return;
+  }
+  assert.equal(step, 'capture');
+  assert.equal(key, env.PLANNED_KEY);
+  assert(!env.GH_TOKEN && !env.GITHUB_TOKEN && !env.VERCEL_TOKEN);
+  const start = Date.now();
+  const result = await generate(source, cap, path.join(tmp, 'pair'));
+  const { checks, record, digest, render } = result;
+  assert(!shouldCapture(record, cap, key), 'A repeated input must be a no-op');
+  console.log(JSON.stringify({ checks, record, render }));
+  summary(
+    'Verified ' +
+      checks.frames +
+      ' distinct 960 × 546 frames and sky crops in ' +
+      checks.milliseconds +
+      ' ms. ' +
+      record.contributions +
+      ' merged contributions. Animation ' +
+      record.files[0].bytes +
+      ' bytes, still ' +
+      record.files[1].bytes +
+      ' bytes, gallery headroom ' +
+      checks.remaining +
+      ' bytes. Generation and validation took ' +
+      ((Date.now() - start) / 1000).toFixed(2) +
+      ' s.',
+  );
+  output('digest', digest);
+}
+module.exports = { plan };
+if (require.main === module)
+  command(process.argv[2]).catch((e) => {
+    console.error('Showcase stopped.', e.message);
+    process.exitCode = 1;
+  });

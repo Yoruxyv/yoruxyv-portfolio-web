@@ -1,0 +1,390 @@
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Buffer } = require('node:buffer');
+const fs = require('node:fs'),
+  path = require('node:path'),
+  os = require('node:os');
+const {
+  repo,
+  branch,
+  names,
+  recipe,
+  releaseIdentity,
+  checkSize,
+  signature,
+  budget,
+  hash,
+  schedule,
+} = require('./contract.cjs');
+const { context, verifiedSource } = require('./github.cjs');
+const { plan } = require('./ci.cjs');
+const { authorize, lease, snapshot } = require('./publish.cjs');
+const { checkFolder, checkMedia } = require('./generate.cjs');
+const cap = budget('.');
+const revision = 'a'.repeat(40),
+  owner = 'Yoruxyv';
+const run = {
+  head_repository: { full_name: repo, id: 10 },
+  head_branch: 'main',
+  head_sha: revision,
+  id: 80,
+  path: '.github/workflows/quality.yml',
+  conclusion: 'success',
+  event: 'schedule',
+};
+const event = {
+  action: 'completed',
+  repository: {
+    full_name: repo,
+    default_branch: 'main',
+    owner: { login: owner },
+    id: 10,
+  },
+  workflow_run: run,
+};
+const env = {
+  GITHUB_REPOSITORY: repo,
+  GITHUB_REF: 'refs/heads/main',
+  GITHUB_EVENT_NAME: 'workflow_run',
+};
+const proof = {
+  revision,
+  state: 'production-verified',
+  deploymentId: 'dpl_Example',
+  verification: { attempts: 1, deadlineExceeded: false },
+};
+const receipt = {
+  id: 111,
+  name: 'vercel-deployment',
+  created_at: '2026-01-01T01:00:00Z',
+  size_in_bytes: 512,
+  workflow_run: {
+    id: run.id,
+    repository_id: 10,
+    head_repository_id: 10,
+    head_branch: 'main',
+    head_sha: revision,
+  },
+};
+const archive = {
+  id: 110,
+  name: 'portfolio-production-release',
+  size_in_bytes: 12_000_000,
+};
+const files = [receipt, archive];
+
+test('accept owner review only, reject untrusted completions and dispatches', () => {
+  assert.equal(context(event, env).mode, 'auto');
+  for (const bad of [
+    { event: 'pull_request' },
+    { head_branch: 'test' },
+    { conclusion: 'failure' },
+    { path: 'other' },
+    { head_repository: { full_name: repo, id: 11 } },
+  ]) {
+    assert.throws(() => context({ ...event, workflow_run: { ...run, ...bad } }, env));
+  }
+  const pr = {
+    ...event,
+    pull_request: {
+      head: { repo: { id: 10 } },
+      base: { ref: 'main' },
+      user: { login: owner },
+    },
+  };
+  const review = { ...env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_ACTOR: owner };
+  assert.equal(context(pr, review).mode, 'preview');
+  assert.throws(() => context(pr, { ...review, GITHUB_ACTOR: 'someone' }));
+  assert.throws(() =>
+    context(
+      { ...event, inputs: { mode: 'initialize' } },
+      {
+        ...review,
+        GITHUB_EVENT_NAME: 'workflow_dispatch',
+        GITHUB_REF: 'refs/heads/other',
+      },
+    ),
+  );
+});
+function api(list = [receipt], artifacts = files, current = run) {
+  return async (url) => {
+    if (url.startsWith('actions/artifacts?')) return { artifacts: list };
+    if (url.endsWith('/artifacts?per_page=100'))
+      return { total_count: artifacts.length, artifacts };
+    return current;
+  };
+}
+test('bind receipt and release to one trusted workflow run and skip staging', async () => {
+  const ctx = context(event, env);
+  const selected = await verifiedSource(ctx, api(), () => proof);
+  assert.equal(selected.archive, archive.id);
+  assert.equal(selected.fence, receipt.id);
+  assert.equal(
+    await verifiedSource(ctx, api(), () => ({ ...proof, state: 'staging-verified' })),
+    null,
+  );
+  assert.equal(await verifiedSource(ctx, api([]), () => proof), null);
+  await assert.rejects(
+    verifiedSource(ctx, api(), () => ({ ...proof, state: 'promoted' })),
+  );
+  await assert.rejects(
+    verifiedSource(ctx, api(), () => ({ ...proof, revision: 'b'.repeat(40) })),
+  );
+  for (const bad of [
+    [receipt],
+    [receipt, archive, archive],
+    [receipt, { ...archive, expired: true }],
+    [{ ...receipt, id: 115 }, archive],
+  ]) {
+    await assert.rejects(verifiedSource(ctx, api([receipt], bad), () => proof));
+  }
+});
+test('a later deployment at the same SHA supersedes an out-of-order completion', async () => {
+  const newer = {
+    ...receipt,
+    id: 112,
+    workflow_run: { ...receipt.workflow_run, id: 81 },
+  };
+  assert.equal(
+    await verifiedSource(context(event, env), api([receipt, newer]), () =>
+      assert.fail(),
+    ),
+    null,
+  );
+});
+test('receipt digest, deployment identity, deadline and HTML digest are mandatory', () => {
+  const manifest = JSON.stringify({
+    revision,
+    files: [{ path: 'static/index.html', sha256: hash('ok') }],
+    pageSha256: { 'index.html': hash('ok') },
+  });
+  const data = { ...proof, manifestSha256: hash(manifest) };
+  assert.equal(releaseIdentity(data, manifest, revision).revision, revision);
+  for (const change of [
+    { deploymentId: 'bad' },
+    { revision: 'c'.repeat(40) },
+    { state: 'staged' },
+    { verification: { attempts: 1, deadlineExceeded: true } },
+  ]) {
+    assert.throws(() => releaseIdentity({ ...data, ...change }, manifest, revision));
+  }
+  assert.throws(() => releaseIdentity(data, manifest + ' ', revision));
+  const invalid = manifest.replace(hash('ok'), hash('bad'));
+  assert.throws(() =>
+    releaseIdentity({ ...data, manifestSha256: hash(invalid) }, invalid, revision),
+  );
+});
+function source() {
+  const html =
+    '<html lang="en"><link href="/_astro/Portfolio.css"><body><header id="site-header"><a href="/tree/' +
+    revision +
+    '"></a></header><section id="top"><h1 id="hero-title"></h1>51 merged contributions</section>';
+  const keys = [
+    '/_astro/Portfolio.css',
+    '/_astro/Portfolio.js',
+    '/_astro/stage.1.js',
+    '/_astro/manrope.woff2',
+    ...[
+      'painting-shader.glsl',
+      'painting-depth.png',
+      'starry-night-1080.avif',
+      'starry-night-1440.avif',
+    ].map((n) => '/media/' + n),
+  ];
+  return {
+    html,
+    revision,
+    index: Object.fromEntries(keys.map((k) => [k, { key: hash(k) }])),
+  };
+}
+function manifest(key = signature(source())) {
+  return {
+    version: 1,
+    recipe,
+    key,
+    revision,
+    frames: 240,
+    durationMs: 4000,
+    htmlSha256: hash('html'),
+    contributions: 51,
+    module: { original: hash('before'), supplied: hash('after') },
+    files: names.map((name) => ({ name, bytes: 100, sha256: hash(name) })),
+  };
+}
+test('unchanged release skips before install, visible changes and explicit requests wake capture', () => {
+  const input = source(),
+    key = signature(input),
+    previous = manifest(key);
+  const html = input.html;
+  const next = 'd'.repeat(40);
+  assert.equal(signature({ ...input, html: html + '<footer>changed</footer>' }), key);
+  assert.equal(
+    signature({ ...input, revision: next, html: html.replace(revision, next) }),
+    key,
+  );
+  assert.equal(plan('auto', previous, cap, key), false);
+  assert.equal(plan('refresh', previous, cap, key), true);
+  assert.throws(() => plan('auto', null, cap, key));
+  assert.throws(() => plan('initialize', previous, cap, key));
+  assert(plan('initialize', null, cap, key));
+  assert(plan('preview', null, cap, key));
+  assert(
+    plan(
+      'auto',
+      previous,
+      cap,
+      signature({ ...input, html: html.replace('51 merged', '52 merged') }),
+    ),
+  );
+  for (const k of Object.keys(input.index))
+    assert.notEqual(
+      signature({ ...input, index: { ...input.index, [k]: { key: hash('new') } } }),
+      key,
+    );
+  assert.throws(() => plan('auto', previous, { pairLimit: 199 }, key));
+});
+test('the gallery includes both files, with no extra byte or invalid frame rate', () => {
+  assert.equal(cap.limit, 16777216);
+  assert.equal(checkSize(cap, cap.pairLimit - 1, 1), 0);
+  assert.throws(() => checkSize(cap, cap.pairLimit, 1));
+  const current = manifest();
+  for (const frames of [120, 144, 180, 239, 241])
+    assert.throws(() => plan('auto', { ...current, frames }, cap, current.key));
+  assert.equal(schedule().length, 240);
+  assert.equal(
+    schedule().reduce((a, b) => a + b),
+    4000,
+  );
+  assert.deepEqual(new Set(schedule()), new Set([16, 17]));
+});
+test('manual initialization, preview isolation and optimistic leases', () => {
+  const base = {
+    GITHUB_ACTIONS: 'true',
+    GH_TOKEN: 'test',
+    SHOWCASE_PUBLISH: 'enabled',
+    EXPECTED: 'empty',
+    REVISION: revision,
+  };
+  const init = { mode: 'initialize' },
+    record = manifest();
+  authorize(init, base, record, 'empty');
+  for (const mode of ['preview', 'auto', 'refresh'])
+    assert.throws(() => authorize({ mode }, base, record, 'empty'));
+  assert.throws(() =>
+    authorize(init, { ...base, SHOWCASE_PUBLISH: '' }, record, 'empty'),
+  );
+  assert.throws(() => authorize(init, base, record, revision));
+  authorize({ mode: 'auto', run }, { ...base, EXPECTED: revision }, record, revision);
+  const ref = 'refs/heads/chore/readme-showcase';
+  assert.deepEqual(lease('empty', revision), [
+    'push',
+    '--force-with-lease=' + ref + ':',
+    'origin',
+    revision + ':' + ref,
+  ]);
+  assert.equal(
+    lease(revision, revision)[1],
+    '--force-with-lease=' + ref + ':' + revision,
+  );
+  assert.throws(() => lease('main', revision));
+});
+
+// Minimal RIFF envelopes exercise the dependency-free writer. Only the capture
+// job validates decoded pixels. No test needs a network, token or Git ref.
+function media(animated) {
+  const b = Buffer.alloc(animated ? 44 + 240 * 26 : 30);
+  b.write('RIFF');
+  b.writeUInt32LE(b.length - 8, 4);
+  b.write('WEBP', 8);
+  if (animated) {
+    b.write('VP8X', 12);
+    b.writeUIntLE(959, 24, 3);
+    b.writeUIntLE(545, 27, 3);
+    b.write('ANIM', 30);
+    schedule().forEach((ms, i) => {
+      const p = 44 + i * 26;
+      b.write('ANMF', p);
+      b.writeUInt32LE(18, p + 4);
+      b.writeUIntLE(ms, p + 20, 3);
+    });
+  } else {
+    b.write('VP8 ', 12);
+    b.writeUInt32LE(10, 16);
+    b.writeUInt16LE(1440, 26);
+    b.writeUInt16LE(819, 28);
+  }
+  return b;
+}
+function candidate(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'showcase-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const record = manifest();
+  const data = [media(true), media(false)];
+  for (const [i, file] of record.files.entries()) {
+    file.bytes = data[i].length;
+    file.sha256 = hash(data[i]);
+    fs.writeFileSync(path.join(dir, file.name), data[i]);
+  }
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(record));
+  return { dir, record, data };
+}
+test('missing, corrupt, mismatched and extraneous candidate files stop before writing', (t) => {
+  const { dir, record, data } = candidate(t);
+  assert.deepEqual(checkFolder(dir, cap, record.key).record, record);
+  assert.throws(() => checkFolder(dir, cap, hash('other')));
+  const animation = path.join(dir, names[0]);
+  fs.unlinkSync(animation);
+  assert.throws(() => checkFolder(dir, cap));
+  data[0][64] = 0;
+  fs.writeFileSync(animation, data[0]);
+  assert.throws(() => checkFolder(dir, cap));
+  assert.throws(() =>
+    checkMedia({ ...record.files[0], sha256: hash(data[0]) }, data[0]),
+  );
+  fs.writeFileSync(path.join(dir, 'extra'), 'unexpected');
+  assert.throws(() => checkFolder(dir, cap));
+});
+test('snapshot retains only the last verified pair and refuses damaged rollback media', (t) => {
+  const { dir, record, data } = candidate(t);
+  const old = 'e'.repeat(40),
+    trees = [];
+  function git(args, input) {
+    switch (args[0]) {
+      case 'remote':
+        return 'https://github.com/' + repo;
+      case 'hash-object':
+        return 'a'.repeat(40);
+      case 'mktree':
+        trees.push(input);
+        return 'b'.repeat(40);
+      case 'fetch':
+        return '';
+      case 'cat-file':
+        return args[1] === '-p'
+          ? 'tree ' + old
+          : data[names.findIndex((n) => args[2].endsWith('/' + n))];
+      case 'rev-parse':
+        return old;
+      case 'ls-tree':
+        return args[2] === old
+          ? [...names, 'manifest.json'].join('\n')
+          : 'current\nprevious\nvercel.json';
+      case 'show':
+        return args[1].endsWith('vercel.json')
+          ? JSON.stringify({ git: { deploymentEnabled: { [branch]: false } } })
+          : JSON.stringify(record);
+      default:
+        assert.fail('Unexpected Git command');
+    }
+  }
+  snapshot(git, dir, 'empty', null, cap);
+  assert(!trees.at(-1).includes('previous'));
+  snapshot(git, dir, revision, record, cap);
+  assert(trees.at(-1).includes(old + '\tprevious'));
+  assert.equal(trees.at(-1).trim().split('\n').length, 3);
+  data[1][0] = 0;
+  assert.throws(() => snapshot(git, dir, revision, record, cap));
+});
