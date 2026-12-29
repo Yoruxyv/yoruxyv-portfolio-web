@@ -16,13 +16,24 @@ const {
   schedule,
 } = require('./contract.cjs');
 
+// Read the original snapshot without invalidating its input signature or changing
+// its bytes. Only a new publication writes the normalized rollback manifest.
+function normalizeManifest(record) {
+  if (record.version === 1) {
+    assert(!Object.hasOwn(record, 'inputSha256'));
+    const { key, ...fields } = record;
+    assert.match(key, /^[a-f0-9]{64}$/);
+    return { ...fields, version: 2, inputSha256: key };
+  }
+  assert.equal(record.version, 2);
+  assert(!Object.hasOwn(record, 'key'));
+  assert.match(record.inputSha256, /^[a-f0-9]{64}$/);
+  return record;
+}
 function checkRecord(record, budget, key) {
-  assert(
-    record.version === 1 &&
-      /^[a-f0-9]{64}$/.test(record.key) &&
-      /^[a-f0-9]{40}$/.test(record.revision),
-  );
-  if (key) assert.equal(key, record.key);
+  const { inputSha256 } = normalizeManifest(record);
+  assert.match(record.revision, /^[a-f0-9]{40}$/);
+  if (key) assert.equal(key, inputSha256);
   assert(
     record.frames === frameCount && record.durationMs === 4000,
     'Unexpected motion format',
@@ -44,7 +55,7 @@ function checkRecord(record, budget, key) {
 }
 function shouldCapture(previous, budget, key) {
   if (!previous) return true;
-  if (previous.key !== key) return true;
+  if (normalizeManifest(previous).inputSha256 !== key) return true;
   assert.equal(previous.recipe, recipe);
   checkRecord(previous, budget, key);
   return false;
@@ -112,8 +123,8 @@ async function generate(source, budget, out) {
   const encoded = (performance.now() - start) / 1000;
   const checks = await validate(pair, budget, take);
   const record = {
-    version: 1,
-    key,
+    version: 2,
+    inputSha256: key,
     recipe,
     revision: source.revision,
     htmlSha256: source.index['/'].key,
@@ -151,4 +162,11 @@ async function generate(source, budget, out) {
     },
   };
 }
-module.exports = { checkMedia, checkFolder, shouldCapture, checkRecord, generate };
+module.exports = {
+  normalizeManifest,
+  checkMedia,
+  checkFolder,
+  shouldCapture,
+  checkRecord,
+  generate,
+};
