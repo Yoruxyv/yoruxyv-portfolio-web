@@ -199,6 +199,10 @@ Scheduled and manual audits check the serving pages, sharing images and CV. A ne
 
 ## Vercel releases
 
+The pinned Gitleaks scanner checks the generated site before artifact upload with its built-in rules and redacted output. The working-tree allowlist excludes build products and does not govern this scan. Packaging also rejects local configuration, private keys and source maps. A finding blocks publication. Investigate the source without logging the value and revoke any exposed credential before rebuilding.
+
+The Build Output API applies the same [response policy](../../scripts/release/vercel-release.ts) to the immutable host and apex. The verifier checks every matching file for MIME sniffing protection, framing restrictions, referrer policy and disabled camera, microphone and geolocation. CSP blocks base tags, embedding and form submissions. Resource restrictions require separate testing with all experiences, generated textures, audio and PDF viewing. The browser must retain access to same-origin assets and generated blob URLs. No report collector is configured.
+
 `main` pushes and the 03:23 UTC schedule (10:23 Jakarta) refresh public GitHub contributions, profile, recent work and avatar data using the ephemeral Actions token. Quality verifies and reconciles one static Astro build, then copies the exact files into a Vercel Build Output API package. The manifest records the full revision, snapshot observation timestamps, file sizes and SHA-256 digests. The publish job rechecks that package, uploads it with the pinned CLI and probes every static file at the immutable deployment URL. It records both deployment IDs before promotion. Promotion requires fresh observations, the current `main` SHA and a stable production alias. The apex is checked again after promotion. A pre-promotion failure leaves the live alias on its previous deployment.
 
 ### Owner checklist for setup and cutover

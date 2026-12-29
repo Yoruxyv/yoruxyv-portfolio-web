@@ -257,6 +257,32 @@ it('audits the complete lockfile and still runs the pinned security scanners', a
   expect(commands).not.toContain('npm ci');
   expect(commands.join('\n')).toContain('sha256sum --check');
   expect(commands.join('\n')).toContain('gitleaks" git --redact');
+  expect(commands.join('\n')).toContain('bash scripts/ci/gitleaks.sh');
+  const scanner = await readFile(
+    new URL('../../../scripts/ci/gitleaks.sh', import.meta.url),
+    'utf8',
+  );
+  expect(scanner).toMatch(/sha256sum --check[\s\S]+tar -xzf/);
+  expect(scanner).toContain('dir --redact --no-banner --ignore-gitleaks-allow');
+});
+
+it('scans both rendered builds before uploading or packaging them', async () => {
+  const jobs = z.object({
+    jobs: z.record(z.string(), z.object({ steps: z.array(step).optional() })),
+  });
+  for (const [name, job] of [
+    ['verify', 'site'],
+    ['quality', 'live-sync'],
+  ] as const) {
+    const runs =
+      jobs
+        .parse(await workflow(name))
+        .jobs[job]?.steps?.map((s) => s.run)
+        .join('\n') ?? '';
+    expect(runs).toMatch(
+      /npm run quality:build[\s\S]+bash scripts\/ci\/gitleaks.sh dist[\s\S]+(?:site.tar|vercel-release.ts package)/,
+    );
+  }
 });
 
 it('requires successful nested checks and a Lighthouse artifact before publication', async () => {

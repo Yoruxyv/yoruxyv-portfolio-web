@@ -12,6 +12,7 @@ import {
   productionUrl,
   releaseDirectory,
   revalidatedPaths,
+  securityHeaders,
   sha256,
   verifiedCv,
   verifyRelease,
@@ -193,6 +194,11 @@ async function verifyAssetResponse(
   }
   if (path.startsWith('_astro/') || path.startsWith('profile/'))
     assert(cache.includes('immutable'), 'Fingerprinted assets must be immutable.');
+  // A stale digest is handled separately. Only a byte-matched response can
+  // attest the new policy and a policy mismatch must never enter a retry.
+  for (const [name, value] of Object.entries(securityHeaders)) {
+    assert(response.headers.get(name) === value, `Unexpected ${name} on /${path}.`);
+  }
   return undefined;
 }
 

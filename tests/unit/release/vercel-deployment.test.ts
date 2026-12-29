@@ -30,6 +30,7 @@ import {
 } from '../../../scripts/release/vercel-publish';
 import {
   packageRelease,
+  securityHeaders,
   productionUrl,
   sha256,
   vercelOutput,
@@ -109,6 +110,7 @@ function verificationFixture(
             ? cvCache
             : 'must-revalidate',
         'X-Robots-Tag': 'noindex',
+        ...securityHeaders,
       },
     });
   };
@@ -951,6 +953,15 @@ it('routes all localized HTML through revalidation and leaves fingerprints immut
       expect(cache(key)).toEqual(['public, max-age=0, must-revalidate']);
     expect(cache(file.replace('.html', 'Xhtml'))).toEqual([]);
   }
+  for (const path of [
+    '',
+    'id/engineering/',
+    cvPath,
+    '_astro/test.js',
+    'missing/path',
+  ]) {
+    expect(matching(path).map((rule) => rule.headers)).toContainEqual(securityHeaders);
+  }
   expect(cache(cvPath)).toEqual(['public, max-age=0, must-revalidate']);
   expect(cache(stylesheet.slice(1))).toEqual(['public, max-age=31536000, immutable']);
 });
@@ -1241,6 +1252,7 @@ it('confines the protection bypass to immutable deployment requests and detects 
               ? cvCache
               : 'must-revalidate',
           'X-Robots-Tag': 'noindex',
+          ...securityHeaders,
         },
       }),
     );
@@ -1324,3 +1336,29 @@ it('records the deployment behind the serving alias for rollback', () => {
     servingDeployment({ ...alias, redirect: 'www.yoruxyv.dev' }, 'prj_portfolio'),
   ).toThrow('no verifiable deployment');
 });
+
+it.each(Object.keys(securityHeaders))(
+  'rejects missing %s on matching content',
+  async (header) => {
+    const { respond, verification, save } = verificationFixture();
+    await expect(
+      verification((url) => {
+        const response = respond(url);
+        if (url.pathname === '/') response.headers.delete(header);
+        return Promise.resolve(response);
+      }),
+    ).rejects.toThrow('Unexpected ' + header);
+    expect(save.mock.lastCall?.[1].attempts).toBe(1);
+  },
+);
+it.each(['app.js.map', 'cert.pem', 'local.env', 'credentials.json', 'debug.log'])(
+  'keeps %s out of the release',
+  (file) => {
+    const { dist, directory, evidence } = fixture();
+    writeFileSync(join(dist, file), 'fixture');
+    expect(() => packageRelease(dist, directory, revision, evidence)).toThrow(
+      'Private or development file',
+    );
+    expect(existsSync(directory)).toBe(false);
+  },
+);

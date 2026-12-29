@@ -68,6 +68,8 @@ jobs:
       - run: npm run quality:build
         env:
           PORTFOLIO_INDEXING_AT_EDGE: '1'
+      - name: Scan the built site before uploading any artifacts
+        run: bash scripts/ci/gitleaks.sh dist
       - name: Bundle the release and its client graph for browser checks
         id: bundle
         run: |
