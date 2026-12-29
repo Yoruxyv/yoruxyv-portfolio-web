@@ -6,7 +6,9 @@ ESLint covers that gap for dynamic `import()` and direct `import.meta.glob()` ca
 
 ## Composition and lifetimes
 
-The locale routes delegate to [Portfolio](../../src/components/Portfolio.astro). Its Astro frontmatter reads snapshots and metadata. Its script loads [browser startup](../../src/browser/start.ts), which owns the page abort signal and coordinates the two renderers. A persisted page suspends its existing controllers. A real teardown releases them.
+Each locale has two static documents. [Engineering](../../src/engineering/Engineering.astro) owns its controls and motion. Its browser entry is isolated from the homepage and the sky controllers. Only build code selects the language, evidence and image metadata. The depth generator and the exploded view share [the same contours](../../src/shared/painting-contours.ts).
+
+The homepage routes delegate to [Portfolio](../../src/components/Portfolio.astro). Its Astro frontmatter reads snapshots and metadata. Its script loads [browser startup](../../src/browser/start.ts), which owns the page abort signal and coordinates the two renderers. A persisted page suspends its existing controllers. A real teardown releases them.
 
 Inside [sky](../../src/sky), import local implementation files relatively and use `@/sky/<owner>/...` across owners. Keep portable browser primitives in `src/shared`. Put a reusable sky-only primitive in `sky/core` when it has multiple consumers. The depth manifest stays portable because build-time media validation also uses it.
 

@@ -18,6 +18,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 function isBrowserModule(path: string) {
   return (
     path.startsWith('src/browser/') ||
+    /^src\/engineering\/(?!measurements\.ts$)[^/]+\.ts$/.test(path) ||
     /^src\/sky\/(?!build\/|moonkeeper\/moonkeeper-paths\.ts$)(?!.*\.d\.ts$).+\.ts$/.test(
       path,
     ) ||
@@ -31,7 +32,7 @@ const shared = /^src\/shared\//;
 const acquisition =
   /^scripts\/github\/(?!(?:activity|contributions|profile)\/sync\.ts$)/;
 const acquisitionForbidden = [
-  /^src\/(?:browser|sky|components|pages)\//,
+  /^src\/(?:browser|sky|components|pages|engineering)\//,
   /^src\/content\/(?!projects\.json$|provenance\.json$)/,
   /^src\/evidence\/(?!tachyron\/record\.json$)/,
   /^src\/profile\/(?!(?:identity|snapshot)\.ts$)/,
@@ -129,6 +130,16 @@ function clientViolation(edge: Edge, from: string) {
     return;
   if (from === 'src/sky/entrance/stage.ts' && edge.to === 'src/sky/entrance/stage.css')
     return;
+  if (
+    from.startsWith('src/engineering/') &&
+    edge.to === 'src/engineering/measurements.ts'
+  )
+    return;
+  if (
+    from.startsWith('src/engineering/') !== edge.to.startsWith('src/engineering/') &&
+    !shared.test(edge.to)
+  )
+    return 'Engineering must stay on its own route';
   if (!edge.authored && edge.to !== 'astro:env/client')
     return 'Unapproved browser dependency';
   if (

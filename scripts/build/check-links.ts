@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { siteBase } from './site-base';
-import { localizedPages } from '@/seo/site';
+import { sitePages } from '@/seo/site';
 
 /** Collect descendant elements including the otherwise inert contents of templates. */
 export function nodes(
@@ -106,7 +106,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const directory = fileURLToPath(new URL('../../dist/', import.meta.url));
   const errors = (
     await Promise.all(
-      localizedPages.map(async ({ file, path }) =>
+      sitePages.map(async ({ file, path }) =>
         (
           await brokenLinks(
             await readFile(resolve(directory, file), 'utf8'),

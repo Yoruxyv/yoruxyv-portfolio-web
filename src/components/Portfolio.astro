@@ -19,6 +19,7 @@ import Hero from './Hero.astro';
 import Lightbox from '@/projects/Lightbox.astro';
 import NightLayer from '@/sky/night/NightLayer.astro';
 import Projects from '@/projects/Projects.astro';
+import invitationStyles from '@/projects/invitation.css?inline';
 import VillageScenes from '@/sky/village/VillageScenes.astro';
 import { projects } from '@/projects/catalog';
 import { loadSnapshot } from '@/contributions/load';
@@ -62,6 +63,7 @@ const { total, repositoryCount } = summarize(snapshot.repositories);
       fetchpriority="low"
     />
     <Head />
+    <style is:inline set:html={invitationStyles} />
   </head>
   <body data-first-light={t('common.firstLight')}>
     <NightLayer />

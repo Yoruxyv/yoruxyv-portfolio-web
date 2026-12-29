@@ -7,9 +7,24 @@ import { projectDefinition } from './definition';
 import { media } from '@/shared/media';
 import Spark from '@/components/Spark.astro';
 import ProjectTechnologies from './ProjectTechnologies.astro';
+import { localePath } from '@/i18n/locales';
+import { chapters, storyCopy } from '@/engineering/build/copy';
+import { invitation } from '@/engineering/build/media';
 import { pageLanguage } from '@/i18n/index';
 import LocalizedText from '@/components/LocalizedText.astro';
-const { t, copy, number } = pageLanguage(Astro.url.pathname, import.meta.env.BASE_URL);
+const { locale, t, copy, number } = pageLanguage(
+  Astro.url.pathname,
+  import.meta.env.BASE_URL,
+);
+const engineering = localePath(import.meta.env.BASE_URL, locale) + 'engineering/';
+const stories = storyCopy(locale);
+const links = chapters.map((chapter) => ({
+  href: engineering + '#' + chapter,
+  title: [stories[`${chapter}.title`], stories[`${chapter}.emphasis`]]
+    .join(locale === 'zh-Hans' ? '' : ' ')
+    .replace(/[.。]$/, ''),
+  short: chapter === 'railway' ? 'CI/CD' : stories[`${chapter}.nav`],
+}));
 ---
 
 <section class="section shell" id="projects" aria-labelledby="projects-title">
@@ -148,5 +163,38 @@ const { t, copy, number } = pageLanguage(Astro.url.pathname, import.meta.env.BAS
         </div>
       </article>
     ))}
+  </div>
+</section>
+
+<section class="section shell" id="inside" aria-labelledby="inside-title" data-no-sky>
+  <div class="section-heading reveal">
+    <h2 id="inside-title" data-sky-text>
+      <LocalizedText message="projects.engineering" />
+    </h2>
+    <p class="recent-intro" data-sky-text>
+      {t('projects.engineeringIntro')}
+    </p>
+  </div>
+  <div data-sky-text class="story-shelf passage reveal recent-entry">
+    <img
+      src={media(invitation.file)}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      fetchpriority="low"
+      width={invitation.width}
+      height={invitation.height}
+    />
+    <div>
+      {links.map(({ href, title, short }) => (
+        <a href={href} tabindex="0">
+          <span>{title}</span>
+          <small>{short}</small>
+          <span class="recent-pr" aria-hidden="true">
+            →
+          </span>
+        </a>
+      ))}
+    </div>
   </div>
 </section>

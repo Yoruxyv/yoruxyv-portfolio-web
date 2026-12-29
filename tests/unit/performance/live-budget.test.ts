@@ -13,7 +13,7 @@ import {
   revisionSample,
 } from '../../../scripts/performance/live-budget';
 import { performanceReport } from '../../../scripts/performance/performance-report';
-import { localizedPages } from '@/seo/site';
+import { engineeringPages, localizedPages } from '@/seo/site';
 
 const source = '1'.repeat(40);
 const base = '2'.repeat(40);
@@ -67,6 +67,8 @@ it('keeps per-locale diagnostics on overflow and checks the very same files', ()
     ).join('');
     for (const { file, locale } of localizedPages)
       write('dist/' + file, body(source) + (locale === 'zh-Hans' ? overflow : ''));
+    // Story documents do not contain these homepage-only revision probes.
+    for (const { file, locale } of engineeringPages) write('dist/' + file, locale);
     for (const name of ['contributions', 'profile', 'activity'])
       write('src/' + name + '/live.json', JSON.stringify({ observedAt }));
     write('package-lock.json', '{}');

@@ -1,0 +1,88 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+import { media } from '@/shared/media';
+import { railwayLayers } from './build/media';
+import Locomotive from './Locomotive.astro';
+const point = 'M0-1Q.05-.06 .92 0Q.06 .05 0 1Q-.05 .06-.92 0Q-.05-.06 0-1';
+const [landscape, foreground] = railwayLayers;
+const bay = media(landscape.file);
+const station = media(foreground.file);
+---
+
+<div class="rail" data-jobs="4" aria-hidden="true">
+  <img
+    class="landscape"
+    alt=""
+    decoding="async"
+    data-src={bay}
+    width="1450"
+    height="911"
+  />
+  <noscript>
+    <img alt="" src={bay} width="1450" height="911" />
+  </noscript>
+  <svg class="linework" viewBox="0 0 1000 628">
+    <Locomotive point={point} />
+  </svg>
+  <img
+    class="foreground"
+    alt=""
+    decoding="async"
+    data-src={station}
+    width="1450"
+    height="911"
+  />
+  <noscript>
+    <img alt="" src={station} width="1450" height="911" />
+  </noscript>
+  <svg class="gate" viewBox="0 0 1000 628">
+    <g transform="translate(798 222)">
+      <g class="flare">
+        <ellipse rx="192" ry="111" fill="url(#beamLight)" opacity=".58" />
+        <path
+          d="M-500 0L-13-9L119 0L-13 10Z"
+          fill="url(#beam)"
+          transform="scale(-1 1)"
+          opacity=".6"
+        />
+        <path d={point} transform="scale(75)" fill="#fff5b7" opacity=".92" />
+      </g>
+      <g class="constellation">
+        {Array.from({ length: 15 }, (_, i) => {
+          const distance = (72 + ((i * 17) % 39)) / 100;
+          return (
+            <g transform={`rotate(${i * 24 + 4}) scale(${distance})`}>
+              <g>
+                <path
+                  d={point}
+                  fill="#ffe8a1"
+                  transform={`scale(${(i % 3 ? 4 : 8) / distance})`}
+                />
+              </g>
+            </g>
+          );
+        })}
+      </g>
+      <g class="seal">
+        <circle
+          r="42"
+          fill="#0f1b2a"
+          stroke="#ffdf88"
+          stroke-width="2"
+          stroke-dasharray="1 5"
+        />
+        <circle r="35" fill="#112237" stroke="#ffe9a1" stroke-width="2.6" />
+        <path
+          d="M-16-1L-5 10L17-13"
+          stroke="#ffe8a0"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="6"
+          fill="none"
+        />
+      </g>
+    </g>
+  </svg>
+</div>

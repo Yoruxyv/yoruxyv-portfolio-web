@@ -1,0 +1,31 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+interface Props {
+  seed: number;
+}
+let { seed } = Astro.props;
+// Generate four paths at build time for identical star positions across locales.
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const bands = Array.from({ length: 4 }, () =>
+  Array.from(
+    { length: 56 },
+    () => `M${Math.round(814 * random())} ${Math.round(600 * random())}h.1`,
+  ).join(''),
+);
+---
+
+<g fill="none" stroke-linecap="round" class="dust">
+  {bands.map((d, i) => (
+    <path
+      d={d}
+      stroke={i % 2 ? '#ffecb5' : '#b3dffc'}
+      opacity={0.18 + 0.16 * i}
+      stroke-width={0.96 + 0.43 * i}
+    />
+  ))}
+</g>

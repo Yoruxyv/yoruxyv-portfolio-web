@@ -1,0 +1,112 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+import { deskWindow } from '@/sky/build/artwork';
+import type { Copy } from './build/copy';
+import { star, targets } from './build/illustrations';
+import Dust from './Dust.astro';
+
+interface Props {
+  copy: Copy;
+}
+const { copy } = Astro.props;
+const names = [copy.before, copy.after];
+const windows = [deskWindow, ...targets];
+const hues = ['#bde0ff', '#ffde93'];
+const trail =
+  'M66 124C119 147 196 116 282 62S414 -5 488 54C542 98 504 141 464 118S474 11 590 53S704 148 759 80';
+---
+
+<svg viewBox="0 0 820 615" class="glade" aria-hidden="true">
+  <defs>
+    <linearGradient id="veil" x2="0" y2="1">
+      <stop stop-color="#0a1228" />
+      <stop offset=".42" stop-color="#0b1a34" stop-opacity=".65" />
+      <stop offset=".64" stop-color="#06132e" stop-opacity=".54" />
+      <stop offset="1" stop-color="#06122b" stop-opacity=".03" />
+    </linearGradient>
+    <radialGradient id="round">
+      <stop offset=".63" stop-color="white" />
+      <stop offset="1" stop-color="white" stop-opacity="0" />
+    </radialGradient>
+    <mask id="vignette">
+      <rect width="820" height="615" fill="url(#round)" />
+    </mask>
+    {hues.map((h, i) => (
+      <radialGradient id={`dust${i}`}>
+        <stop stop-color="#fff" />
+        <stop offset=".16" stop-color={h} stop-opacity=".85" />
+        <stop offset="1" stop-color={h} stop-opacity="0" />
+      </radialGradient>
+    ))}
+  </defs>
+  <g mask="url(#vignette)">
+    <use href="#original" transform="translate(-15 -61) scale(.45)" opacity=".68" />
+    <rect width="820" height="615" fill="url(#veil)" />
+    <g transform="translate(-15 -61) scale(.45)" opacity=".9">
+      <use href="#original" clip-path="url(#village)" />
+      {windows.map((w) => (
+        <circle cx={w.x} cy={w.y} r="52" fill="url(#dust1)" />
+      ))}
+    </g>
+    <rect width="820" height="615" fill="#061128" opacity=".46" />
+  </g>
+  <Dust seed={41} />
+  <g fill="none" stroke="#e5cd8c" stroke-width="1" opacity=".44">
+    <path d="M31 352A379 266 0 1 1 789 352" stroke-dasharray="2 7" />
+    <path d="M66 212V416M759 168V373" stroke-dasharray="3 6" />
+  </g>
+  {hues.map((h, i) => (
+    <g class="flow" transform={`translate(0 ${87 + i * 202})`} fill={h}>
+      <text x="66" y="12" font-size="22" font-weight="630">
+        {names[i]}
+      </text>
+      <path
+        d={trail}
+        class="shadow"
+        fill="none"
+        stroke="#050b1c"
+        stroke-width="6"
+        opacity=".28"
+      />
+      <path
+        d={trail}
+        stroke={h}
+        stroke-width="1"
+        stroke-dasharray="2 6"
+        fill="none"
+        opacity=".75"
+      />
+      <path
+        d={trail}
+        class="strand"
+        stroke={h}
+        stroke-width="2.2"
+        fill="none"
+        pathLength="1"
+        stroke-dasharray={`.22 ${i ? '.11' : '.22'} 1`}
+      />
+      <path class="missing" fill="none" stroke={h} stroke-width="1.6" />
+      <circle cx="66" cy="124" stroke={h} fill="none" r="7" />
+      <circle cx="66" cy="124" r="3" />
+      <path d={star} transform="translate(759 80)" />
+      <g class="tail">
+        {Array.from({ length: 14 }, (_, k) => (
+          <circle r={3.6 - k * 0.2} opacity="0" />
+        ))}
+      </g>
+      <g class="wisp" transform="translate(66 124)">
+        <circle r="53" fill={`url(#dust${i})`} />
+        <g class="wings" stroke="#ffffdc" stroke-width=".9">
+          <path
+            d="M-2 0C-36 -6 -42 -46 -26 -37Q-9 -29 -2 0M0 -1C-8 -21 3 -43 14 -32Q20 -24 0 -1M-4 1C-31 -7 -32 15 -18 15Q-9 13 -4 1"
+            fill-opacity=".67"
+          />
+          <path d="M-2 0Q-27 -24 -24 -31M-2 0Q2 -18 9 -27" fill="none" />
+        </g>
+        <path d={star} fill="#fffcef" transform="rotate(19) scale(1.45)" />
+      </g>
+    </g>
+  ))}
+</svg>

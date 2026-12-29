@@ -10,7 +10,7 @@ import { parse, serializeOuter, type DefaultTreeAdapterTypes } from 'parse5';
 import ts from 'typescript';
 import { nodes } from '../build/check-links';
 import { siteBase } from '../build/site-base';
-import { localizedPages } from '@/seo/site';
+import { engineeringPages, localizedPages, sitePages } from '@/seo/site';
 
 type Element = DefaultTreeAdapterTypes.Element;
 type Sizes = { raw: number; gzip: number; brotli: number };
@@ -125,6 +125,12 @@ function documentRoots(file: string, html: string, prefix: string) {
   const shells = active.filter((el) => el.attrs.some((a) => a.name === 'data-scene'));
   return {
     ...documentDependencies(file, active),
+    images: active
+      .filter((el) => ['img', 'image', 'source'].includes(el.tagName))
+      .map((el) => ({
+        tag: el.tagName,
+        attrs: Object.fromEntries(el.attrs.map((a) => [a.name, a.value])),
+      })),
     shells: shells.map((el) =>
       Object.fromEntries(el.attrs.map((a) => [a.name, a.value])),
     ),
@@ -235,7 +241,7 @@ export function performanceReport(directory: string, prefix = '/') {
         throw new Error('Expected flattened release CSS in ' + path);
       graph.set(path, { eager: [], dynamic: [] });
     }
-    if (localizedPages.some((page) => page.file === path)) {
+    if (sitePages.some((page) => page.file === path)) {
       const doc = documentRoots(path, body.toString(), base.pathname);
       documents.set(path, doc);
       graph.set(path, { eager: doc.eager, dynamic: [] });
@@ -249,7 +255,7 @@ export function performanceReport(directory: string, prefix = '/') {
       ...(compress ? sizes(body) : { raw, gzip: raw, brotli: raw }),
     };
   });
-  const routes = localizedPages.map(({ file }) => {
+  const measure = ({ file }: { file: string }) => {
     const doc = documents.get(file);
     if (!doc) throw new Error('Missing localized document ' + file);
     const entry = closure(file, graph, base);
@@ -272,7 +278,9 @@ export function performanceReport(directory: string, prefix = '/') {
         );
       }),
     };
-  });
+  };
+  const routes = localizedPages.map(measure);
+  const engineering = engineeringPages.map(measure);
   const modules = [...graph].map(([path, edges]) => {
     const resolve = (ref: string) => {
       const to = resolveEdge(base, path, ref);
@@ -289,7 +297,9 @@ export function performanceReport(directory: string, prefix = '/') {
   return {
     files,
     duplicatePaths: duplicatePaths(files),
+    // First Light and scene activation are defined only on the original home routes.
     routes,
+    engineering,
     modules,
     javascript: sum(files.filter((f) => /\.[cm]?js$/i.test(f.path))),
     stylesheets: sum(files.filter((f) => /\.css$/i.test(f.path))),

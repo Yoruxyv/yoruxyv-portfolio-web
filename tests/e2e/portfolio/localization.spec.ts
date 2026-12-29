@@ -88,9 +88,15 @@ for (const [locale, path, label] of [
       'href',
       pinned ? repository + '/tree/' + revision : repository,
     );
-    await expect(page.locator('.footer-legal a')).toHaveAttribute(
+    await expect(
+      page.locator('.footer-legal a[href$="/docs/licensing.md"]'),
+    ).toHaveAttribute(
       'href',
       repository + '/blob/' + (pinned ? revision : 'main') + '/docs/licensing.md',
+    );
+    await expect(page.locator('.footer-legal a[target="_blank"]')).toHaveAttribute(
+      'href',
+      pinned ? repository + '/tree/' + revision : repository,
     );
     await expect(source.locator('svg[aria-hidden="true"]')).toBeVisible();
     await expect(

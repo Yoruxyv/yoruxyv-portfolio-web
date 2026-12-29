@@ -60,9 +60,21 @@ export const localizedPages = languages.map((locale) => ({
   image: socialImageFor(locale).file,
 }));
 
+export const engineeringPages = localizedPages.map(({ locale, path, image }) => ({
+  locale,
+  path: path + 'engineering/',
+  file: path + 'engineering/index.html',
+  image,
+}));
+
+export const sitePages = [...localizedPages, ...engineeringPages];
+
 /** Resolve locale routes relative to the canonical home directory. */
-export function localizedUrls(home = canonicalHome()) {
-  return localizedPages.map((page) => ({
+export function localizedUrls(
+  home = canonicalHome(),
+  pages: typeof sitePages = localizedPages,
+) {
+  return pages.map((page) => ({
     ...page,
     url: new URL(page.path, home).href,
   }));

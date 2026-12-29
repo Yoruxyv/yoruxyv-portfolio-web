@@ -1,0 +1,114 @@
+/* Copyright (c) 2026 Hans Valerie (Yoruxyv)
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Original implementation only. See docs/licensing.md for exclusions.
+ */
+/* Reveal marks with the existing screenshot observer. Reserve their space in the row. */
+.project:not(:has(.project-visual img)) .project-tech img {
+  display: none;
+}
+/* The section and heading inherit the activity layout. Only defer the story shelf.
+   Existing night routes measure its bounds, leaving the artwork free of sky controls. */
+.passage.story-shelf {
+  margin: 0;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 245px;
+  overflow-clip-margin: 10px;
+  display: grid;
+  position: relative;
+}
+.passage img {
+  width: 100%;
+  height: auto;
+}
+.passage a {
+  display: flex;
+  align-items: center;
+}
+.passage a::before {
+  content: '';
+  background: radial-gradient(closest-side, #ffcf7640, transparent);
+  opacity: 0;
+}
+.passage a:is(:hover, :focus-visible)::before {
+  opacity: 1;
+}
+.passage a:is(:hover, :focus-visible) {
+  color: var(--gold-accent);
+}
+.passage a:focus-visible {
+  outline: 2px solid var(--gold-accent);
+  outline-offset: -3px;
+}
+.passage a {
+  transition: color 0.28s;
+}
+.passage a::before {
+  transition: opacity 0.36s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.motion-off) .passage .recent-pr {
+    transition: translate 0.3s;
+  }
+  body:not(.motion-off) .passage a:is(:hover, :focus-visible) .recent-pr {
+    translate: 4px;
+  }
+}
+/* Keep the activity row's exact insets, including its one-pixel edge, without painting it. */
+#inside .passage.recent-entry {
+  border-color: transparent;
+  background: none;
+  grid-template-columns: 100%;
+  padding-inline: 0;
+  gap: 0;
+}
+.passage img,
+.passage > div {
+  grid-area: 1/1;
+}
+.passage img {
+  margin-bottom: 44px;
+}
+.passage > div {
+  display: flex;
+  align-self: stretch;
+  border-radius: inherit;
+}
+.passage a {
+  flex: 1;
+  position: relative;
+  justify-content: center;
+  gap: 8px;
+  border-radius: inherit;
+  padding-bottom: 10px;
+  align-items: end;
+}
+.passage a::before {
+  position: absolute;
+  inset: 0 0 42px;
+}
+.passage a small {
+  display: none;
+}
+.passage a:focus-visible {
+  outline-offset: -4px;
+}
+.passage a:is(:hover, :focus-visible) span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+@media (max-width: 760px) {
+  .passage a {
+    gap: 4px;
+    padding-bottom: 11px;
+  }
+  .passage .recent-pr {
+    font-size: 13px;
+  }
+  .passage a span:first-child {
+    display: none;
+  }
+  .passage a small {
+    display: inline;
+    font-size: 13px;
+  }
+}

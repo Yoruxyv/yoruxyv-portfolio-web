@@ -1,0 +1,60 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+import type { Copy } from './build/copy';
+
+interface Props {
+  copy: Copy;
+}
+const { copy } = Astro.props;
+const labels = [
+  copy['railway.queued'],
+  copy['railway.select'],
+  copy['railway.build'],
+  copy['railway.active'],
+  copy['railway.verify'],
+  copy['railway.wait'],
+  copy['railway.gate'],
+  copy['railway.passed'],
+  copy['railway.checkLinks'],
+];
+const states = [
+  copy['railway.pending'],
+  copy['railway.running'],
+  copy['railway.complete'],
+];
+// Match the order of the two schedules. The longest check comes last in both.
+const groups = ['Chromium 1', 'Chromium 2', 'Firefox + WebKit 2', 'Firefox + WebKit 1'];
+const pair = ['Chromium', 'Firefox + WebKit'];
+---
+
+<div
+  class="telemetry"
+  data-labels={labels.join('|')}
+  data-parallel={copy['railway.parallel']}
+  data-links={copy['railway.links']}
+  data-states={states.join('/')}
+  data-groups={groups.join('|')}
+  data-pair={pair.join('|')}
+>
+  <span class="stage" role="status"></span>
+  <span class="bulbs" aria-hidden="true">
+    {groups.map(() => (
+      <i></i>
+    ))}
+  </span>
+  <span class="link-signal">
+    <i aria-hidden="true"></i>
+    <span>{copy['railway.links']}</span>
+    <span class="sr"></span>
+  </span>
+  <button
+    type="button"
+    class="speed"
+    data-slow={copy['railway.realtime']}
+    data-fast={copy['railway.fast']}
+  >
+    60×
+  </button>
+</div>

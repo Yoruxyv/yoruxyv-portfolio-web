@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
+import { engineeringPages } from '@/seo/site';
 import { performanceReport } from '../../../scripts/performance/performance-report';
 import {
   performanceAccounting,
@@ -51,6 +52,9 @@ it('accepts local fragment references and rejects active content and external re
   }).toThrow('Invalid localized fragment wind.txt');
 });
 
+const stories = Object.fromEntries(
+  engineeringPages.map(({ file, locale }) => [file, '<main>' + locale + '</main>']),
+);
 function measure(html: string, assets: Record<string, string>) {
   const directory = mkdtempSync(join(tmpdir(), 'portfolio-performance-'));
   try {
@@ -58,6 +62,7 @@ function measure(html: string, assets: Record<string, string>) {
       'index.html': html,
       'id/index.html': html,
       'zh/index.html': html,
+      ...stories,
       ...assets,
     };
     for (const [name, body] of Object.entries(files)) {
@@ -160,7 +165,11 @@ it('inventories responsive alternatives separately from text and checks unselect
   const report = measure(html, { ...assets, 'b.avif': 'large' });
   expect(report.routes[1]?.preloads).toHaveLength(2);
   expect(report.routes[1]?.text.raw).toEqual(Buffer.byteLength(html));
-  expect(report.distributionBytes).toBe(3 * Buffer.byteLength(html) + 14);
+  const storyBytes = Object.values(stories).reduce(
+    (sum, body) => sum + Buffer.byteLength(body),
+    0,
+  );
+  expect(report.distributionBytes).toBe(3 * Buffer.byteLength(html) + 14 + storyBytes);
 });
 
 it('includes inert and hidden markup in the document without executing template scripts', () => {
@@ -202,7 +211,11 @@ const ownership: Ownership = {
       path,
       {
         sha256,
-        owner: path === 'start.js' || path.endsWith('.html') ? 'page' : 'scene',
+        owner: Object.hasOwn(stories, path)
+          ? 'engineering'
+          : path === 'start.js' || path.endsWith('.html')
+            ? 'page'
+            : 'scene',
         ...(path === 'en.txt' ? { route: 'index.html' } : {}),
         ...(path === 'id.txt' ? { route: 'id/index.html' } : {}),
       },

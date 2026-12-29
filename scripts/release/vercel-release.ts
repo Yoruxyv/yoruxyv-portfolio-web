@@ -6,7 +6,14 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cvFile, cvPath, localizedPages, localizedUrls } from '#portfolio-site';
+import {
+  cvFile,
+  cvPath,
+  engineeringPages,
+  localizedPages,
+  localizedUrls,
+  sitePages,
+} from '#portfolio-site';
 
 export const productionUrl = 'https://yoruxyv.dev/';
 export const releaseDirectory = '.quality/production-release';
@@ -21,7 +28,7 @@ const snapshotKeys = [
 
 // Both public directory routes and direct file URLs must revalidate.
 export const revalidatedPaths = new Set([
-  ...localizedPages.flatMap(({ path, file, image }) => [path, file, image]),
+  ...sitePages.flatMap(({ path, file, image }) => [path, file, image]),
   'robots.txt',
   'sitemap.xml',
   cvPath,
@@ -51,7 +58,7 @@ const config = (allowIndexing: boolean) => ({
       headers: { 'Cache-Control': 'public, max-age=0, must-revalidate' },
       continue: true,
     },
-    ...localizedPages.map(({ path, file }) => ({
+    ...sitePages.map(({ path, file }) => ({
       src: `^/${path}$`,
       dest: `/${file}`,
     })),
@@ -105,9 +112,13 @@ function inventory(directory: string, relative = '') {
 }
 
 function releasePages() {
-  const pages = localizedUrls(new URL(productionUrl));
-  const alternates = [...pages, { locale: 'x-default', url: productionUrl }];
-  return pages.map((page) => ({ ...page, alternates }));
+  return [localizedPages, engineeringPages].flatMap((group) => {
+    const pages = localizedUrls(new URL(productionUrl), group);
+    const fallback = pages.find((page) => page.locale === 'en');
+    assert(fallback);
+    const alternates = [...pages, { locale: 'x-default', url: fallback.url }];
+    return pages.map((page) => ({ ...page, alternates }));
+  });
 }
 
 /** Bind the single published CV to the build evidence before any deployment reads. */
@@ -171,7 +182,7 @@ function verifyPages(
         html.includes(`property="og:image" content="${productionUrl}${image}?`),
       `The packaged build must use the production canonical, locale and social image: ${file}.`,
     );
-    verifyCvActions(html, file);
+    if (localizedPages.some((page) => page.file === file)) verifyCvActions(html, file);
     for (const alternate of alternates) {
       assert(
         html.includes(
@@ -243,7 +254,7 @@ function manifest(
     'The static release exceeds the Vercel Hobby upload limit.',
   );
   for (const name of [
-    ...localizedPages.flatMap(({ file, image }) => [file, image]),
+    ...sitePages.flatMap(({ file, image }) => [file, image]),
     'robots.txt',
     'sitemap.xml',
   ]) {

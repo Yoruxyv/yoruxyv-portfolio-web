@@ -161,7 +161,7 @@ Open the Colophon beside the license in the footer for a few notes on how I gave
 ## The engineering behind the experience
 
 - Astro builds static pages in English, Indonesian and Simplified Chinese. Each scene has its own markup, styles and TypeScript. You can open the train window without downloading the other scenes. [Feature boundaries](docs/architecture/boundaries.md)
-- About links to the [reviewed static CV](docs/cv.md) for native viewing and download. Replace the PDF to update all three languages.
+- [Behind the Engineering](docs/engineering/behind-the-engineering.md) follows the painting, the fairy and two test runs. Its interactive code loads on its own page. About links to the [reviewed static CV](docs/cv.md) for native viewing and download. Replace the PDF to update all three languages.
 - The loader verifies each scene’s markup and textures before using them. Closing the scene cancels pending requests, frees drawing resources and returns focus to the window you opened. The site can reuse the verified files if you come back. [Rendering and lifecycle](docs/architecture/sky.md)
 - [First Light](docs/engineering/first-light.md) wakes the village over 3.64 seconds. Press Escape to enter immediately. The site remembers playback for seven days when local storage is available. Returning visits leave that date unchanged. Reduced motion skips the entrance. Eligible desktops can prepare artwork during idle moments even when the entrance is skipped.
 - On eligible portrait touch screens, Midnight Visitor draws the room and kitten in smaller groups if the scene loads early in the fairy’s flight. [Portrait touch rendering](docs/engineering/portrait-openings.md) covers these timings and Star Nursery’s artwork fallback.

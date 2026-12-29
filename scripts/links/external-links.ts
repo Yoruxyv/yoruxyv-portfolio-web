@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { productionUrl } from '../release/vercel-release.ts';
-import { localizedPages, socialImage } from '#portfolio-site';
+import { sitePages, socialImage } from '#portfolio-site';
 
 const dailyInventoryAge = 26 * 60 * 60 * 1_000;
 const observationClockSkew = 5 * 60 * 1_000;
@@ -26,8 +26,8 @@ const prelaunchFiles = new Map([
   ['https://yoruxyv.github.io/hans-portfolio-web/social-card.jpg', 'social-card.jpg'],
 ]);
 const prReleaseFiles = new Map(
-  localizedPages
-    .filter(({ locale }) => locale !== 'en')
+  sitePages
+    .filter(({ path }) => path !== '')
     .flatMap(({ path, file, image }) => [
       [new URL(path, productionUrl).href, file] as const,
       [
@@ -435,7 +435,7 @@ function loadInventory(revision: string, production: boolean, required = false) 
 export function completePrInventory(inventory: RenderedInventory | undefined) {
   return Boolean(
     inventory?.urls.length &&
-    localizedPages.every(
+    sitePages.every(
       ({ file, image }) =>
         inventory.localFiles?.includes(file) && inventory.localFiles.includes(image),
     ),
@@ -482,7 +482,7 @@ function collectCandidates(binary: string, directory: string, mode: Mode) {
     ...source,
     ...(inventory?.urls ?? []),
     productionUrl,
-    ...localizedPages.flatMap(({ path, image }) => [
+    ...sitePages.flatMap(({ path, image }) => [
       new URL(path, productionUrl).href,
       new URL(image, productionUrl).href,
     ]),

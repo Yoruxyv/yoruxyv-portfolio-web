@@ -13,7 +13,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
-import { cvFile, cvPath, localizedPages, localizedUrls } from '@/seo/site';
+import {
+  cvFile,
+  cvPath,
+  engineeringPages,
+  localizedPages,
+  localizedUrls,
+  sitePages,
+} from '@/seo/site';
 import { z } from 'zod';
 import {
   immutableDeploymentUrl,
@@ -45,15 +52,18 @@ type VerificationOptions = Parameters<typeof verifyDeployment>[0];
 
 // The first access check runs alone. The next four reads drain as one batch.
 function firstBatch(avatar: string) {
-  return ['/id/', '/', avatar, '/robots.txt', '/sitemap.xml'];
+  return ['/engineering/', '/id/engineering/', '/id/', '/', avatar];
 }
 
 function allRequests(avatar: string) {
   return [
     ...firstBatch(avatar),
+    '/robots.txt',
+    '/sitemap.xml',
     '/social-card-id.jpg',
     '/social-card-zh.jpg',
     '/social-card.jpg',
+    '/zh/engineering/',
     '/zh/',
     '/' + cvPath,
   ];
@@ -80,7 +90,7 @@ function verificationFixture(
   const save = vi.fn<VerificationOptions['save']>();
   const respond = (url: URL) => {
     const file =
-      localizedPages.find(({ path }) => '/' + path === url.pathname)?.file ??
+      sitePages.find(({ path }) => '/' + path === url.pathname)?.file ??
       url.pathname.slice(1);
     return new Response(readFileSync(join(dist, file)), {
       headers: {
@@ -197,7 +207,7 @@ it('a concurrent integrity failure prevents retry of an immutable 404', async ()
   const { avatar, respond, verification, save } = verificationFixture();
   const request = vi.fn(async (url: URL) => {
     if (url.pathname === avatar) return new Response(null, { status: 404 });
-    if (url.pathname === '/robots.txt') {
+    if (url.pathname === '/id/engineering/') {
       const response = respond(url);
       const bytes = new Uint8Array(await response.arrayBuffer());
       bytes[0] = 0;
@@ -209,7 +219,7 @@ it('a concurrent integrity failure prevents retry of an immutable 404', async ()
   expect(request).toHaveBeenCalledTimes(5);
   expect(save.mock.lastCall?.[1]).toMatchObject({
     attempts: 1,
-    failures: [{ path: '/robots.txt' }],
+    failures: [{ path: '/id/engineering/' }],
   });
 });
 
@@ -219,7 +229,7 @@ const project = 'prj_portfolio';
 
 // Synthetic pages reproduce the incident lengths. The scheduled refresh changed
 // the manifest on the same revision, while the earlier push changed the revision.
-function propagationFixture(path = '/id/', oldSize = 1200, newSize = 1200) {
+function propagationFixture(path = '/engineering/', oldSize = 1200, newSize = 1200) {
   const checks = verificationFixture('production', { [path]: newSize });
   const sourceRevision = path === '/' ? revision : 'b'.repeat(40);
   const oldPage = Buffer.from(
@@ -333,7 +343,7 @@ it('never accepts a persistent previous page, including on the last pass', async
 
 it('rejects a cache HIT with the previous length but an unknown digest immediately', async () => {
   const { run, oldPage, cached, request, save } = propagationFixture(
-    '/id/',
+    '/engineering/',
     1150,
     1200,
   );
@@ -383,13 +393,15 @@ it('prioritizes a simultaneous corrupt file over a cached page and a 404', async
     if (url.pathname === '/') return Promise.resolve(cached());
     if (url.pathname === avatar)
       return Promise.resolve(new Response(null, { status: 404 }));
-    if (url.pathname === '/robots.txt')
+    if (url.pathname === '/id/engineering/')
       return Promise.resolve(
         new Response('corrupt', { headers: respond(url).headers }),
       );
     return Promise.resolve(respond(url));
   });
-  await expect(run()).rejects.toThrow('Deployed size differs for /robots.txt');
+  await expect(run()).rejects.toThrow(
+    'Deployed size differs for /id/engineering/index.html',
+  );
   expect(lookup).not.toHaveBeenCalled();
   expect(save.mock.lastCall?.[1].attempts).toBe(1);
 });
@@ -850,11 +862,11 @@ function fixture(sizes: Record<string, number> = {}) {
   const dist = join(workspace, 'dist');
   mkdirSync(join(dist, 'profile'), { recursive: true });
   const repo = 'https://github.com/Yoruxyv/yoruxyv-portfolio-web';
-  const routes = localizedUrls(new URL(productionUrl));
-  const pages = routes.map((page) => ({
-    ...page,
-    alternates: [...routes, { locale: 'x-default', url: productionUrl }],
-  }));
+  const pages = [localizedPages, engineeringPages].flatMap((group) => {
+    const routes = localizedUrls(new URL(productionUrl), group);
+    const alternates = [...routes, { locale: 'x-default', url: routes[0]?.url ?? '' }];
+    return routes.map((route) => ({ ...route, alternates }));
+  });
   const pdf = Buffer.from('%PDF-1.7\nFixture only');
   mkdirSync(join(dist, 'documents'));
   writeFileSync(join(dist, cvPath), pdf);
@@ -866,7 +878,9 @@ function fixture(sizes: Record<string, number> = {}) {
             `<link rel="alternate" hreflang="${locale}" href="${url}">`,
         )
         .join('');
-      const cv = viewCv + downloadCv;
+      const cv = localizedPages.some((page) => page.file === file)
+        ? viewCv + downloadCv
+        : '';
       const source =
         `<html lang="${locale}"><link rel="canonical" href="${url}">${alternates}<meta property="og:image" content="${productionUrl}${image}?v=2">` +
         `<a href="${repo}/tree/${revision}">Source code</a><a href="${repo}/blob/${revision}/docs/licensing.md">License &amp; attribution</a>` +
@@ -927,14 +941,56 @@ it('routes all localized HTML through revalidation and leaves fingerprints immut
     routes.filter((rule) => rule.src && new RegExp(rule.src).test('/' + path));
   const cache = (path: string) =>
     matching(path).flatMap(({ headers }) => headers?.['Cache-Control'] ?? []);
-  for (const { file, path } of localizedPages) {
+  for (const { file, path } of sitePages) {
     expect(matching(path).flatMap(({ dest }) => dest ?? [])).toEqual(['/' + file]);
     for (const key of [file, path])
       expect(cache(key)).toEqual(['public, max-age=0, must-revalidate']);
+    expect(cache(file.replace('.html', 'Xhtml'))).toEqual([]);
   }
   expect(cache(cvPath)).toEqual(['public, max-age=0, must-revalidate']);
-  expect(cache('indexXhtml')).toEqual([]);
   expect(cache(stylesheet.slice(1))).toEqual(['public, max-age=31536000, immutable']);
+});
+
+it.each([
+  [
+    'hreflang="en" href="https://yoruxyv.dev/engineering/"',
+    'hreflang="en" href="https://yoruxyv.dev/"',
+    'reciprocal hreflang',
+  ],
+  [
+    'rel="canonical" href="https://yoruxyv.dev/id/engineering/"',
+    'rel="canonical" href="https://yoruxyv.dev/id/"',
+    'production canonical',
+  ],
+  ['docs/licensing.md', 'docs/stale.md', 'source and licensing'],
+  ['/tree/' + revision, '/tree/main', 'source and licensing'],
+])(
+  'rejects the wrong engineering metadata even when the digest matches %s',
+  (before, after, message) => {
+    const { dist, directory, evidence } = fixture();
+    const file = 'id/engineering/index.html';
+    const html = Buffer.from(
+      readFileSync(join(dist, file), 'utf8').replace(before, after),
+    );
+    writeFileSync(join(dist, file), html);
+    evidence.pageSha256[file] = sha256(html);
+    expect(() => packageRelease(dist, directory, revision, evidence)).toThrow(message);
+  },
+);
+
+it('rejects engineering alternates pointing to the homepage in the sitemap', () => {
+  const { dist, directory, evidence } = fixture();
+  const path = join(dist, 'sitemap.xml');
+  writeFileSync(
+    path,
+    readFileSync(path, 'utf8').replace(
+      'href="https://yoruxyv.dev/engineering/"',
+      'href="https://yoruxyv.dev/"',
+    ),
+  );
+  expect(() => packageRelease(dist, directory, revision, evidence)).toThrow(
+    'language alternates',
+  );
 });
 
 it('rejects missing build evidence even when the PDF is also absent', () => {
@@ -1164,7 +1220,7 @@ it('confines the protection bypass to immutable deployment requests and detects 
       url.origin === new URL(productionUrl).origin ? null : 'fixture-bypass',
     );
     const path =
-      localizedPages.find(({ path: route }) => '/' + route === url.pathname)?.file ??
+      sitePages.find(({ path: route }) => '/' + route === url.pathname)?.file ??
       url.pathname.slice(1);
     return Promise.resolve(
       new Response(readFileSync(join(dist, path)), {

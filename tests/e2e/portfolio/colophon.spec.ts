@@ -45,7 +45,11 @@ for (const [route, title, heading, close] of [
     const links = dialog.getByRole('link');
     await expect(links).toHaveCount(3);
     const source = await page.locator('.github-link').getAttribute('href');
-    const license = await page.locator('.footer-legal a').getAttribute('href');
+    await expect(page.locator('.footer-legal a[target="_blank"]')).toHaveAttribute(
+      'href',
+      source ?? 'missing',
+    );
+    const license = await page.locator('.footer-legal a').first().getAttribute('href');
     if (!source || !license) throw new Error('Missing source or licensing link');
     expect(license).toMatch(/\/docs\/licensing\.md$/);
     await expect(links.first()).toHaveAttribute('href', source + '#readme');
@@ -138,6 +142,8 @@ test('a failed import leaves the close control and footer links usable', async (
   );
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(trigger).toBeFocused();
-  await expect(page.locator('.footer-legal a')).toBeVisible();
+  await expect(
+    page.locator('.footer-legal a[href$="/docs/licensing.md"]'),
+  ).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/studio-open/);
 });
