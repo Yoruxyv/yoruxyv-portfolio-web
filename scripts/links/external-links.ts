@@ -408,6 +408,44 @@ export function auditOutcome(
   };
 }
 
+type Scan = ReturnType<typeof scan>;
+
+function reportAttempt(attempt: string, result: Scan) {
+  summary(
+    `${attempt} showed ${result.failed.length} unresolved and ${result.excluded.length} excluded by scanner policy.`,
+  );
+  for (const { url, status } of [...result.failed, ...result.excluded]) {
+    const target = new URL(url);
+    console.log(
+      '%s %s %s',
+      attempt,
+      status.code ?? 'transport',
+      target.origin + target.pathname,
+    );
+  }
+  if (result.excluded.length) process.exitCode = 1;
+}
+
+async function reportReview(
+  urls: string[],
+  first: Scan,
+  second: Scan | undefined,
+  review: Scan['failed'],
+) {
+  const history = await recordResults(observations(urls, first, second));
+  for (const url of history.recovered)
+    summary('Scanner access restored for ' + url + '.');
+  for (const { url, status } of review) {
+    // Only reviewed public destinations can enter annotations or summaries.
+    const message = `Manual review required for ${url}. The scanner received HTTP ${status.code} and could not verify the page.`;
+    if (process.env.GITHUB_EVENT_NAME === 'schedule' && history.changed(url))
+      console.warn('::warning::' + message);
+    summary(
+      message + (url === reproduction ? ' Review expires ' + reviewDeadline + '.' : ''),
+    );
+  }
+}
+
 function loadInventory(revision: string, production: boolean, required = false) {
   try {
     const document: unknown = JSON.parse(
@@ -506,44 +544,6 @@ function reportPrelaunch(plan: ReturnType<typeof planPrelaunchScan>) {
   for (const { url, file, status } of plan.local) {
     summary(`Pre-launch target ${url}. Local artifact ${file}: ${status}.`);
     if (status === 'missing') process.exitCode = 1;
-  }
-}
-
-type Scan = ReturnType<typeof scan>;
-
-function reportAttempt(attempt: string, result: Scan) {
-  summary(
-    `${attempt} showed ${result.failed.length} unresolved and ${result.excluded.length} excluded by scanner policy.`,
-  );
-  for (const { url, status } of [...result.failed, ...result.excluded]) {
-    const target = new URL(url);
-    console.log(
-      '%s %s %s',
-      attempt,
-      status.code ?? 'transport',
-      target.origin + target.pathname,
-    );
-  }
-  if (result.excluded.length) process.exitCode = 1;
-}
-
-async function reportReview(
-  urls: string[],
-  first: Scan,
-  second: Scan | undefined,
-  review: Scan['failed'],
-) {
-  const history = await recordResults(observations(urls, first, second));
-  for (const url of history.recovered)
-    summary('Scanner access restored for ' + url + '.');
-  for (const { url, status } of review) {
-    // Only reviewed public destinations can enter annotations or summaries.
-    const message = `Manual review required for ${url}. The scanner received HTTP ${status.code} and could not verify the page.`;
-    if (process.env.GITHUB_EVENT_NAME === 'schedule' && history.changed(url))
-      console.warn('::warning::' + message);
-    summary(
-      message + (url === reproduction ? ' Review expires ' + reviewDeadline + '.' : ''),
-    );
   }
 }
 
