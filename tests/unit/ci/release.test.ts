@@ -16,6 +16,13 @@ const step = z.object({
   run: z.string().optional(),
   if: z.string().optional(),
   env: z.record(z.string(), z.string()).optional(),
+  with: z
+    .object({
+      name: z.string().optional(),
+      path: z.string().optional(),
+      pattern: z.string().optional(),
+    })
+    .optional(),
 });
 const workflow = async (name: string): Promise<unknown> =>
   parse(
@@ -63,7 +70,7 @@ it('requires verified production and a positive current Pages status before publ
   const pages = deploy.parse(await workflow('pages')).jobs.deploy;
   expect(pages.needs).toEqual(['verify']);
   expect(pages.if).toBe(
-    "needs.verify.result == 'success' && needs.verify.outputs.pages_enabled == 'true'",
+    "needs.verify.result == 'success' && needs.verify.outputs.verified == 'success' && needs.verify.outputs.pages_enabled == 'true'",
   );
 
   const verification = z
@@ -94,7 +101,11 @@ it('provisions all three headless browser engines and runs full static quality',
           needs: z.string(),
           strategy: z.object({
             'fail-fast': z.boolean(),
-            matrix: z.object({ task: z.array(z.string()) }),
+            matrix: z.strictObject({
+              task: z.array(z.string()),
+              part: z.array(z.number()),
+              include: z.array(z.strictObject({ task: z.string() })),
+            }),
           }),
           steps: z.array(step),
         }),
@@ -125,7 +136,11 @@ it('provisions all three headless browser engines and runs full static quality',
   expect(browser['runs-on']).toBe('ubuntu-24.04');
   expect(browser.strategy).toEqual({
     'fail-fast': false,
-    matrix: { task: ['chromium', 'compatibility', 'lighthouse'] },
+    matrix: {
+      task: ['chromium', 'compatibility'],
+      part: [1, 2],
+      include: [{ task: 'lighthouse' }],
+    },
   });
   expect(provisioningArgs('chromium')).toEqual({
     dependencies: ['install-deps', 'chromium'],
@@ -170,12 +185,38 @@ it('provisions all three headless browser engines and runs full static quality',
   expect(run).toBeGreaterThan(audio);
   expect(commands[run]).toContain('chromium) projects=(chromium)');
   expect(commands[run]).toContain('compatibility) projects=(firefox webkit)');
+  expect(commands[run]).toContain('1) filter=--test-list ;;');
+  expect(commands[run]).toContain('2) filter=--test-list-invert ;;');
+  expect(commands[run]).toContain('"$filter" scripts/ci/playwright-files.txt');
+  expect(browser.steps.find((s) => s.run === commands[run])?.env).toEqual({
+    PORTFOLIO_BROWSER_GROUP: '${{ matrix.task }}',
+    PORTFOLIO_BROWSER_PART: '${{ matrix.part }}',
+  });
+  const suffix = '${{ matrix.task }}-${{ matrix.part }}';
+  const uploads = browser.steps.map((s) => s.with);
+  expect(uploads).toContainEqual({
+    name: 'playwright-shard-' + suffix,
+    path: 'playwright-' + suffix + '.json',
+  });
+  expect(uploads).toContainEqual({
+    name: 'playwright-diagnostics-' + suffix,
+    path: 'test-results/',
+  });
   expect(commands).toContain('npm run lighthouse:check');
   expect(commands.join('\n')).toMatch(/sha256sum --check\s+tar -xf/);
   expect(required.if).toBe('${{ always() }}');
-  expect(required.needs).toEqual(['site', 'security', 'browser']);
+  expect(required.needs).toEqual(['site', 'security', 'browser', 'external-links']);
   const gate = required.steps.map((step) => step.run).join('\n');
   expect(gate).toContain('length == 3 and all(.[]; .result == "success")');
+  expect(gate).toContain('test "$SCANS" = success');
+  expect(gate).toContain('[[ "$LIGHTHOUSE" =~ ^[1-9][0-9]*$ ]]');
+  expect(gate).toContain('test "$LINKS" = success');
+  expect(gate).toContain('test "$LINKS" = skipped');
+  expect(required.steps.some((s) => s.with?.pattern === 'playwright-shard-*')).toBe(
+    true,
+  );
+  expect(gate).toContain('playwright test --forbid-only --list');
+  expect(gate).not.toMatch(/--(?:project|test-list|shard|grep)/);
   expect(gate).toContain('node scripts/ci/merge-playwright.ts');
 });
 
@@ -215,4 +256,51 @@ it('audits the complete lockfile and still runs the pinned security scanners', a
   expect(commands).not.toContain('npm ci');
   expect(commands.join('\n')).toContain('sha256sum --check');
   expect(commands.join('\n')).toContain('gitleaks" git --redact');
+});
+
+it('requires successful nested checks and a Lighthouse artifact before publication', async () => {
+  const outputs = z.object({ outputs: z.record(z.string(), z.string()) });
+  const reusable = z.object({
+    on: z.object({
+      workflow_call: z.object({
+        outputs: z.object({ verified: z.object({ value: z.string() }) }),
+      }),
+    }),
+    jobs: z.record(z.string(), outputs.partial()),
+  });
+  const security = reusable.parse(await workflow('security'));
+  const proof = security.on.workflow_call.outputs.verified.value;
+  for (const name of ['scans', 'codeql'])
+    expect(proof).toContain(`jobs.${name}.outputs.checked == 'success'`);
+  for (const id of ['audit', 'validate', 'secrets'])
+    expect(security.jobs['scans']?.outputs?.['checked']).toContain(
+      `steps.${id}.outcome`,
+    );
+  expect(security.jobs['codeql']?.outputs?.['checked']).toBe(
+    '${{ steps.analyze.outcome }}',
+  );
+
+  const verify = reusable.parse(await workflow('verify'));
+  const lighthouse = verify.jobs['browser']?.outputs?.['lighthouse'];
+  expect(lighthouse).toContain(
+    "matrix.task == 'lighthouse' && steps.audit.outcome == 'success'",
+  );
+  expect(lighthouse).toContain("steps.reports.outputs.artifact-id || ''");
+  expect(verify.on.workflow_call.outputs.verified.value).toBe(
+    '${{ jobs.required.outputs.verified }}',
+  );
+  for (const id of ['gate', 'reconcile', 'results'])
+    expect(verify.jobs['required']?.outputs?.['verified']).toContain(
+      `steps.${id}.outcome`,
+    );
+  const { jobs } = z
+    .object({
+      jobs: z.object({
+        vercel: z.object({ if: z.string() }),
+        visual: z.object({ env: z.record(z.string(), z.string()) }),
+      }),
+    })
+    .parse(await workflow('quality'));
+  expect(jobs.vercel.if).toContain("needs.verification.outputs.verified == 'success'");
+  expect(jobs.visual.env['NPM_CONFIG_CACHE']).toBe('/home/runner/.npm');
 });

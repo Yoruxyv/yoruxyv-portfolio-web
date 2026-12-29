@@ -9,6 +9,21 @@ import type {
   Suite,
 } from '@playwright/test/reporter';
 
+export const browserShards = [
+  'chromium-1',
+  'chromium-2',
+  'compatibility-1',
+  'compatibility-2',
+] as const;
+
+/** Unfiltered discovery sets neither variable. Never infer a missing shard part. */
+export function shardName(group?: string, part?: string) {
+  if (group === undefined && part === undefined) return null;
+  const name = browserShards.find((id) => id === `${group ?? ''}-${part ?? ''}`);
+  if (!name) throw new Error('Unknown browser shard');
+  return name;
+}
+
 /**
  * Write discovery or execution evidence keyed by project-specific Playwright IDs.
  * Keep traces, screenshots and error details on their originating runner.
@@ -22,9 +37,10 @@ export default class InventoryReporter implements Reporter {
 
   onEnd(result: FullResult) {
     if (!this.suite) throw new Error('Missing Playwright suite');
-    const shard = process.env.PORTFOLIO_BROWSER_GROUP ?? null;
-    if (shard !== null && shard !== 'chromium' && shard !== 'compatibility')
-      throw new Error('Unknown browser group');
+    const shard = shardName(
+      process.env.PORTFOLIO_BROWSER_GROUP,
+      process.env.PORTFOLIO_BROWSER_PART,
+    );
     const tests = this.suite.allTests().map((test) => ({
       id: test.id,
       title: test.titlePath().slice(1),

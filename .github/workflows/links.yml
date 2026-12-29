@@ -139,6 +139,7 @@ jobs:
           done
       - name: Verify external links and report coverage
         env:
+          LINK_AUTHORED_ONLY: ${{ inputs.authored_only }}
           LINK_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LINK_INVENTORY: ${{ env.LINK_MODE == 'full' && steps.reuse.outputs.verified != 'true' && '.quality/rendered-links.json' || steps.inventory.outcome == 'success' && format('{0}/portfolio-link-input/rendered-links.json', runner.temp) || '' }}
           LINK_REUSED_PRODUCTION: ${{ steps.reuse.outputs.verified }}
