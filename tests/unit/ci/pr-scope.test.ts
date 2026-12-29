@@ -31,7 +31,40 @@ it('runs the checks for the tool even with its regression tests and guide', () =
   expect(verificationScope([])).toBe('full');
 });
 
+const capture = 'scripts/showcase/capture.cjs';
+
+it('focuses only the reviewed showcase worker and its tests, with optional docs', () => {
+  const worker = [
+    'adapter.cjs',
+    'capture.cjs',
+    'capture.test.cjs',
+    'contract.test.cjs',
+    'encode.cjs',
+    'validate.cjs',
+  ].map((file) => 'scripts/showcase/' + file);
+  for (const path of worker) expect(verificationScope([path])).toBe('showcase');
+  expect(
+    verificationScope([...worker, guide, 'docs/operations/readme-showcase.md']),
+  ).toBe('showcase');
+  expect(verificationScope(['docs/operations/readme-showcase.md'])).toBe('docs');
+  for (const path of [links, publish])
+    expect(verificationScope([capture, path])).toBe('full');
+});
+
 it.each([
+  'scripts/showcase/publish.cjs',
+  'scripts/showcase/github.cjs',
+  'scripts/showcase/contract.cjs',
+  'scripts/showcase/generate.cjs',
+  'scripts/showcase/ci.cjs',
+  'scripts/showcase/new.cjs',
+  'scripts/showcase/extra/capture.cjs',
+  'scripts/showcase/capture.cjs.bak',
+  'scripts/showcase/capture.cjs\n',
+  '.github/workflows/readme-showcase.yml',
+  '.github/workflows/showcase-capture.yml',
+  'scripts/ci/merge-playwright.ts',
+  'src/sky/painting/painting.ts',
   'src/pages/index.astro',
   'src/feature.ts',
   'src/content/profile.json',
@@ -60,6 +93,7 @@ it.each([
     expect(verificationScope([path])).toBe('full');
     expect(verificationScope([guide, path])).toBe('full');
     expect(verificationScope([links, guide, path])).toBe('full');
+    expect(verificationScope([capture, guide, path])).toBe('full');
   },
 );
 
@@ -82,6 +116,8 @@ it('compares the complete PR with its merge base and sees changes beyond 300 fil
     ['diff', '--raw', '--no-abbrev', '--no-renames', '-z', ancestor, head, '--'],
     expect.anything(),
   );
+  git.mockReturnValueOnce(ancestor).mockReturnValueOnce(pages + diff(capture));
+  expect(pullRequestScope(base, head)).toBe('showcase');
   git.mockReturnValueOnce(ancestor).mockReturnValueOnce(pages + diff('src/app.ts'));
   expect(pullRequestScope(base, head)).toBe('full');
 });
@@ -97,6 +133,11 @@ it('rejects missing, ambiguous or incomplete diffs and non-regular changes', () 
     diff(guide, '100644 120000', 'T'),
     diff(guide, '000000 120000', 'A'),
     diff(guide, '100644 100755'),
+    diff(capture, '100644 000000', 'D'),
+    diff(capture, '100644 120000', 'T'),
+    diff(capture, '100644 100755'),
+    diff(capture, '100644 000000', 'D') + diff(guide, '000000 100644', 'A'),
+    diff(guide, '100644 000000', 'D') + diff(capture, '000000 100644', 'A'),
     diff('src/app.ts', '100644 000000', 'D') + diff(guide, '000000 100644', 'A'),
   ]) {
     git.mockReturnValueOnce(ancestor).mockReturnValueOnce(input);
@@ -170,6 +211,7 @@ it('requires the selected jobs and rejects any other result combination', () => 
   const gate = jobs['quality-gate'];
   expect(gate.needs).toEqual([
     'scope',
+    'showcase',
     'verification',
     'focused',
     'focused-security',
@@ -180,7 +222,7 @@ it('requires the selected jobs and rejects any other result combination', () => 
   const script = gate.steps[0]?.run;
   expect(script).toContain('test "$SELECTED" = success');
   expect(script).toContain('full:success:success:skipped:skipped)');
-  for (const scope of ['docs', 'links', 'release']) {
+  for (const scope of ['docs', 'links', 'release', 'showcase']) {
     expect(script).toContain(scope + ':skipped:skipped:success:success');
   }
   expect(script).toContain(

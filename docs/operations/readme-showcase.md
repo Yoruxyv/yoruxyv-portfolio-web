@@ -4,12 +4,18 @@
 
 ## Review and activation
 
-1. An owner-authored, same-repository PR touching the capture code or its workflow runs a **read-only** trial on Windows. It uses the latest production release, even when the PR has its own staging artifact. After merge, the owner can also dispatch **preview** on `main`. Inspect the summary, the manifest and both images in the two-day `showcase-pair-<attempt>` artifact. Inspect native playback at README width and the still with reduced motion.
+1. For owner-authored PRs in this repository, [Quality](../../.github/workflows/quality.yml) calls the [read-only Windows capture](../../.github/workflows/showcase-capture.yml) when the showcase scripts or either showcase workflow changes. It uses the latest production release, even when the PR has its own staging artifact. After merge, the owner can also dispatch **preview** on `main`. Inspect the summary, the manifest and both images in the two-day `showcase-pair-<attempt>` artifact. Inspect native playback at README width and the still with reduced motion.
 2. **Publication is off by default.** Only after review and explicit maintainer approval, set the repository variable `SHOWCASE_PUBLISH` to `enabled` and have the owner dispatch **initialize** on `main`. This action refuses to replace an existing ref. Regular runs and **refresh** refuse to create a missing ref. No personal access token or cross-repository secret is needed.
 3. Before updating any README, verify anonymous HTTP 200 responses, `image/webp`, the manifest hashes and both motion preferences on GitHub itself. Use a temporary review rendering in GitHub Markdown and check signed-out behavior, the destination link, alt text and animation. Confirm that the generated ref triggered neither a Quality run nor a Vercel preview. Check the two stable URLs again after a refresh. Raw CDN, GitHub proxy and browser caches may refresh at different times. An origin ref update cannot invalidate all viewers at once.
 4. Change the three portfolio references together, then the three profile references in a separate PR. Retain the localized text, linked picture, media query and static fallback. Keep the historical screenshots as evidence. Neither consumer needs recurring commits.
 
 The permanent base URL is `https://raw.githubusercontent.com/Yoruxyv/yoruxyv-portfolio-web/refs/heads/chore/readme-showcase/current/`. Append `living-painting.webp` for motion or `starry-night-hero.webp` for the fallback.
+
+## Pull request verification
+
+Only the [base selector](../../scripts/ci/pr-scope.ts) can grant the focused `showcase` scope. It covers the offline rendering and encoding worker and its tests, optionally with ordinary documentation. The planner, publication logic and every module imported by the writer, including `generate.cjs`, require full verification. Changes to a showcase workflow also require full verification. Documentation alone follows the existing documentation path.
+
+Both focused and mixed showcase PRs require one trial. The quality gate checks the call result and a separate output tied to the contract tests, the release-specific tests, a validated pair digest and the uploaded review artifact. A skip, missing receipt, cancellation, failed capture or missing upload blocks the gate. The trial requires the repository owner and a same-repository branch. It has read access only. The publication workflow has no PR trigger.
 
 ## What runs
 

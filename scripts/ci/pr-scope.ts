@@ -17,6 +17,17 @@ const release = new Set([
   'tests/unit/ci/release.test.ts',
 ]);
 
+// Only the offline worker and tests. The planner and every module loaded by
+// the credentialed writer (including generate.cjs) stay under full verification.
+const showcase = new Set([
+  'scripts/showcase/adapter.cjs',
+  'scripts/showcase/capture.cjs',
+  'scripts/showcase/capture.test.cjs',
+  'scripts/showcase/contract.test.cjs',
+  'scripts/showcase/encode.cjs',
+  'scripts/showcase/validate.cjs',
+]);
+
 /** Only ordinary Markdown and one known tooling area may share a focused run. */
 export function verificationScope(paths: string[]) {
   if (!paths.length) return 'full';
@@ -24,6 +35,7 @@ export function verificationScope(paths: string[]) {
   if (!code.length) return 'docs';
   if (code.every((path) => links.has(path))) return 'links';
   if (code.every((path) => release.has(path))) return 'release';
+  if (code.every((path) => showcase.has(path))) return 'showcase';
   return 'full';
 }
 
