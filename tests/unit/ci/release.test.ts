@@ -191,15 +191,16 @@ it('provisions all three headless browser engines and runs full static quality',
   expect(browser.steps.find((s) => s.run === commands[run])?.env).toEqual({
     PORTFOLIO_BROWSER_GROUP: '${{ matrix.task }}',
     PORTFOLIO_BROWSER_PART: '${{ matrix.part }}',
+    BUILD_SHA: '${{ needs.site.outputs.build_sha }}',
   });
   const suffix = '${{ matrix.task }}-${{ matrix.part }}';
   const uploads = browser.steps.map((s) => s.with);
   expect(uploads).toContainEqual({
-    name: 'playwright-shard-' + suffix,
+    name: 'playwright-shard-' + suffix + '-attempt-${{ github.run_attempt }}',
     path: 'playwright-' + suffix + '.json',
   });
   expect(uploads).toContainEqual({
-    name: 'playwright-diagnostics-' + suffix,
+    name: 'playwright-diagnostics-' + suffix + '-attempt-${{ github.run_attempt }}',
     path: 'test-results/',
   });
   expect(commands).toContain('npm run lighthouse:check');
