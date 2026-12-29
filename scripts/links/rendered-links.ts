@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parse } from 'parse5';
 import { nodes } from '../build/check-links';
+import { releaseDirectory } from '../release/vercel-release.ts';
 import { checkedArtifactFiles, normalizeUrl } from './external-links.ts';
 
 const pages = globSync('dist/**/*.html');
@@ -49,6 +50,9 @@ writeFileSync(
   JSON.stringify({
     revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
     production,
+    manifest: production
+      ? readFileSync(releaseDirectory + '/manifest.json', 'utf8')
+      : undefined,
     observations,
     urls: [...urls].sort(),
     localFiles: checkedArtifactFiles('dist'),

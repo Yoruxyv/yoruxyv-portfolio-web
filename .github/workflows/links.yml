@@ -37,49 +37,23 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - name: Find the successful production run for this revision
+      - name: Identify the verified release serving the apex
         id: production
-        if: env.LINK_MODE != 'pr'
-        continue-on-error: true
+        if: env.LINK_MODE != 'pr' && vars.VERCEL_PUBLISH_ENABLED == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow quality.yml \
-            --branch "$DEFAULT_BRANCH" --commit "$GITHUB_SHA" --status success \
-            --limit 15 --json databaseId,event \
-            --jq '[.[] | select(.event == "push" or .event == "schedule")][0].databaseId // empty')
-          if [[ "$run_id" =~ ^[0-9]+$ ]]; then
-            echo "id=$run_id" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Download the current URL inventory
+        run: node scripts/links/production.ts
+      - name: Download the PR URL inventory
         id: inventory
-        if: (env.LINK_MODE == 'pr' && !inputs.authored_only) || steps.production.outputs.id != ''
+        if: env.LINK_MODE == 'pr' && !inputs.authored_only
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: external-links-rendered
           path: ${{ runner.temp }}/portfolio-link-input
-          github-token: ${{ steps.production.outputs.id != '' && github.token || '' }}
-          run-id: ${{ steps.production.outputs.id || github.run_id }}
-      - name: Check whether the complete audit can reuse the production build
-        id: reuse
-        if: env.LINK_MODE == 'full' && steps.inventory.outcome == 'success'
-        env:
-          INVENTORY: ${{ runner.temp }}/portfolio-link-input/rendered-links.json
-        run: |
-          node --input-type=module <<'JS'
-          import { appendFileSync, readFileSync } from 'node:fs';
-          import { renderedInventory } from './scripts/links/external-links.ts';
-          try {
-            renderedInventory(JSON.parse(readFileSync(process.env.INVENTORY, 'utf8')), process.env.GITHUB_SHA, true);
-            appendFileSync(process.env.GITHUB_OUTPUT, 'verified=true\n');
-          } catch {
-            console.log('Production inventory is unavailable or stale. Building the offline audit target.');
-          }
-          JS
       - name: Build the complete audit fallback
-        if: env.LINK_MODE == 'full' && steps.reuse.outputs.verified != 'true'
+        if: env.LINK_MODE == 'full' && steps.production.outputs.inventory == ''
         run: |
           npm ci
           npm run build
@@ -141,7 +115,10 @@ jobs:
         env:
           LINK_AUTHORED_ONLY: ${{ inputs.authored_only }}
           LINK_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          LINK_INVENTORY: ${{ env.LINK_MODE == 'full' && steps.reuse.outputs.verified != 'true' && '.quality/rendered-links.json' || steps.inventory.outcome == 'success' && format('{0}/portfolio-link-input/rendered-links.json', runner.temp) || '' }}
-          LINK_REUSED_PRODUCTION: ${{ steps.reuse.outputs.verified }}
+          LINK_INVENTORY: ${{ steps.production.outputs.inventory || env.LINK_MODE == 'full' && '.quality/rendered-links.json' || steps.inventory.outcome == 'success' && format('{0}/portfolio-link-input/rendered-links.json', runner.temp) || '' }}
+          LINK_REUSED_PRODUCTION: ${{ steps.production.outputs.inventory != '' }}
+          LINK_PRODUCTION: ${{ vars.VERCEL_PUBLISH_ENABLED == 'true' }}
+          LINK_SERVING_REVISION: ${{ steps.production.outputs.revision }}
+          LINK_SERVING_DIGEST: ${{ steps.production.outputs.digest }}
           LINK_PAGES_DISABLED: ${{ steps.pages.outputs.disabled }}
         run: node scripts/links/external-links.ts

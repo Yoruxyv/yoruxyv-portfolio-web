@@ -1,0 +1,153 @@
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+import { expect, it, vi } from 'vitest';
+import { deployedInventory } from '../../../scripts/links/production';
+import { productionUrl, sha256 } from '../../../scripts/release/vercel-release';
+import {
+  scheduledTargets,
+  servingHome,
+  reconcilePromotion,
+  classifyLink,
+} from '../../../scripts/links/external-links';
+import { cvPath, engineeringPages } from '@/seo/site';
+
+const revision = 'a'.repeat(40);
+const html =
+  '<a href="https://github.com/Yoruxyv/yoruxyv-portfolio-web/tree/' +
+  revision +
+  '">Source</a>';
+const home = { revision, digest: sha256(Buffer.from(html)) };
+const now = Date.parse('2026-12-29T12:58:00Z');
+const observations = Array.from({ length: 3 }, () =>
+  new Date(now - 3600000).toISOString(),
+);
+const localFiles = ['index.html', 'social-card.jpg'];
+const manifest = JSON.stringify({
+  revision,
+  observations,
+  pageSha256: { 'index.html': home.digest },
+  files: [...localFiles, cvPath].map((file) => ({
+    path: 'static/' + file,
+    sha256: home.digest,
+  })),
+});
+const third = 'https://example.org/external';
+const card = productionUrl + 'social-card.jpg?v=2';
+const inventory = {
+  revision,
+  observations,
+  production: true,
+  manifest,
+  localFiles,
+  urls: [productionUrl, card, third],
+};
+const receipt = {
+  revision,
+  observations,
+  state: 'production-verified',
+  manifestSha256: sha256(Buffer.from(manifest)),
+};
+
+it('uses the fixed apex and exact served bytes, rejecting error pages and missing source identity', async () => {
+  const request = vi.fn(() => Promise.resolve(new Response(html)));
+  expect(await servingHome(request)).toEqual(home);
+  expect(request).toHaveBeenCalledWith(
+    productionUrl,
+    expect.objectContaining({ redirect: 'error' }),
+  );
+  await expect(
+    servingHome(() => Promise.resolve(new Response(html, { status: 404 }))),
+  ).rejects.toThrow();
+  await expect(
+    servingHome(() => Promise.resolve(new Response('loading'))),
+  ).rejects.toThrow();
+});
+
+it('keeps the previous deployment and third-party links covered while all new Engineering routes await publication', () => {
+  const live = deployedInventory(home, inventory, receipt, now);
+  const engineering = engineeringPages.map((p) => productionUrl + p.path);
+  const unknown = productionUrl + 'typo/';
+  const authored = ['https://example.org/new', unknown, ...engineering];
+  const before = scheduledTargets(authored, live.urls, live.urls, false);
+  expect(before.urls).toEqual(
+    expect.arrayContaining([
+      third,
+      authored[0],
+      unknown,
+      productionUrl,
+      card,
+      productionUrl + 'social-card.jpg',
+      productionUrl + cvPath,
+    ]),
+  );
+  for (const url of engineering) {
+    expect(before.pending).toContain(url);
+    expect(before.urls).not.toContain(url);
+  }
+  const after = scheduledTargets(authored, live.urls, live.urls, true);
+  expect(after.pending).toEqual([]);
+  expect(after.urls).toEqual(expect.arrayContaining(engineering));
+  expect(scheduledTargets([], [], [...live.urls, ...engineering], false).urls).toEqual(
+    expect.arrayContaining(engineering),
+  );
+  expect(scheduledTargets(authored, engineering, undefined, false).urls).toEqual([
+    authored[0],
+    productionUrl,
+    unknown,
+  ]);
+});
+
+it('rejects staging, failed or stale deployments, tampering, same-commit rebuilds and incomplete release evidence', () => {
+  for (const state of [
+    'staging-verified',
+    'production-verification-failed',
+    'promoted',
+  ])
+    expect(() =>
+      deployedInventory(home, inventory, { ...receipt, state }, now),
+    ).toThrow();
+  for (const change of [
+    { revision: 'b'.repeat(40) },
+    { manifest: manifest + ' ' },
+    { localFiles: [] },
+    { urls: [third] },
+    { production: false },
+    { observations: [...observations].reverse().slice(1) },
+  ])
+    expect(() =>
+      deployedInventory(home, { ...inventory, ...change }, receipt, now),
+    ).toThrow();
+  expect(() =>
+    deployedInventory({ ...home, digest: '0'.repeat(64) }, inventory, receipt, now),
+  ).toThrow();
+  expect(() => deployedInventory(home, inventory, receipt, now + 26 * 3600000)).toThrow(
+    'stale',
+  );
+});
+
+it('preserves genuine failures and flags unstable coverage across promotion or rollback', async () => {
+  const status = { code: 404, text: 'Not Found' };
+  const failures = [third, productionUrl].map((url) => ({
+    url,
+    status,
+    kind: classifyLink(status),
+    timedOut: false,
+  }));
+  const previous = process.exitCode;
+  try {
+    expect(
+      await reconcilePromotion('daily', failures, home.digest, () =>
+        Promise.resolve(home),
+      ),
+    ).toEqual(failures);
+    expect(
+      await reconcilePromotion('full', failures, 'different', () =>
+        Promise.resolve(home),
+      ),
+    ).toEqual([failures[0]]);
+    expect(process.exitCode).toBe(1);
+  } finally {
+    process.exitCode = previous;
+  }
+});
