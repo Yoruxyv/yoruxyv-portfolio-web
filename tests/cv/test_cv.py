@@ -49,7 +49,9 @@ class TestCV(unittest.TestCase):
         writer = document()
         writer.add_annotation(0, Link(rect=(20, 118, 65, 132), url="https://example.org/"))
         writer.add_annotation(0, Link(rect=(20, 90, 65, 104), url="mailto:a@example.org"))
-        self.assertIs(inspect(serialized(writer)), False)  # No structure tree.
+        links = set()
+        self.assertIs(inspect(serialized(writer), links), False)  # No structure tree.
+        self.assertEqual(links, {"https://example.org/"})
 
     def test_requires_selectable_text_on_every_page(self):
         writer = document()

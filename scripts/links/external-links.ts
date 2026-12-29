@@ -11,6 +11,14 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import {
+  manualReview,
+  retryable,
+  observations,
+  recordResults,
+  reproduction,
+  reviewDeadline,
+} from './report.ts';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -305,6 +313,8 @@ function scan(binary: string, urls: string[]) {
       binary,
       '--config',
       '/dev/null',
+      '--user-agent',
+      'YoruxyvPortfolioLinkAudit/1.0 (+https://github.com/Yoruxyv/yoruxyv-portfolio-web/issues)',
       '--no-progress',
       '--format',
       'json',
@@ -385,20 +395,11 @@ type Mode = 'pr' | 'daily' | 'full';
 export function auditOutcome(
   mode: Mode,
   findings: ReturnType<typeof classifyReport>['failed'],
+  now = Date.now(),
 ) {
   const broken = findings.filter(({ kind }) => kind === 'broken').length;
   const inconclusive = findings.length - broken;
-  const review = findings.filter(
-    ({ url, status, kind, timedOut }) =>
-      (kind === 'transient' &&
-        !timedOut &&
-        url === 'https://www.instagram.com/Yoruxyv/' &&
-        status.code === 429) ||
-      (kind === 'inconclusive' &&
-        ((url === 'https://www.linkedin.com/in/hans-valerie' && status.code === 999) ||
-          (url === 'https://www.moma.org/collection/works/79802' &&
-            status.code === 403))),
-  );
+  const review = findings.filter((entry) => manualReview(entry, now));
   return {
     broken,
     inconclusive,
@@ -508,6 +509,44 @@ function reportPrelaunch(plan: ReturnType<typeof planPrelaunchScan>) {
   }
 }
 
+type Scan = ReturnType<typeof scan>;
+
+function reportAttempt(attempt: string, result: Scan) {
+  summary(
+    `${attempt} showed ${result.failed.length} unresolved and ${result.excluded.length} excluded by scanner policy.`,
+  );
+  for (const { url, status } of [...result.failed, ...result.excluded]) {
+    const target = new URL(url);
+    console.log(
+      '%s %s %s',
+      attempt,
+      status.code ?? 'transport',
+      target.origin + target.pathname,
+    );
+  }
+  if (result.excluded.length) process.exitCode = 1;
+}
+
+async function reportReview(
+  urls: string[],
+  first: Scan,
+  second: Scan | undefined,
+  review: Scan['failed'],
+) {
+  const history = await recordResults(observations(urls, first, second));
+  for (const url of history.recovered)
+    summary('Scanner access restored for ' + url + '.');
+  for (const { url, status } of review) {
+    // Only reviewed public destinations can enter annotations or summaries.
+    const message = `Manual review required for ${url}. The scanner received HTTP ${status.code} and could not verify the page.`;
+    if (process.env.GITHUB_EVENT_NAME === 'schedule' && history.changed(url))
+      console.warn('::warning::' + message);
+    summary(
+      message + (url === reproduction ? ' Review expires ' + reviewDeadline + '.' : ''),
+    );
+  }
+}
+
 async function run() {
   const started = Date.now();
   const mode = process.env.LINK_MODE;
@@ -532,36 +571,27 @@ async function run() {
       return;
     }
     const first = scan(binary, urls);
-    const retry = first.failed.filter(({ kind }) => kind === 'transient');
+    reportAttempt('Initial scan', first);
+    const retry = first.failed.filter(retryable);
+    let second: Scan | undefined;
     let remaining = first.failed;
     if (retry.length > 0) {
       summary(`Retrying ${retry.length} transient link responses once.`);
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
-      const second = scan(binary, [...new Set(retry.map(({ url }) => url))]);
+      second = scan(
+        binary,
+        retry.map(({ url }) => url),
+      );
+      reportAttempt('Retry', second);
       remaining = [
-        ...first.failed.filter(({ kind }) => kind !== 'transient'),
+        ...first.failed.filter((entry) => !retryable(entry)),
         ...second.failed,
       ];
     }
     const { broken, inconclusive, review, failed } = auditOutcome(mode, remaining);
+    await reportReview(urls, first, second, review);
     summary(
-      `Confirmed broken: ${broken}. Inconclusive: ${inconclusive}. Excluded by scanner policy: ${first.excluded.length}. Time: ${Math.round((Date.now() - started) / 1_000)}s.`,
+      `Confirmed broken: ${broken}. Inconclusive: ${inconclusive}. Excluded by scanner policy: ${first.excluded.length + (second?.excluded.length ?? 0)}. Time: ${Math.round((Date.now() - started) / 1_000)}s.`,
     );
-    for (const { url, status } of review) {
-      // Only the exact public destinations above may enter a workflow annotation.
-      const message = `Manual review required for ${url}. The scanner received HTTP ${status.code} and could not verify the page.`;
-      console.warn('::warning::' + message);
-      summary(message);
-    }
-    for (const { url, status, kind } of remaining) {
-      const target = new URL(url);
-      console.log(
-        '%s %s %s',
-        kind,
-        status.code ?? 'transport',
-        target.origin + target.pathname,
-      );
-    }
     if (failed) process.exitCode = 1;
   } finally {
     rmSync(directory, { recursive: true, force: true });

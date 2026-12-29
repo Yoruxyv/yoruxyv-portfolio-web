@@ -46,6 +46,8 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Validate the static CV before building
+        env:
+          CV_WEB_LINKS: ${{ runner.temp }}/cv-links.json
         run: |
           python3 -m venv "$RUNNER_TEMP/cv-check"
           source "$RUNNER_TEMP/cv-check/bin/activate"
@@ -97,6 +99,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Collect rendered external links
+        env:
+          CV_WEB_LINKS: ${{ runner.temp }}/cv-links.json
         id: external
         continue-on-error: ${{ github.event_name != 'pull_request' }}
         if: >-
