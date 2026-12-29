@@ -124,6 +124,7 @@ jobs:
     env:
       ASTRO_TELEMETRY_DISABLED: '1'
       PORTFOLIO_BASE: /
+      PORTFOLIO_CANONICAL_URL: https://yoruxyv.dev/
       PORTFOLIO_INDEXING_AT_EDGE: '1'
       PORTFOLIO_REQUIRE_LIVE: '1'
       PORTFOLIO_SOURCE_REVISION: ${{ github.event.pull_request.head.sha }}
@@ -154,11 +155,11 @@ jobs:
           test -n "$GH_TOKEN"
           npm run sync
       - name: Validate the production build
+        env:
+          PORTFOLIO_PR_BASE: ${{ github.event.pull_request.base.sha }}
         shell: bash
         run: |
-          npm run build:release
-          npm run links:check
-          npm run assets:check
+          npm run quality:build
           npx --no-install tsx scripts/build/check-live-build.ts | tee .quality/live-build.json
       - name: Measure the authenticated production build
         if: needs.scope.outputs.checks == 'full'
@@ -185,6 +186,7 @@ jobs:
           include-hidden-files: true
           path: |
             .quality/live-sync.json
+            .quality/live-budget.json
             .quality/live-build.json
             .quality/lighthouse/
             src/contributions/live.json

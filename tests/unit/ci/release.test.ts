@@ -34,6 +34,13 @@ it('requires authenticated Lighthouse and treats an eligible skipped verificatio
     }),
   });
   const quality = z.object({ jobs }).parse(await workflow('quality')).jobs;
+  const liveBuild = quality['live-sync'].steps.find(({ run }) =>
+    run?.includes('scripts/build/check-live-build.ts'),
+  );
+  expect(liveBuild?.env?.['PORTFOLIO_PR_BASE']).toBe(
+    '${{ github.event.pull_request.base.sha }}',
+  );
+  expect(liveBuild?.run).toMatch(/^npm run quality:build\nnpx --no-install tsx /);
   expect(quality['quality-gate'].env.REQUIRE_LIVE.replace(/\s+/g, ' ')).toBe(
     '${{ ' + quality['live-sync'].if.replace(/\s+/g, ' ') + ' }}',
   );
