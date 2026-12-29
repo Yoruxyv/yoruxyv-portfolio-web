@@ -11,6 +11,15 @@ import { checkedArtifactFiles, normalizeUrl } from './external-links.ts';
 const pages = globSync('dist/**/*.html');
 if (pages.length === 0) throw new Error('No rendered HTML found.');
 const urls = new Set<string>();
+if (process.env.CV_WEB_LINKS) {
+  const links: unknown = JSON.parse(readFileSync(process.env.CV_WEB_LINKS, 'utf8'));
+  if (!Array.isArray(links)) throw new Error('Missing CV web link inventory.');
+  for (const value of links) {
+    const url = typeof value === 'string' && normalizeUrl(value);
+    if (!url) throw new Error('Unexpected CV web link.');
+    urls.add(url);
+  }
+}
 for (const page of pages) {
   for (const node of nodes(parse(readFileSync(page, 'utf8')))) {
     for (const { name, value } of node.attrs) {

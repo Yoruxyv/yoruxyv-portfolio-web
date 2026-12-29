@@ -46,6 +46,8 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Validate the static CV before building
+        env:
+          CV_WEB_LINKS: ${{ runner.temp }}/cv-links.json
         run: |
           python3 -m venv "$RUNNER_TEMP/cv-check"
           source "$RUNNER_TEMP/cv-check/bin/activate"
@@ -97,6 +99,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Collect rendered external links
+        env:
+          CV_WEB_LINKS: ${{ runner.temp }}/cv-links.json
         id: external
         continue-on-error: ${{ github.event_name != 'pull_request' }}
         if: >-
@@ -228,6 +232,7 @@ jobs:
         env:
           PORTFOLIO_BROWSER_GROUP: ${{ matrix.task }}
           PORTFOLIO_BROWSER_PART: ${{ matrix.part }}
+          BUILD_SHA: ${{ needs.site.outputs.build_sha }}
         run: |
           case "$PORTFOLIO_BROWSER_GROUP" in
             chromium) projects=(chromium) ;;
@@ -246,14 +251,14 @@ jobs:
         if: "!cancelled() && matrix.task != 'lighthouse'"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-shard-${{ matrix.task }}-${{ matrix.part }}
+          name: playwright-shard-${{ matrix.task }}-${{ matrix.part }}-attempt-${{ github.run_attempt }}
           path: playwright-${{ matrix.task }}-${{ matrix.part }}.json
           if-no-files-found: error
           retention-days: 2
       - if: failure() && matrix.task != 'lighthouse'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-diagnostics-${{ matrix.task }}-${{ matrix.part }}
+          name: playwright-diagnostics-${{ matrix.task }}-${{ matrix.part }}-attempt-${{ github.run_attempt }}
           path: test-results/
           include-hidden-files: true
           if-no-files-found: warn
@@ -318,6 +323,8 @@ jobs:
           path: ${{ runner.temp }}/reports
       - name: Require each discovered test exactly once
         id: reconcile
+        env:
+          BUILD_SHA: ${{ needs.site.outputs.build_sha }}
         run: |
           npx --no-install playwright test --forbid-only --list --reporter=./scripts/ci/playwright-report.ts
           node scripts/ci/merge-playwright.ts "$RUNNER_TEMP"/reports/playwright-shard-*/playwright-*.json

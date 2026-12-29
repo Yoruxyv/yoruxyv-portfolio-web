@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { browserShards } from './playwright-report.ts';
@@ -77,11 +78,66 @@ export function mergePlaywright(discovery: unknown, reports: unknown[]) {
   return tests;
 }
 
+// Partial workflow reruns leave successful shards on their earlier attempts.
+// Select by attempt number before inspecting any outcome. A newer failure or
+// malformed report is terminal even if an older attempt passed.
+export function selectReports(
+  paths: string[],
+  current: number,
+  build: string,
+  revision: string,
+  read: (path: string) => unknown,
+) {
+  if (
+    !Number.isSafeInteger(current) ||
+    current < 1 ||
+    !/^[a-f0-9]{64}$/.test(build) ||
+    !/^[a-f0-9]{40}$/.test(revision)
+  )
+    throw new Error('Missing Playwright build identity');
+  const selected = new Map<string, { attempt: number; path: string }>();
+  const seen = new Set<string>();
+  for (const path of paths) {
+    const folder = basename(dirname(path));
+    const match = /^playwright-shard-(.+)-attempt-([1-9]\d*)$/.exec(folder);
+    const shard = report.shape.shard.parse(match?.[1]);
+    const attempt = Number(match?.[2]);
+    if (
+      attempt > current ||
+      seen.has(folder) ||
+      basename(path) !== 'playwright-' + shard + '.json'
+    )
+      throw new Error('Unexpected Playwright artifact');
+    seen.add(folder);
+    if (attempt > (selected.get(shard)?.attempt ?? 0))
+      selected.set(shard, { attempt, path });
+  }
+  return browserShards.map((shard) => {
+    const entry = selected.get(shard);
+    if (!entry) throw new Error('Missing Playwright shard');
+    const input = read(entry.path);
+    z.object({
+      shard: z.literal(shard),
+      revision: z.literal(revision),
+      build: z.literal(build),
+      attempt: z.literal(entry.attempt),
+    }).parse(input);
+    console.log(`Selected ${shard} from workflow attempt ${entry.attempt}.`);
+    return input;
+  });
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const read = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
   const tests = mergePlaywright(
     read('playwright-inventory.json'),
-    process.argv.slice(2).map(read),
+    selectReports(
+      process.argv.slice(2),
+      Number(process.env.GITHUB_RUN_ATTEMPT),
+      process.env.BUILD_SHA ?? '',
+      process.env.PORTFOLIO_SOURCE_REVISION ?? '',
+      read,
+    ),
   );
   const skipped = tests.filter((test) => test.status === 'skipped').length;
   console.log(

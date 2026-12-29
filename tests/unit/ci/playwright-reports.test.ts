@@ -3,7 +3,7 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { mergePlaywright } from '../../../scripts/ci/merge-playwright';
+import { mergePlaywright, selectReports } from '../../../scripts/ci/merge-playwright';
 import { shardName } from '../../../scripts/ci/playwright-report';
 
 const [listed] = readFileSync(
@@ -162,4 +162,56 @@ it('requires exact current IDs and nested paths even with matching leaf names', 
       { ...last, tests: [...last.tests, tests[1]] },
     ]),
   ).toThrow('Misassigned');
+});
+
+const build = 'c'.repeat(64),
+  revision = 'f'.repeat(40);
+function entry(input: typeof first, attempt: number) {
+  const path = `playwright-shard-${input.shard}-attempt-${attempt}/playwright-${input.shard}.json`;
+  return { path, data: { ...input, build, revision, attempt } };
+}
+function selected(inputs: ReturnType<typeof entry>[]) {
+  const paths = inputs.map((item) => item.path);
+  return mergePlaywright(
+    inventory,
+    selectReports(
+      paths,
+      10,
+      build,
+      revision,
+      (path) => inputs.find((item) => item.path === path)?.data,
+    ),
+  );
+}
+it('reconciles partial run 52539892845 regardless of artifact order or ID', () => {
+  const failed = (item: typeof first) => entry({ ...item, status: 'failed' }, 1);
+  const evidence = [
+    entry(first, 10),
+    failed(first),
+    entry(second, 1),
+    entry(third, 2),
+    failed(last),
+    entry(last, 2),
+  ];
+  expect(selected(evidence)).toHaveLength(4);
+  expect(selected(evidence.reverse())).toHaveLength(4);
+});
+it('never uses an older pass to hide bad, duplicate, future or mismatched evidence', () => {
+  const old = reports.map((item) => entry(item, 1));
+  const newer = entry(first, 2);
+  for (const change of [
+    { status: 'failed' },
+    { build: 'e'.repeat(64) },
+    { revision: '1'.repeat(40) },
+    { attempt: 1 },
+    { shard: second.shard },
+    { tests: [] },
+  ]) {
+    expect(() =>
+      selected([...old, { ...newer, data: { ...newer.data, ...change } }]),
+    ).toThrow();
+  }
+  expect(() => selected([...old, newer, newer])).toThrow();
+  expect(() => selected([...old, entry(first, 11)])).toThrow();
+  expect(() => selected(old.slice(1))).toThrow();
 });
