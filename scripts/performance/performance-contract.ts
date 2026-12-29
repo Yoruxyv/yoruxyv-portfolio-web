@@ -232,10 +232,32 @@ function validateRoute(route: Route) {
     throw new Error('Unexpected entry or preload for ' + route.file);
 }
 
-function checkEngineeringImport(module: Report['modules'][number]) {
+type BuiltModule = Report['modules'][number];
+
+function checkEngineeringImport(module: BuiltModule) {
   // Direct document links are checked against the two fingerprinted entries.
   if (module.dynamic.length || (module.eager.length && !module.path.endsWith('.html')))
     throw new Error('Unexpected Engineering import ' + module.path);
+}
+
+function checkHomepageImports(
+  module: BuiltModule,
+  files: Ownership['files'],
+  isEntry: (path: string) => boolean,
+  scripts: Set<string>,
+  delayed: Set<string>,
+) {
+  const from = files.get(module.path)?.owner ?? '';
+  for (const to of module.dynamic) {
+    const target = files.get(to)?.owner ?? '';
+    // Consume each allowed dependency exactly once, including deferred audio.
+    const valid = isEntry(module.path)
+      ? scripts.delete(to)
+      : delayed.delete(from + ':' + target);
+    if (!valid) throw new Error('Unexpected dynamic import ' + to);
+  }
+  if (module.eager.some((path) => !isEntry(path)))
+    throw new Error('Unexpected static dependency ' + module.path);
 }
 
 function checkImports(report: Report, scripts: Set<string>, files: Ownership['files']) {
@@ -248,20 +270,8 @@ function checkImports(report: Report, scripts: Set<string>, files: Ownership['fi
   ]);
   const isEntry = (path: string) => report.routes.every((r) => r.entry.includes(path));
   for (const module of report.modules) {
-    if (files.get(module.path)?.owner === 'engineering') {
-      checkEngineeringImport(module);
-      continue;
-    }
-    for (const to of module.dynamic) {
-      const from = files.get(module.path)?.owner ?? '',
-        target = files.get(to)?.owner ?? '';
-      const valid = isEntry(module.path)
-        ? scripts.delete(to)
-        : delayed.delete(from + ':' + target);
-      if (!valid) throw new Error('Unexpected dynamic import ' + to);
-    }
-    if (module.eager.some((path) => !isEntry(path)))
-      throw new Error('Unexpected static dependency ' + module.path);
+    if (files.get(module.path)?.owner === 'engineering') checkEngineeringImport(module);
+    else checkHomepageImports(module, files, isEntry, scripts, delayed);
   }
   if (scripts.size || delayed.size) throw new Error('Missing activation module');
 }

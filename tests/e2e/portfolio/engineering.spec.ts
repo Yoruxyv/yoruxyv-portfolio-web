@@ -10,6 +10,9 @@ import indonesian from '@/engineering/locales/id.json' with { type: 'json' };
 import zh from '@/engineering/locales/zh.json' with { type: 'json' };
 import { returningTab } from '../entrance';
 
+const deferredResource = (path: string) =>
+  /engineering|lantern-/i.test(path) || path.toLowerCase().endsWith('.pdf');
+
 async function checkAccessibility(page: Page) {
   const audit = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -30,9 +33,8 @@ test.describe('Engineering journey', () => {
     expect(requests.filter((p) => p.endsWith('/technologies.svg'))).toEqual([]);
     const stories = invitation.locator('a');
     await expect(stories).toHaveCount(3);
-    expect(
-      requests.filter((p) => /engineering|constellations|lantern-|\.pdf$/i.test(p)),
-    ).toEqual([]);
+    expect(requests.filter(deferredResource)).toEqual([]);
+    expect(requests.filter((p) => /constellations/i.test(p))).toEqual([]);
     const image = invitation.locator('img');
     const first = stories.first();
     await first.focus();
@@ -45,7 +47,7 @@ test.describe('Engineering journey', () => {
     await expect(stories.nth(1)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(stories.last()).toBeFocused();
-    expect(requests.filter((p) => /engineering|lantern-|\.pdf$/i.test(p))).toEqual([]);
+    expect(requests.filter(deferredResource)).toEqual([]);
     await first.press('Enter');
     await expect(page).toHaveURL(/\/engineering\/#painting$/);
     await expect(page.getByRole('tab', { selected: true })).toHaveId('tab-painting');
