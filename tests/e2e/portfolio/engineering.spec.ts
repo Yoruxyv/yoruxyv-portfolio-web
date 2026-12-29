@@ -195,8 +195,21 @@ test.describe('Engineering journey', () => {
         // Direct navigation past the invitation must reserve its full mobile height.
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
         const shelf = page.locator('#inside .story-shelf');
+        // Firefox rounds viewport-relative edges separately as focus scrolls.
+        // Compare the actual layout box exactly, independent of its position.
         const height = () =>
-          shelf.evaluate((node) => node.getBoundingClientRect().height);
+          shelf.evaluate(
+            (node) =>
+              new Promise<number>((resolve, reject) => {
+                const observer = new ResizeObserver(([entry]) => {
+                  observer.disconnect();
+                  const box = entry?.borderBoxSize[0];
+                  if (box) resolve(box.blockSize);
+                  else reject(new Error('Missing invitation border box.'));
+                });
+                observer.observe(node, { box: 'border-box' });
+              }),
+          );
         const offscreen = await height();
         await stories.first().focus();
         await expect(stories.first()).toBeInViewport();
