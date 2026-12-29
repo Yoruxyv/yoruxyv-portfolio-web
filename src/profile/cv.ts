@@ -2,7 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DefaultTreeAdapterTypes } from 'parse5';
 import type { Locale } from '@/i18n/locales';
@@ -14,19 +21,55 @@ import { cvFile, cvPath } from '@/seo/site';
 
 export const cvByteLimit = 128 * 1024;
 
-/** Bound the input before reading it. The separate structural check parses these same bytes. */
-export function readCvSource(source = 'public'): Buffer {
-  const file = join(source, cvPath);
+const invalidFile = 'Missing CV or non-regular PDF file.';
+
+function openCv(file: string) {
+  try {
+    // O_NOFOLLOW is unavailable on Windows. Verify the opened file's identity below too.
+    return openSync(
+      file,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
+  } catch {
+    throw new Error(invalidFile);
+  }
+}
+
+function readDocument(source: string, file: string, descriptor: number) {
   for (const path of [source, dirname(file)]) {
     if (!lstatSync(path, { throwIfNoEntry: false })?.isDirectory())
       throw new Error('The CV requires regular directories, without symbolic links.');
   }
-  const stat = lstatSync(file, { throwIfNoEntry: false });
-  if (!stat?.isFile()) throw new Error('Missing CV or non-regular PDF file.');
-  if (stat.size > cvByteLimit) throw new Error('CV exceeds 128 KiB.');
-  const bytes = readFileSync(file);
+  // NTFS file IDs can exceed Number.MAX_SAFE_INTEGER.
+  const stat = fstatSync(descriptor, { bigint: true });
+  const entry = lstatSync(file, { throwIfNoEntry: false, bigint: true });
   if (
-    bytes.length !== stat.size ||
+    !stat.isFile() ||
+    !entry?.isFile() ||
+    stat.dev !== entry.dev ||
+    stat.ino !== entry.ino
+  )
+    throw new Error(invalidFile);
+  if (stat.size > cvByteLimit) throw new Error('CV exceeds 128 KiB.');
+  // A bounded read from the same handle also rejects growth after the size check.
+  const size = Number(stat.size);
+  const buffer = Buffer.alloc(size + 1);
+  const length = readSync(descriptor, buffer);
+  if (length !== size) throw new Error('CV changed while reading.');
+  return buffer.subarray(0, length);
+}
+
+/** The separate structural check parses these same bytes. */
+export function readCvSource(source = 'public'): Buffer {
+  const file = join(source, cvPath);
+  const descriptor = openCv(file);
+  let bytes: Buffer;
+  try {
+    bytes = readDocument(source, file, descriptor);
+  } finally {
+    closeSync(descriptor);
+  }
+  if (
     !/^%PDF-(?:1\.[0-7]|2\.0)[\r\n]/.test(bytes.toString('latin1', 0, 9)) ||
     !/%%EOF[\t\n\r ]*$/.test(bytes.subarray(-1024).toString('latin1'))
   )

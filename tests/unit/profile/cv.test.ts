@@ -7,6 +7,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -22,8 +23,11 @@ import { checkCvActions, cvByteLimit, readCvSource, verifyCv } from '@/profile/c
 import { cvFile, cvPath } from '@/seo/site';
 
 vi.mock('node:fs', async (original) => {
-  const fs = await original<{ lstatSync: typeof lstatSync }>();
-  return { ...fs, lstatSync: vi.fn(fs.lstatSync) };
+  const fs = await original<{
+    lstatSync: typeof lstatSync;
+    readSync: typeof readSync;
+  }>();
+  return { ...fs, lstatSync: vi.fn(fs.lstatSync), readSync: vi.fn(fs.readSync) };
 });
 
 // Only the envelope is exercised here. Structural checks use a separate PDF parser.
@@ -70,15 +74,32 @@ it('rejects directories and symbolic links in place of the static PDF', () => {
   // mode over a valid file so following the target instead would wrongly pass.
   const file = join(dist, cvPath);
   writeFileSync(file, fixture);
-  const link = statSync(file);
-  link.mode = constants.S_IFLNK;
+  const link = statSync(file, { bigint: true });
+  link.mode = BigInt(constants.S_IFLNK);
   expect(link.isSymbolicLink()).toBe(true);
   vi.mocked(lstatSync).withImplementation(
-    (path) => (path === file ? link : statSync(path)),
+    (path) => (path === file ? link : statSync(path, { bigint: true })),
     () => {
       expect(() => readCvSource(dist)).toThrow('non-regular');
     },
   );
+});
+
+it('rejects a different file at the same path and size changes during the read', () => {
+  const { source, dist } = sandbox();
+  const file = join(source, cvPath);
+  const other = join(dist, cvPath);
+  writeFileSync(file, fixture);
+  writeFileSync(other, fixture);
+  vi.mocked(lstatSync).withImplementation(
+    (path) => statSync(path === file ? other : path, { bigint: true }),
+    () => {
+      expect(() => readCvSource(source)).toThrow('non-regular');
+    },
+  );
+  vi.mocked(readSync).mockReturnValueOnce(fixture.length + 1);
+  expect(() => readCvSource(source)).toThrow('changed while reading');
+  expect(readCvSource(source).toString()).toBe(fixture);
 });
 
 it('rejects malformed headers and truncated or appended content', () => {

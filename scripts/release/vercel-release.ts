@@ -82,19 +82,24 @@ export function assertFresh(observations: string[], now = Date.now()) {
   }
 }
 
+function fileRecord(directory: string, path: string) {
+  const bytes = readFileSync(join(directory, path));
+  if (path === cvPath || path === 'static/' + cvPath)
+    assert(bytes.toString('latin1', 0, 5) === '%PDF-', 'Invalid CV PDF header.');
+  return { path, bytes: bytes.length, sha256: sha256(bytes) };
+}
+
 function inventory(directory: string, relative = '') {
   const entries: { path: string; bytes: number; sha256: string }[] = [];
   for (const entry of readdirSync(join(directory, relative), { withFileTypes: true })) {
     assert(/^[a-z0-9_][a-z0-9_.-]*$/i.test(entry.name), 'Unexpected release path.');
     const path = relative ? relative + '/' + entry.name : entry.name;
-    if (entry.isDirectory()) entries.push(...inventory(directory, path));
-    else {
-      assert(entry.isFile(), 'Release files must be regular files.');
-      const bytes = readFileSync(join(directory, path));
-      if (path === cvPath || path === 'static/' + cvPath)
-        assert(bytes.toString('latin1', 0, 5) === '%PDF-', 'Invalid CV PDF header.');
-      entries.push({ path, bytes: bytes.length, sha256: sha256(bytes) });
+    if (entry.isDirectory()) {
+      entries.push(...inventory(directory, path));
+      continue;
     }
+    assert(entry.isFile(), 'Release files must be regular files.');
+    entries.push(fileRecord(directory, path));
   }
   return entries.sort((left, right) => (left.path > right.path ? 1 : -1));
 }

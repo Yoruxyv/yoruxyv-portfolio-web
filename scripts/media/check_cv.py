@@ -55,6 +55,38 @@ def check_text_modes(content):
             check(int(args[0]) not in (3, 7), "Remove invisible text.")
 
 
+def check_action(action):
+    check(isinstance(action, DictionaryObject) and
+          action.get("/S") in ("/GoTo", "/URI") and "/Next" not in action,
+          "Use simple internal bookmarks or web links.")
+    if action["/S"] == "/URI":
+        check_uri(str(action["/URI"]))
+
+
+def check_object(obj, pdf):
+    forbidden = {"/OpenAction", "/AA", "/JS", "/JavaScript", "/EmbeddedFiles",
+                 "/EF", "/AF", "/RichMediaContent", "/XFA", "/AcroForm", "/Metadata",
+                 "/OCProperties", "/Collection", "/Launch"}
+    check(not forbidden.intersection(obj) and obj.get("/Type") not in
+          ("/EmbeddedFile", "/Filespec", "/OCG", "/OCMD"),
+          "Remove attachments, forms, layers, scripts or private metadata.")
+    # Reusable page fragments have their own drawing instructions.
+    if obj.get("/Subtype") == "/Form":
+        check_text_modes(ContentStream(obj, pdf))
+    # Tagged structure elements may have /A layout attributes.
+    if "/A" in obj and obj.get("/Type") != "/StructElem":
+        check_action(obj["/A"])
+
+
+def check_page(page):
+    check(page.extract_text().strip(), "Each page needs selectable text.")
+    for ref in page.get("/Annots", []):
+        item = ref.get_object()
+        check(item.get("/Subtype") == "/Link" and not int(item.get("/F", 0)) & 35,
+              "Only visible link annotations are supported.")
+    check_text_modes(page.get_contents())
+
+
 def inspect(data):
     pdf = PdfReader(BytesIO(data), strict=True)
     check(not pdf.is_encrypted, "Remove encryption.")
@@ -63,33 +95,11 @@ def inspect(data):
     check(pdf.metadata and str(pdf.metadata.title or "").strip() and str(root.get("/Lang", "")).strip(),
           "Provide a document title and language.")
     check(set(pdf.metadata) == {"/Title"}, "Review document properties and keep only the title.")
-    forbidden = {"/OpenAction", "/AA", "/JS", "/JavaScript", "/EmbeddedFiles",
-                 "/EF", "/AF", "/RichMediaContent", "/XFA", "/AcroForm", "/Metadata",
-                 "/OCProperties", "/Collection", "/Launch"}
     for obj in dictionaries(pdf):
-        # Reusable page fragments have their own drawing instructions.
-        if obj.get("/Subtype") == "/Form":
-            check_text_modes(ContentStream(obj, pdf))
-        check(not forbidden.intersection(obj) and obj.get("/Type") not in
-              ("/EmbeddedFile", "/Filespec", "/OCG", "/OCMD"),
-              "Remove attachments, forms, layers, scripts or private metadata.")
-        if "/A" in obj:
-            action = obj["/A"]
-            # Tagged structure elements may have /A layout attributes.
-            if obj.get("/Type") != "/StructElem":
-                check(isinstance(action, DictionaryObject) and
-                      action.get("/S") in ("/GoTo", "/URI") and "/Next" not in action,
-                      "Use simple internal bookmarks or web links.")
-                if action["/S"] == "/URI":
-                    check_uri(str(action["/URI"]))
+        check_object(obj, pdf)
     check(len(pdf.pages) > 0, "Add a readable page.")
     for page in pdf.pages:
-        check(page.extract_text().strip(), "Each page needs selectable text.")
-        for ref in page.get("/Annots", []):
-            item = ref.get_object()
-            check(item.get("/Subtype") == "/Link" and not int(item.get("/F", 0)) & 35,
-                  "Only visible link annotations are supported.")
-        check_text_modes(page.get_contents())
+        check_page(page)
     return "/StructTreeRoot" in root
 
 
