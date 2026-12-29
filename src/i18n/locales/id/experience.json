@@ -1,4 +1,8 @@
 {
+  "viewCv": "Lihat CV (PDF)",
+  "viewCvLabel": "Lihat CV (PDF) bahasa Inggris di tab baru",
+  "downloadCv": "Unduh",
+  "downloadCvLabel": "Unduh CV (PDF bahasa Inggris)",
   "intro": "Perubahan terbaru yang sudah digabung ke proyek yang saya kembangkan.",
   "noRecentWork": "Tidak ada PR proyek terbaru yang digabung dalam aktivitas publik yang diperiksa.",
   "breakingChange": "Perubahan yang tidak kompatibel",

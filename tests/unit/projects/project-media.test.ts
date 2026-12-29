@@ -14,14 +14,18 @@ describe('project screenshot integrity', () => {
     expect(output.has('pangankita.png')).toBe(false);
     expect(output.get('repoditor.webp')?.length).toBeLessThan(32_000);
     expect(output.has('repoditor.png')).toBe(false);
+    for (const name of ['semantix', 'tachyron']) {
+      expect(output.has(name + '.webp')).toBe(true);
+      expect(output.has(name + '.png')).toBe(false);
+    }
   });
 
   it.each([
     [{ width: 1 }, /width: recorded 1/],
-    [{ format: 'WEBP' as const }, /format: recorded WEBP/],
+    [{ format: 'PNG' as const }, /format: recorded PNG/],
     [{ bytes: 1 }, /Byte count or SHA-256/],
     [{ sha256: '0'.repeat(64) }, /Byte count or SHA-256/],
-    [{ file: 'Tachyron.png' }, /wrong filename case/],
+    [{ file: 'Tachyron.webp' }, /wrong filename case/],
     [{ source_git_blob_sha: '0'.repeat(40) }, /recorded Git blob/],
   ])('rejects false screenshot metadata (%o)', async (changes, diagnostic) => {
     await expect(validateProjectMedia([{ ...fixture, ...changes }])).rejects.toThrow(

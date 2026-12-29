@@ -45,6 +45,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Validate the static CV before building
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cv-check"
+          source "$RUNNER_TEMP/cv-check/bin/activate"
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: --no-deps -r scripts/media/requirements-cv.txt
+          python -B -m unittest discover -s tests/cv
+          npm run cv:check
       - name: Synchronize and reconcile public GitHub contributions
         if: inputs.production
         env:

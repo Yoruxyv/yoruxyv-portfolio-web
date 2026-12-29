@@ -32,6 +32,7 @@
     "test:e2e": "playwright test",
     "test:visual": "playwright test --config playwright.visual.config.ts",
     "links:check": "tsx scripts/build/check-links.ts",
+    "cv:check": "tsx scripts/media/check-cv.ts",
     "assets:check": "tsx scripts/media/check-assets.ts",
     "lighthouse:check": "tsx scripts/performance/lighthouse.ts",
     "quality": "tsx scripts/quality/run-quality.ts",

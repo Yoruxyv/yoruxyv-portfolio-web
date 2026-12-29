@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { localizedPages, localizedUrls } from '#portfolio-site';
+import { cvFile, cvPath, localizedPages, localizedUrls } from '#portfolio-site';
 
 export const productionUrl = 'https://yoruxyv.dev/';
 export const releaseDirectory = '.quality/production-release';
@@ -18,6 +18,14 @@ const snapshotKeys = [
   'profileObservedAt',
   'activityObservedAt',
 ] as const;
+
+// Both public directory routes and direct file URLs must revalidate.
+export const revalidatedPaths = new Set([
+  ...localizedPages.flatMap(({ path, file, image }) => [path, file, image]),
+  'robots.txt',
+  'sitemap.xml',
+  cvPath,
+]);
 
 const config = (allowIndexing: boolean) => ({
   version: 3,
@@ -36,7 +44,10 @@ const config = (allowIndexing: boolean) => ({
       continue: true,
     },
     {
-      src: '^/(?:(?:(?:id|zh)/)?index\\.html|(?:id|zh)/|robots\\.txt|sitemap\\.xml|social-card(?:-id|-zh)?\\.jpg)?$',
+      src:
+        '^/(?:' +
+        Array.from(revalidatedPaths, (p) => p.replaceAll('.', '\\.')).join('|') +
+        ')$',
       headers: { 'Cache-Control': 'public, max-age=0, must-revalidate' },
       continue: true,
     },
@@ -71,19 +82,134 @@ export function assertFresh(observations: string[], now = Date.now()) {
   }
 }
 
+function fileRecord(directory: string, path: string) {
+  const bytes = readFileSync(join(directory, path));
+  if (path === cvPath || path === 'static/' + cvPath)
+    assert(bytes.toString('latin1', 0, 5) === '%PDF-', 'Invalid CV PDF header.');
+  return { path, bytes: bytes.length, sha256: sha256(bytes) };
+}
+
 function inventory(directory: string, relative = '') {
   const entries: { path: string; bytes: number; sha256: string }[] = [];
   for (const entry of readdirSync(join(directory, relative), { withFileTypes: true })) {
     assert(/^[a-z0-9_][a-z0-9_.-]*$/i.test(entry.name), 'Unexpected release path.');
     const path = relative ? relative + '/' + entry.name : entry.name;
-    if (entry.isDirectory()) entries.push(...inventory(directory, path));
-    else {
-      assert(entry.isFile(), 'Release files must be regular files.');
-      const bytes = readFileSync(join(directory, path));
-      entries.push({ path, bytes: bytes.length, sha256: sha256(bytes) });
+    if (entry.isDirectory()) {
+      entries.push(...inventory(directory, path));
+      continue;
     }
+    assert(entry.isFile(), 'Release files must be regular files.');
+    entries.push(fileRecord(directory, path));
   }
   return entries.sort((left, right) => (left.path > right.path ? 1 : -1));
+}
+
+function releasePages() {
+  const pages = localizedUrls(new URL(productionUrl));
+  const alternates = [...pages, { locale: 'x-default', url: productionUrl }];
+  return pages.map((page) => ({ ...page, alternates }));
+}
+
+/** Bind the single published CV to the build evidence before any deployment reads. */
+export function verifiedCv(files: ReturnType<typeof inventory>, digest: unknown) {
+  const documents = files.filter(({ path }) => /\.(?:pdf|docx)$/i.test(path));
+  const [cv] = documents;
+  assert(
+    documents.length === 1 &&
+      cv?.path === 'static/' + cvPath &&
+      cv.bytes > 0 &&
+      cv.sha256 === digest,
+    'The release must contain exactly the CV verified by the live build.',
+  );
+  return cv;
+}
+
+// The isolated release job has no project dependencies. Check the emitted native
+// anchors as well as the digest of each document validated during the build.
+function verifyCvActions(html: string, file: string) {
+  const links = (html.match(/<a\s[^<>]*>/g) ?? []).filter((tag) =>
+    tag.includes(` href="/${cvPath}"`),
+  );
+  const view = links.find((tag) => !/\sdownload(?:=|\s|>)/.test(tag));
+  const download = links.find((tag) => tag.includes(` download="${cvFile}"`));
+  const rel = view?.match(/\srel="([^"]*)"/)?.[1]?.split(/\s+/);
+  assert(
+    links.length === 2 &&
+      view?.includes(' target="_blank"') &&
+      rel?.includes('noopener') &&
+      rel.includes('noreferrer') &&
+      download &&
+      !download.includes(' target='),
+    `Expected native CV view and download links in ${file}.`,
+  );
+}
+
+function verifyPages(
+  directory: string,
+  revision: string,
+  files: ReturnType<typeof inventory>,
+  pageSha256: Record<string, unknown>,
+) {
+  const pages = releasePages();
+  const repository = 'https://github.com/Yoruxyv/yoruxyv-portfolio-web';
+  assert.equal(
+    Object.keys(pageSha256).length,
+    pages.length,
+    'Unexpected localized verification evidence.',
+  );
+  for (const { file, locale, url, image, alternates } of pages) {
+    const digest = pageSha256[file];
+    assert(
+      typeof digest === 'string' &&
+        files.find(({ path }) => path === 'static/' + file)?.sha256 === digest,
+      `The packaged HTML differs from the verified build: ${file}.`,
+    );
+    const html = readFileSync(join(directory, vercelOutput, 'static', file), 'utf8');
+    assert(
+      html.includes(`<html lang="${locale}">`) &&
+        html.includes(`<link rel="canonical" href="${url}">`) &&
+        html.includes(`property="og:image" content="${productionUrl}${image}?`),
+      `The packaged build must use the production canonical, locale and social image: ${file}.`,
+    );
+    verifyCvActions(html, file);
+    for (const alternate of alternates) {
+      assert(
+        html.includes(
+          `<link rel="alternate" hreflang="${alternate.locale}" href="${alternate.url}">`,
+        ),
+        `Missing reciprocal hreflang in ${file}.`,
+      );
+    }
+    assert(
+      html.includes(`href="${repository}/tree/${revision}"`) &&
+        html.includes(`href="${repository}/blob/${revision}/docs/licensing.md"`),
+      'The packaged build must link to source and licensing at the verified revision.',
+    );
+    assert.equal(
+      html.match(/<link rel="alternate" hreflang=/g)?.length,
+      alternates.length,
+      'Unexpected alternate language scope.',
+    );
+  }
+  const sitemap = readFileSync(
+    join(directory, vercelOutput, 'static/sitemap.xml'),
+    'utf8',
+  );
+  assert.deepEqual(
+    sitemap.match(/<loc>[^<]+<\/loc>/g),
+    pages.map(({ url }) => `<loc>${url}</loc>`),
+    'The release sitemap must list every locale.',
+  );
+  assert.deepEqual(
+    sitemap.match(/<xhtml:link [^>]+\/>/g),
+    pages.flatMap(({ alternates }) =>
+      alternates.map(
+        ({ locale, url }) =>
+          `<xhtml:link rel="alternate" hreflang="${locale}" href="${url}"/>`,
+      ),
+    ),
+    'The release sitemap must keep each page within its own language alternates.',
+  );
 }
 
 function manifest(
@@ -136,50 +262,8 @@ function manifest(
     'The release must contain the verified synchronized avatar.',
   );
   const pageSha256 = object(evidence['pageSha256']);
-  const pages = localizedUrls(new URL(productionUrl));
-  const repository = 'https://github.com/Yoruxyv/yoruxyv-portfolio-web';
-  assert.equal(
-    Object.keys(pageSha256).length,
-    pages.length,
-    'Unexpected localized verification evidence.',
-  );
-  for (const { file, locale, url, image } of pages) {
-    const digest = pageSha256[file];
-    assert(
-      typeof digest === 'string' &&
-        files.find(({ path }) => path === 'static/' + file)?.sha256 === digest,
-      `The packaged HTML differs from the verified build: ${file}.`,
-    );
-    const html = readFileSync(join(directory, vercelOutput, 'static', file), 'utf8');
-    assert(
-      html.includes(`<html lang="${locale}">`) &&
-        html.includes(`<link rel="canonical" href="${url}">`) &&
-        html.includes(`property="og:image" content="${productionUrl}${image}?`),
-      `The packaged build must use the production canonical, locale and social image: ${file}.`,
-    );
-    for (const alternate of [...pages, { locale: 'x-default', url: productionUrl }]) {
-      assert(
-        html.includes(
-          `<link rel="alternate" hreflang="${alternate.locale}" href="${alternate.url}">`,
-        ),
-        `Missing reciprocal hreflang in ${file}.`,
-      );
-    }
-    assert(
-      html.includes(`href="${repository}/tree/${revision}"`) &&
-        html.includes(`href="${repository}/blob/${revision}/docs/licensing.md"`),
-      'The packaged build must link to source and licensing at the verified revision.',
-    );
-  }
-  const sitemap = readFileSync(
-    join(directory, vercelOutput, 'static/sitemap.xml'),
-    'utf8',
-  );
-  assert.deepEqual(
-    sitemap.match(/<loc>[^<]+<\/loc>/g),
-    pages.map(({ url }) => `<loc>${url}</loc>`),
-    'The release sitemap must list every locale.',
-  );
+  const cv = verifiedCv(files, evidence['cvSha256']);
+  verifyPages(directory, revision, files, pageSha256);
   const robots = readFileSync(
     join(directory, vercelOutput, 'static/robots.txt'),
     'utf8',
@@ -189,7 +273,15 @@ function manifest(
     allowIndexing ? `Sitemap: ${productionUrl}sitemap.xml` : '',
     'The sitemap advertisement must agree with the indexing policy.',
   );
-  return { revision, observations, avatarSha256, pageSha256, allowIndexing, files };
+  return {
+    revision,
+    observations,
+    avatarSha256,
+    cvSha256: cv.sha256,
+    pageSha256,
+    allowIndexing,
+    files,
+  };
 }
 
 /**
@@ -259,6 +351,7 @@ export function verifyRelease(directory: string, revision: string) {
         snapshotKeys.map((key, index) => [key, observations[index]]),
       ),
       avatarSha256: metadata['avatarSha256'],
+      cvSha256: metadata['cvSha256'],
       pageSha256: metadata['pageSha256'],
     },
     allowIndexing,

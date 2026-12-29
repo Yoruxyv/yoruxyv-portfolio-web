@@ -144,9 +144,9 @@ export const modules = new Map<string, string>([
 // Review serialized content for each locale before updating these locks.
 export const templates = {
   authored: {
-    'index.html': '3bf297d7e75c330d50e59214ec42e0a49a9aa5a883fb38f46a7ac6e26f99c7b8',
-    'id/index.html': 'f67c07f9a1db52f6c1a4d27ae1cb9299193a55bb591df9cc5d47a5cc3744977b',
-    'zh/index.html': 'fb1c54dcf2528e80c6250821908e2e4f780fa30543abc3e43170e19a8a2c1aac',
+    'index.html': 'fb3328d51f5a97bbcc58a5b0c12d715d3a5e2e77b05b8ba988ddf3884155b9a9',
+    'id/index.html': 'e517f44004c682c0fd19c2bb305acbdb39b0bae0381e0084a6c3b6b44acd0765',
+    'zh/index.html': '252e6febccd62490f057f14f1e8d7d690aa2920d509916726a079819a3e649f7',
   },
   fixture: {
     'index.html': 'a12f361021b74b7fa9f7a94c488ebed6b5ac5e3a770023fd0b596bb792aeffe6',
@@ -171,9 +171,8 @@ export const publicFiles = [
     'painting-depth.png',
     'painting-shader.glsl',
     'pangankita.webp',
-    'semantix.png',
+    'technologies.svg',
     'starry-night.jpg',
-    'tachyron.png',
     ...[768, 1080, 1440, 1879].map((w) => `starry-night-${w}.avif`),
   ].map((file) => 'media/' + file),
 ];

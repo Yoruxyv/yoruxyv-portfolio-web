@@ -1,4 +1,8 @@
 {
+  "viewCv": "查看简历 (PDF)",
+  "viewCvLabel": "查看简历 (PDF)，英文版，在新标签页中打开",
+  "downloadCv": "下载",
+  "downloadCvLabel": "下载英文简历 (PDF)",
   "intro": "我参与开发的项目中，近期合并的改动。",
   "noRecentWork": "在已查阅的公开活动中，近期没有项目 PR 合并。",
   "breakingChange": "不兼容变更",

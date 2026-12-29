@@ -1,4 +1,8 @@
 {
+  "viewCv": "View CV (PDF)",
+  "viewCvLabel": "View CV (PDF) in English, opens in a new tab",
+  "downloadCv": "Download",
+  "downloadCvLabel": "Download CV (English PDF)",
   "intro": "Recently merged changes from the projects I build.",
   "noRecentWork": "No recent project merges appeared in the checked public activity.",
   "breakingChange": "Breaking change",
