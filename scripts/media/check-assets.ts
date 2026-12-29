@@ -6,9 +6,11 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { basename, join, relative, sep } from 'node:path';
 import {
-  checkPerformance,
+  enforcePerformance,
+  inspectPerformance,
   windTextureLimit,
 } from '../performance/performance-contract';
+import { recordLiveBudget } from '../performance/live-budget';
 import { gzipSync } from 'node:zlib';
 import provenance from '@/content/provenance.json';
 import { loadProfile } from '@/profile/load';
@@ -190,8 +192,11 @@ for (const font of provenance.typography) {
     throw new Error('Font license integrity failure.');
 }
 
+const inspection = inspectPerformance();
+if (process.env.PORTFOLIO_REQUIRE_LIVE === '1' && process.env.GITHUB_ACTIONS === 'true')
+  inspection.issues.push(...recordLiveBudget(inspection.report));
 const { report, activations, audio, trainAudio, encounters, effects, music } =
-  checkPerformance();
+  enforcePerformance(inspection);
 console.log('Deferred lower sky', encounters);
 console.log('Deferred Wind audio', audio);
 console.log('Deferred Train audio', trainAudio);

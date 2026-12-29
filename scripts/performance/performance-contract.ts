@@ -42,7 +42,7 @@ type Distribution = ReturnType<typeof performanceAccounting>['distribution'][num
 
 export const windTextureLimit = 256 * 1024;
 
-const htmlLimit = 29696;
+export const htmlLimit = 29696;
 const cssLimit = 17408;
 const startupLimits = {
   linked: { js: 17408, decoded: 47104 },
@@ -598,7 +598,12 @@ export function checkPerformance(
   prefix = releaseBase(),
   fixture = process.env.PORTFOLIO_VISUAL_CONTENT === '1',
 ) {
-  const { issues, ...result } = inspectPerformance(directory, prefix, fixture);
+  return enforcePerformance(inspectPerformance(directory, prefix, fixture));
+}
+
+/** The asset checker can record diagnostics before rejecting an over-budget build. */
+export function enforcePerformance(inspection: ReturnType<typeof inspectPerformance>) {
+  const { issues, ...result } = inspection;
   if (issues.length) throw new Error(issues.join('\n'));
   return result;
 }

@@ -16,7 +16,8 @@ type Element = DefaultTreeAdapterTypes.Element;
 type Sizes = { raw: number; gzip: number; brotli: number };
 type Edges = { eager: string[]; dynamic: string[]; media?: string[] };
 
-function sizes(body: Buffer): Sizes {
+/** Charge each complete text response with the release compression settings. */
+export function sizes(body: Buffer): Sizes {
   const params = { [constants.BROTLI_PARAM_QUALITY]: 11 };
   return {
     raw: body.length,
