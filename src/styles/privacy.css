@@ -1,0 +1,286 @@
+/* Copyright (c) 2026 Hans Valerie (Yoruxyv)
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Original implementation only. See docs/licensing.md for exclusions.
+ */
+@import './reading.css';
+
+body {
+  background:
+    radial-gradient(ellipse 42% 38% at 20% 42%, #1b355e82, transparent),
+    radial-gradient(ellipse 47% 56% at 84% 6%, #131f4299, transparent), var(--ink);
+}
+article {
+  display: grid;
+  grid-template-columns: 38% 50%;
+  align-items: start;
+  justify-content: space-between;
+  max-width: 73rem;
+  padding: clamp(40px, 5.2vw, 82px) 0 clamp(54px, 7vw, 99px);
+  margin: auto;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: -10px;
+  font-weight: 650;
+  font-size: 0.875rem;
+  color: var(--gold-accent);
+}
+.back span {
+  font-family: var(--serif);
+  font-size: 1.35rem;
+}
+.back:hover {
+  color: var(--text);
+}
+h1 {
+  font-size: clamp(4rem, 7.6vw, 6.75rem);
+  font-weight: 530;
+  letter-spacing: -0.073em;
+  line-height: 1.08;
+  margin: 0.28em 0 0.32em;
+}
+h1 i {
+  font: italic 1.07em/0 var(--serif);
+  color: var(--gold-accent);
+}
+h1:lang(zh-Hans) i {
+  display: none;
+}
+h1:lang(zh-Hans) {
+  font-size: clamp(2.8rem, 5.85vw, 5.4rem);
+  margin-block: 0.45em;
+}
+p {
+  font-size: 1rem;
+  line-height: 1.78;
+  color: #c4cde2;
+  text-wrap: pretty;
+}
+.prelude p {
+  font-size: clamp(1.08rem, 1.49vw, 1.32rem);
+  color: #e1e6f1;
+  line-height: 1.68;
+}
+p + p {
+  margin-top: 0.85em;
+}
+h2 {
+  font-size: clamp(1.37rem, 2vw, 1.72rem);
+  font-weight: 565;
+  letter-spacing: -0.044em;
+  line-height: 1.26;
+  margin-bottom: 0.55em;
+  text-wrap: balance;
+}
+section + section {
+  margin-top: clamp(34px, 3.4vw, 52px);
+}
+.text-link {
+  margin-top: 0.5em;
+  color: var(--gold-accent);
+  border-color: #c2bd9f65;
+  text-wrap: balance;
+}
+.text-link span {
+  font:
+    1.1em/1 Arial,
+    sans-serif;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .back span {
+    transition: transform 0.25s var(--arrival);
+  }
+  .back:hover span {
+    transform: translateX(-4px);
+  }
+}
+@media (max-width: 580px) {
+  article {
+    padding-top: 28px;
+  }
+  h1 {
+    font-size: clamp(3.3rem, 15.5vw, 4.7rem);
+    margin-block: 0.22em 0.38em;
+  }
+  h1:lang(zh-Hans) {
+    font-size: clamp(2.3rem, 10vw, 3.4rem);
+  }
+  p {
+    font-size: 0.96rem;
+  }
+  .prelude p {
+    font-size: 1.04rem;
+  }
+  .back {
+    font-size: 0.82rem;
+  }
+}
+.prelude {
+  position: sticky;
+  top: 46px;
+}
+.night {
+  display: block;
+  width: 108%;
+  margin: 1.45rem 0 0 -6%;
+}
+.chapters {
+  padding-top: 0.2rem;
+}
+section {
+  position: relative;
+}
+section::before {
+  content: '';
+  position: absolute;
+  top: 0.38rem;
+  left: -2.55rem;
+  width: 17px;
+  height: 23px;
+  background: var(--gold-accent);
+  clip-path: polygon(
+    50% 0,
+    61% 39%,
+    100% 50%,
+    61% 61%,
+    50% 100%,
+    39% 61%,
+    0 50%,
+    39% 39%
+  );
+}
+section:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(-2.55rem + 8px);
+  top: 2.4rem;
+  height: calc(100% + clamp(34px, 3.4vw, 52px) - 2.7rem);
+  width: 1px;
+  background: linear-gradient(#e5c88255, #91b8e72e, #e5c88255);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .prelude,
+  section {
+    animation: arrive 0.65s var(--arrival) backwards;
+  }
+  section:nth-child(2) {
+    animation-delay: 0.09s;
+  }
+  section:nth-child(3) {
+    animation-delay: 0.16s;
+  }
+  .moon {
+    animation: arrive 1.4s 0.15s var(--arrival) backwards;
+  }
+  .wind {
+    animation: village-breeze 3.5s ease-out;
+  }
+  .night use[href='#gleam'] {
+    animation: twinkle 1.9s ease-in-out;
+  }
+  .night use:nth-of-type(2) {
+    animation-delay: 0.37s;
+  }
+  .night use:nth-of-type(3) {
+    animation-delay: 0.7s;
+  }
+}
+@keyframes village-breeze {
+  from {
+    stroke-dashoffset: 28;
+    opacity: 0;
+  }
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.38;
+  }
+}
+@media (max-width: 940px) {
+  article {
+    display: block;
+    max-width: 43rem;
+  }
+  .prelude {
+    position: relative;
+    top: auto;
+    margin-bottom: 3rem;
+  }
+  .prelude p {
+    max-width: 35em;
+  }
+  .night {
+    position: absolute;
+    right: 0;
+    top: -10px;
+    width: min(50%, 300px);
+    margin: 0;
+  }
+  .chapters {
+    padding-left: 2.5rem;
+  }
+}
+@media (max-width: 580px) {
+  .night {
+    width: 43%;
+    right: -4px;
+    top: 1.7rem;
+  }
+  :lang(zh-Hans) .night {
+    width: 38%;
+  }
+  .chapters {
+    padding-left: 1.45rem;
+  }
+  .prelude {
+    margin-bottom: 2.35rem;
+  }
+  section::before {
+    left: -1.5rem;
+    top: 0.25rem;
+    width: 12px;
+    height: 17px;
+  }
+  section:not(:last-child)::after {
+    left: calc(-1.5rem + 5.5px);
+    top: 1.8rem;
+    height: calc(100% + 2rem - 2.1rem);
+  }
+}
+@media (max-height: 640px) and (min-width: 941px) {
+  .prelude {
+    position: static;
+  }
+}
+
+@media print {
+  article {
+    display: block;
+    padding: 0;
+  }
+  .prelude {
+    position: static;
+    margin-block: 1em;
+  }
+  .back,
+  svg {
+    display: none !important;
+  }
+  h1:lang(zh-Hans),
+  h1 {
+    font-size: 2rem;
+  }
+  p,
+  .prelude p,
+  h1 i,
+  .text-link,
+  h2 {
+    color: black !important;
+  }
+  section {
+    break-inside: avoid;
+  }
+}

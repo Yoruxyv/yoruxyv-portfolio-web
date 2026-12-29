@@ -60,14 +60,18 @@ export const localizedPages = languages.map((locale) => ({
   image: socialImageFor(locale).file,
 }));
 
-export const engineeringPages = localizedPages.map(({ locale, path, image }) => ({
-  locale,
-  path: path + 'engineering/',
-  file: path + 'engineering/index.html',
-  image,
-}));
-
-export const sitePages = [...localizedPages, ...engineeringPages];
+function sectionPages(section: string) {
+  return localizedPages.map(({ locale, path, image }) => ({
+    locale,
+    path: path + section + '/',
+    file: path + section + '/index.html',
+    image,
+  }));
+}
+export const engineeringPages = sectionPages('engineering');
+export const privacyPages = sectionPages('privacy');
+export const pageGroups = [localizedPages, engineeringPages, privacyPages];
+export const sitePages = pageGroups.flat();
 
 /** Resolve locale routes relative to the canonical home directory. */
 export function localizedUrls(

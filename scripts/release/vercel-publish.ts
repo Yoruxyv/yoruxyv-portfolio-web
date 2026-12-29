@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import assert from 'node:assert/strict';
-import { cvPath, sitePages } from '#portfolio-site';
+import { cvPath, sitePages, privacyPages } from '#portfolio-site';
 import { spawnSync } from 'node:child_process';
 import { renameSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -332,10 +332,13 @@ export async function smokeDeployment(
     headers.set('x-vercel-protection-bypass', bypass);
   // Keep the document out of the initial access probe and require it on every pass.
   const cv = verifiedCv(release.files, release.cvSha256);
+  // Keep the existing access probe and verification batches together. Check
+  // standalone notices and the CV on every pass after the interactive routes.
+  const notices = new Set(privacyPages.map(({ file }) => 'static/' + file));
   const assets = release.files.filter(
-    (file) => file.path.startsWith('static/') && file !== cv,
+    (file) => file.path.startsWith('static/') && file !== cv && !notices.has(file.path),
   );
-  assets.push(cv);
+  assets.push(...release.files.filter((file) => notices.has(file.path)), cv);
   const verify = async (file: (typeof assets)[number]) => {
     const path = file.path.slice('static/'.length);
     const page = sitePages.find(({ file }) => file === path);

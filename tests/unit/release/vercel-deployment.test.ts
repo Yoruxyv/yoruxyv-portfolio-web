@@ -16,7 +16,7 @@ import { parse } from 'yaml';
 import {
   cvFile,
   cvPath,
-  engineeringPages,
+  pageGroups,
   localizedPages,
   localizedUrls,
   sitePages,
@@ -65,6 +65,9 @@ function allRequests(avatar: string) {
     '/social-card.jpg',
     '/zh/engineering/',
     '/zh/',
+    '/id/privacy/',
+    '/privacy/',
+    '/zh/privacy/',
     '/' + cvPath,
   ];
 }
@@ -217,6 +220,7 @@ it('a concurrent integrity failure prevents retry of an immutable 404', async ()
   });
   await expect(verification(request)).rejects.toThrow('Deployed bytes differ');
   expect(request).toHaveBeenCalledTimes(5);
+  expect(request.mock.calls.map(([url]) => url.pathname)).toContain(avatar);
   expect(save.mock.lastCall?.[1]).toMatchObject({
     attempts: 1,
     failures: [{ path: '/id/engineering/' }],
@@ -862,7 +866,7 @@ function fixture(sizes: Record<string, number> = {}) {
   const dist = join(workspace, 'dist');
   mkdirSync(join(dist, 'profile'), { recursive: true });
   const repo = 'https://github.com/Yoruxyv/yoruxyv-portfolio-web';
-  const pages = [localizedPages, engineeringPages].flatMap((group) => {
+  const pages = pageGroups.flatMap((group) => {
     const routes = localizedUrls(new URL(productionUrl), group);
     const alternates = [...routes, { locale: 'x-default', url: routes[0]?.url ?? '' }];
     return routes.map((route) => ({ ...route, alternates }));

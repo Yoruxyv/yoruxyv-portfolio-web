@@ -1,0 +1,14 @@
+{
+  "title": "Privasi",
+  "intro": "Portofolio pribadi ini tidak menggunakan analitik, pelacak iklan, atau kuki sendiri. Anda dapat menjelajahi situs dan membuka CV saya tanpa membuat akun.",
+  "hosting": "Layanan hosting",
+  "host": "Situs ini dihosting oleh Vercel. Untuk menyajikan halaman dan menjaga keamanan layanan, Vercel memproses data permintaan seperti alamat IP, perkiraan lokasi kota dan negara, serta informasi perangkat atau peramban Anda. Data aktivitas GitHub diambil saat situs dibangun.",
+  "provider": "Pemberitahuan privasi Vercel",
+  "device": "Data yang tersimpan di peramban",
+  "local": "Penyimpanan lokal menyimpan pilihan suara dan penemuan di {atlas} untuk kunjungan berikutnya dalam semua bahasa. Saat First Light dimulai atau Anda melewatinya dengan tombol Escape, waktu tersebut dicatat agar animasi tidak diputar lagi selama tujuh hari. Catatan waktu ini dapat tetap tersimpan setelahnya.",
+  "session": "Penyimpanan sesi menandai kunjungan pertama di suatu tab meskipun animasi pembuka tidak diputar. Lagu dan posisi pemutaran juga dapat disimpan selama sesi tab tersebut.",
+  "choices": "Data ini tetap di perangkat Anda. Anda dapat mengatur ulang kenangan di {atlas} atau menghapus data situs ini di peramban untuk menghapus semua pilihan yang tersimpan.",
+  "contact": "Tautan dan surel",
+  "email": "Situs lain menerapkan kebijakan privasi masing-masing. Menyalin alamat surel saya tidak mengirim pesan. Jika Anda mengirim surel, saya menggunakan alamat dan informasi yang Anda berikan untuk membalasnya. Anda juga dapat menghubungi saya jika ada pertanyaan tentang privasi.",
+  "home": "Kembali ke portofolio"
+}

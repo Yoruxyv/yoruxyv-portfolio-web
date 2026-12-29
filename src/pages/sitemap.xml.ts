@@ -2,18 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import type { APIRoute } from 'astro';
-import {
-  canonicalHome,
-  engineeringPages,
-  localizedPages,
-  localizedUrls,
-} from '@/seo/site';
+import { canonicalHome, pageGroups, localizedUrls } from '@/seo/site';
 
 export const GET: APIRoute = () => {
   const escape = (url: string) =>
     url.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
   const home = canonicalHome();
-  const entries = [localizedPages, engineeringPages]
+  const entries = pageGroups
     .map((group) => {
       const pages = localizedUrls(home, group);
       const alternate =

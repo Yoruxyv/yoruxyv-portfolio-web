@@ -1,0 +1,124 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+---
+
+<svg
+  class="night"
+  viewBox="0 0 460 216"
+  aria-hidden="true"
+  focusable="false"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <defs>
+    <radialGradient id="moon-halo">
+      <stop stop-color="#eba643" stop-opacity=".48" />
+      <stop offset=".4" stop-color="#edc26c" stop-opacity=".19" />
+      <stop offset="1" stop-color="#ffd787" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="valley" x2="0" y2="1">
+      <stop stop-color="#7193cd" stop-opacity=".32" />
+      <stop offset="1" stop-color="#0e1734" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop stop-color="white" stop-opacity="0" />
+      <stop offset=".14" stop-color="white" />
+      <stop offset=".86" stop-color="white" />
+      <stop offset="1" stop-color="white" stop-opacity="0" />
+    </linearGradient>
+    <mask id="mist">
+      <rect width="460" height="216" fill="url(#fade)" />
+    </mask>
+    <path id="gleam" d="M0-9Q1-1 6 0Q1 1 0 9Q-1 1-6 0Q-1-1 0-9" />
+    <path
+      id="cypress"
+      d="M-7 0C-11-16-4-23-5-39Q-1-45 0-63C6-49 3-39 6-35Q11-24 8 0Z"
+    />
+  </defs>
+  <g class="moon">
+    <circle cx="312" cy="67" r="68" fill="url(#moon-halo)" />
+    <g fill="none" stroke="#dfbb74">
+      <circle cx="312" cy="67" r="28" stroke-opacity=".55" />
+      <circle cx="312" cy="67" r="33" stroke-opacity=".35" stroke-dasharray="1 5" />
+      <path opacity=".32" d="M274 68A38 38 0 0 1 341 43M347 79A38 38 0 0 1 290 98" />
+    </g>
+    <path fill="#ffe39c" d="M319 47A22 22 0 1 1 292 75A21 21 0 0 0 319 47" />
+  </g>
+  <g mask="url(#mist)">
+    <g fill="none" stroke-linecap="round">
+      <path
+        d="M13 116C59 123 115 39 161 75C207 111 128 131 131 99C133 80 164 81 159 96 C156 106 143 101 149 95"
+        stroke="#7198d1"
+        opacity=".6"
+      />
+      <path
+        d="M23 106C74 86 122 32 163 67C200 99 151 127 139 102M96 116C144 120 158 135 191 92S270 39 298 31"
+        stroke="#b6d5ff"
+        stroke-dasharray="1 5"
+        opacity=".55"
+      />
+      <path
+        d="M23 129C85 126 105 83 138 74C168 66 191 109 146 109M79 129Q127 105 179 120T293 104Q325 97 380 116"
+        stroke="#617eb3"
+        opacity=".52"
+      />
+      <path
+        class="wind"
+        d="M35 80C120-5 202 83 227 99C292 148 369 87 440 17"
+        stroke="#e8cc80"
+        stroke-dasharray="1 6"
+        opacity=".73"
+      />
+    </g>
+    <g fill="#f9db99">
+      <use href="#gleam" x="87" y="47" />
+      <use href="#gleam" x="230" y="101" />
+      <use href="#gleam" x="390" y="59" />
+      <circle cx="122" cy="38" r="1.6" />
+      <circle cx="194" cy="70" r="1.8" />
+      <circle cx="362" cy="88" r="1.5" />
+    </g>
+    <g fill="#b0c6f1">
+      {[
+        [52, 68],
+        [80, 92],
+        [135, 29],
+        [156, 53],
+        [181, 12],
+        [208, 46],
+        [226, 62],
+        [253, 34],
+        [264, 88],
+        [371, 21],
+        [403, 94],
+        [413, 38],
+        [352, 110],
+      ].map(([cx, cy]) => (
+        <circle {cx} {cy} r="1" />
+      ))}
+    </g>
+    <g fill="url(#valley)" stroke="#658ac1" stroke-width=".9" stroke-opacity=".63">
+      <path d="M0 167Q56 106 138 152C202 186 206 116 270 133C336 148 374 83 460 127V210H0" />
+      <path d="M0 154C62 129 106 194 213 158Q273 135 336 158Q388 170 460 128V208H0" />
+    </g>
+    <g stroke="#577ab3" stroke-width=".85" fill="#0a1330">
+      <use href="#cypress" transform="translate(95 175) scale(1.15 1.5)" />
+      <use href="#cypress" transform="translate(112 170) scale(.8 .86)" />
+      <path d="M187 179V162L201 151L213 161L224 156L237 163V143L243 109L249 143V154L263 148L274 162L290 151L303 163V177" />
+      <path d="M234 144L243 114L252 144Z" />
+      <path d="M0 171Q74 148 177 171T366 154Q414 151 463 168V225H0" />
+    </g>
+    <path
+      d="M0 178Q75 162 169 177T357 165M94 186C228 215 338 162 438 170"
+      fill="none"
+      stroke="#6081ba"
+      opacity=".45"
+    />
+    <path
+      d="M200 163v4m8-4v4m33-16v6m18 3v5m31-2v4"
+      stroke="#ffd989"
+      stroke-width="2.5"
+    />
+  </g>
+</svg>

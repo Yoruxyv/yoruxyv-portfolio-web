@@ -1,0 +1,43 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+import Header from './Header.astro';
+import { license, source } from './source';
+import { pageLanguage } from '@/i18n/index';
+import { profile } from '@/profile/editorial';
+
+interface Props {
+  section: string;
+  styles: string;
+}
+const { section, styles } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const { t, locale } = pageLanguage(Astro.url.pathname, base);
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <slot name="head" />
+    <style is:inline set:html={styles} />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">
+      {t('common.skipToContent')}
+    </a>
+    <Header {section} />
+    <main class="shell" id="main">
+      <slot />
+    </main>
+    <footer class="site-footer shell">
+      <span>© 2026 {profile.displayName}</span>
+      <div class="footer-legal">
+        <a href={license}>{t('common.licenseAttribution')}</a>
+        <a href={source} target="_blank" rel="noopener noreferrer">
+          {t('common.sourceCode')}
+        </a>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,95 @@
+---
+// Copyright (c) 2026 Hans Valerie (Yoruxyv)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original implementation only. See docs/licensing.md for exclusions.
+import ReadingFrame from '@/components/ReadingFrame.astro';
+import EditorialMetadata from '@/components/EditorialMetadata.astro';
+import { pageLanguage } from '@/i18n/index';
+import { localePath } from '@/i18n/locales';
+import { contactEmail, emailLink } from '@/profile/content';
+import { localizedPages, privacyPages } from '@/seo/site';
+import Midnight from '@/components/Midnight.astro';
+import styles from '@/styles/privacy.css?inline';
+
+export function getStaticPaths() {
+  return localizedPages.map(({ path }) => ({
+    params: { locale: path.slice(0, -1) || undefined },
+  }));
+}
+const base = localePath(import.meta.env.BASE_URL, 'en');
+const { locale, t } = pageLanguage(Astro.url.pathname, base);
+const atlas = t('home.atlasTitle');
+const title = t('privacy.title');
+const description = t('privacy.intro');
+const sections = [
+  {
+    id: 'hosting',
+    title: t('privacy.hosting'),
+    content: [t('privacy.host')],
+    link: {
+      url: 'https://vercel.com/legal/privacy-notice',
+      label: t('privacy.provider'),
+    },
+  },
+  {
+    id: 'device',
+    title: t('privacy.device'),
+    content: [
+      t('privacy.local', { atlas }),
+      t('privacy.session'),
+      t('privacy.choices', { atlas }),
+    ],
+  },
+  {
+    id: 'contact',
+    title: t('privacy.contact'),
+    content: [t('privacy.email')],
+    link: { url: emailLink, label: contactEmail },
+  },
+];
+---
+
+<ReadingFrame section="privacy/" {styles}>
+  <EditorialMetadata
+    slot="head"
+    title={title}
+    description={description}
+    pages={privacyPages}
+  />
+  <article aria-labelledby="notice-title">
+    <div class="prelude">
+      <a class="back" href={localePath(base, locale)}>
+        <span aria-hidden="true">←</span>
+        {t('privacy.home')}
+      </a>
+      <h1 id="notice-title">
+        {title}
+        <i aria-hidden="true">.</i>
+      </h1>
+      <p>{description}</p>
+      <Midnight />
+    </div>
+    <div class="chapters">
+      {sections.map(({ id, title: heading, content, link }) => (
+        <section id={id} aria-labelledby={'title-' + id}>
+          <h2 id={'title-' + id}>{heading}</h2>
+          <div>
+            {content.map((copy) => (
+              <p>{copy}</p>
+            ))}
+            {link && (
+              <a
+                class="text-link"
+                href={link.url}
+                rel={id === 'hosting' ? 'noreferrer' : undefined}
+              >
+                {link.label}
+                <span aria-hidden="true">↗</span>
+              </a>
+            )}
+          </div>
+        </section>
+      ))}
+    </div>
+  </article>
+</ReadingFrame>

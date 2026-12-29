@@ -609,6 +609,12 @@ footer a {
   gap: 10px;
   min-height: 46px;
 }
+.privacy {
+  grid-column: 1/-1;
+  justify-self: start;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
 .turn-page {
   justify-content: flex-end;
   flex-wrap: wrap;
