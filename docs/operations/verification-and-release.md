@@ -2,6 +2,16 @@
 
 ## Local verification
 
+Choose the smallest check that exercises the edit. Run the broader checks once the relevant contracts have settled.
+
+| Task                         | Commands                                                                                                                                                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Iterate on a unit            | `npx --no-install vitest run tests/unit/ci/pr-scope.test.ts` or the relevant test file. Use `npx --no-install eslint <file> --max-warnings 0` for changed source.                                                                                                              |
+| Edit content or translations | `npm run content:check`, then `npm run quality:build` for generated pages and delivery limits. Check the affected locales in a browser.                                                                                                                                        |
+| Reproduce a browser failure  | Build once with `PORTFOLIO_BASE=/` and `PORTFOLIO_INDEXING_AT_EDGE=1` using `npm run quality:build`. Run `npm run test:e2e -- --project=chromium --workers=2 -g "closing a partially painted train"` or use the failing spec and title. Rebuild after changing shipped inputs. |
+| Prepare a PR                 | Run `npm run quality:source` once and the affected build and browser checks. For a guide-only change, use `npm run format:check` and `npx --no-install vitest run tests/unit/ci`.                                                                                              |
+| Qualify a release            | Use the full local sequence below. Hosted CI owns authenticated synchronization, Linux browser provisioning, frozen comparisons and publication checks. Ordinary local work does not require Docker.                                                                           |
+
 ```sh
 npm ci
 npx playwright install chromium firefox webkit
@@ -144,7 +154,15 @@ Local `npm run quality` runs source checks, the release build with link and asse
 
 On offline runs, the Lighthouse runner checks the source and runs unit tests before auditing the build. This overlaps the browser suites without competing with Lighthouse for CPU. Production source checks run on the build runner after synchronization. Find coverage in `portfolio-coverage` for offline runs and `portfolio-validation` for production. Static Lighthouse reports are in `portfolio-lighthouse`.
 
-The two Playwright jobs each allow two workers and install only their assigned engines. In the compatibility job, [Playwright](../../playwright.config.ts) caps Firefox and WebKit at one worker each. This prevents concurrent WebKit scenes from competing during the real-time First Light tests. Chromium can still use both workers. Local runs keep their usual concurrency unless the compatibility group is selected. To inspect the split, run `npm run test:e2e -- --list --project chromium` and `npm run test:e2e -- --list --project firefox webkit`. The smaller compatibility suite includes expensive WebKit input tests and needs more Linux packages. Compare elapsed time including setup when rebalancing. Every matrix job must succeed. Required verification compares project-specific IDs and titles against unfiltered discovery and rejects missing, duplicate, misassigned, retried or failed results. Download `playwright-results` for individual durations in milliseconds, statuses and assignments. Failed runs retain separate logs, traces and screenshots.
+Each browser group runs on two runners. The [first part](../../scripts/ci/playwright-files.txt) lists whole spec files. The second part runs the exact complement, including new files. Both Chromium runners allow two workers. Each compatibility runner uses the [one-worker limit per engine](../../playwright.config.ts) to protect WebKit’s real-time First Light checks. Local runs keep their usual concurrency unless the compatibility group is selected.
+
+To reproduce the assignment, set `PORTFOLIO_BROWSER_GROUP=compatibility` and run `npm run test:e2e -- --workers=2 --forbid-only --project firefox webkit --test-list scripts/ci/playwright-files.txt`. Use `--test-list-invert` for part two, or group `chromium` and `--project chromium` for Chromium. Append `--list` to inspect membership without launching a browser. The hosted reporter also requires `PORTFOLIO_BROWSER_PART` set to `1` or `2`. Unset both variables for unfiltered discovery.
+
+All four reports must match unfiltered discovery exactly once by project, native ID, file and title path. Required verification rejects duplicates, retries, failures and wrong assignments. It also requires the Lighthouse audit and report, both security results and the expected link job for the event. Failed shards retain traces and screenshots. Inspect them with `npx --no-install playwright show-trace path/to/trace.zip`.
+
+When rebalancing, download `playwright-results` from several comparable successful runs. Sum duration by project and file, allow for two Chromium workers in file order, and check Firefox and WebKit separately. Compare the longest runner including setup against the extra runner seconds. The initial split uses [#108](https://github.com/Yoruxyv/yoruxyv-portfolio-web/actions/runs/52336095462), [#110](https://github.com/Yoruxyv/yoruxyv-portfolio-web/actions/runs/52434673136) and [its production run](https://github.com/Yoruxyv/yoruxyv-portfolio-web/actions/runs/52437578685). Retain the complete inventory check when changing the list.
+
+The visual container uses the Linux runner’s npm cache path. The key follows the lockfile, and every consumer still installs with `npm ci`. Keep credentials, live snapshots, browser executables and release outputs out of dependency caches.
 
 On the hosted Ubuntu 24.04 runner, the Playwright setup step temporarily isolates the dedicated Microsoft Noble APT source. Ubuntu's signed repositories provide the Chromium, Firefox, and WebKit dependency set. The step restores the source after the dependency attempt, then downloads the pinned browsers. The isolation applies only to the exact Microsoft feed, and APT errors still fail the job.
 
@@ -188,7 +206,8 @@ If the active deployment needs rollback, set `VERCEL_PUBLISH_ENABLED=false` and 
 
 ```mermaid
 flowchart TD
-  Site[Static site and discovery] --> Browser[Chromium and compatibility reports]
+  Scope[Base selector or full event] -->|Full| Site[Static site and checked archive]
+  Site --> Browser[Chromium x2 and compatibility x2]
   Site --> LH[Lighthouse]
   Browser --> Required[Required verification]
   LH --> Required
@@ -197,14 +216,18 @@ flowchart TD
   Required --> Gate[PR quality gate]
   Live[Eligible live synchronization] --> Gate
   Visual[Visual regression] --> Gate
-  Required --> Links[External links]
-  Focused[Focused PR checks] --> Gate
-  FocusedSecurity[Focused PR security] --> Gate
-  Links --> Gate
+  Site -->|Full PR| Links[Authored and rendered links]
+  Links --> Required
+  Scope -->|Focused PR| Focused[Focused PR checks]
+  Scope -->|Focused PR| FocusedSecurity[Focused PR security]
+  Scope -->|Focused PR| Authored[Authored links]
+  Focused --> Gate
+  FocusedSecurity --> Gate
+  Authored --> Gate
   Required -->|Eligible production run| Stage[Verify release archive and stage]
   Stage -->|Promotion enabled and checks pass| Verify[Promote and verify production alias]
 ```
 
-Read [quality.yml](../../.github/workflows/quality.yml) for event conditions and title checks, [verify.yml](../../.github/workflows/verify.yml) for the shared build and browser matrix and [security.yml](../../.github/workflows/security.yml) for workflow validation, secret scanning and CodeQL. Focused PRs run external links alongside the focused checks. Full PRs wait for the verification build before checking links. On a report mismatch compare the discovery revision, project, native test ID and full title path before rerunning. A second attempt cannot repair missing evidence in the first report.
+Read [quality.yml](../../.github/workflows/quality.yml) for event conditions and title checks, [verify.yml](../../.github/workflows/verify.yml) for the shared build and browser matrix and [security.yml](../../.github/workflows/security.yml) for workflow validation, secret scanning and CodeQL. Focused PRs scan authored URLs alongside the focused checks. Full PRs start the link audit alongside the browser matrix as soon as the site job ends. A missing or invalid inventory still allows authored diagnostics, but fails the full PR. Check the inventory revision, mode, nonempty URLs, three pages and three sharing cards. On a browser report mismatch compare the discovery revision, project, native test ID and full title path before rerunning. A second attempt cannot repair missing evidence in the first report.
 
 For deployment failures distinguish [archive preparation](../../scripts/release/vercel-release.ts) from [staging and promotion](../../scripts/release/vercel-publish.ts). Preserve deployment and rollback identities and follow [recovery](#recovery). A PR release artifact is verification evidence. Only the separately conditioned production job can promote through this workflow.

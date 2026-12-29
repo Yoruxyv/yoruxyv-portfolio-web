@@ -35,6 +35,14 @@ it.each([
   'src/pages/index.astro',
   'src/feature.ts',
   'src/content/profile.json',
+  'src/i18n/locales.ts',
+  'src/styles/hero.css',
+  'tests/e2e/sky/village/activation.spec.ts',
+  'scripts/ci/playwright-files.txt',
+  'scripts/performance/live-budget.ts',
+  'playwright.config.ts',
+  '.github/workflows/verify.yml',
+  '.github/workflows/security.yml',
   'public/media/image.jpg',
   'package.json',
   'package-lock.json',
@@ -179,5 +187,8 @@ it('requires the selected jobs and rejects any other result combination', () => 
     '*) echo "::error::Unexpected verification results for $CHECKS"; exit 1',
   );
   expect(script).toContain('test "$LINKS" = success');
+  expect(script).toContain('test "$LINKS" = skipped');
+  expect(script).toContain('test "$REQUIRED" = success');
+  expect(script).toContain('test "$SCANS" = success');
   expect(script).toContain('Use a Conventional Commit pull request title.');
 });

@@ -206,6 +206,8 @@ jobs:
       PORTFOLIO_BASE: /${{ github.event.repository.name }}/
       PORTFOLIO_REQUIRE_LIVE: '0'
       PORTFOLIO_VISUAL_CONTENT: '1'
+      # Match setup-node's Linux host cache version, which includes the npm path.
+      NPM_CONFIG_CACHE: /home/runner/.npm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -235,11 +237,11 @@ jobs:
           retention-days: 14
 
   external-links:
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    needs: [scope, verification]
+    if: github.event_name == 'pull_request' && needs.scope.outputs.checks != 'full'
+    needs: scope
     uses: ./.github/workflows/links.yml
     with:
-      authored_only: ${{ needs.scope.outputs.checks != 'full' }}
+      authored_only: true
     permissions:
       contents: read
       actions: read
@@ -264,8 +266,10 @@ jobs:
       CHECKS: ${{ needs.scope.outputs.checks }}
       FOCUSED: ${{ needs.focused.result }}
       SECURITY: ${{ needs.focused-security.result }}
+      SCANS: ${{ needs.focused-security.outputs.verified }}
       LINKS: ${{ needs.external-links.result }}
       VERIFICATION: ${{ needs.verification.result }}
+      REQUIRED: ${{ needs.verification.outputs.verified }}
       VISUAL: ${{ needs.visual.result }}
       LIVE_SYNC: ${{ needs.live-sync.result }}
       REQUIRE_LIVE: >-
@@ -281,9 +285,14 @@ jobs:
         run: |
           test "$SELECTED" = success
           case "$CHECKS:$VERIFICATION:$VISUAL:$FOCUSED:$SECURITY" in
-            full:success:success:skipped:skipped) ;;
+            full:success:success:skipped:skipped)
+              test "$REQUIRED" = success
+              test "$LINKS" = skipped
+              ;;
             docs:skipped:skipped:success:success|links:skipped:skipped:success:success|release:skipped:skipped:success:success)
               test "$GITHUB_EVENT_NAME" = pull_request
+              test "$SCANS" = success
+              test "$LINKS" = success
               ;;
             *) echo "::error::Unexpected verification results for $CHECKS"; exit 1 ;;
           esac
@@ -295,7 +304,6 @@ jobs:
               ;;
           esac
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            test "$LINKS" = success
             pattern='^(feat|fix|refactor|chore|docs|test|ci|build|perf|style|revert)(\([a-z0-9][a-z0-9/-]*\))?!?: [^[:space:]].*$'
             if ! [[ "$PR_TITLE" =~ $pattern ]]; then
               echo "::error::Use a Conventional Commit pull request title."
@@ -307,7 +315,8 @@ jobs:
     name: Stage and publish verified Vercel release
     needs: verification
     if: >-
-      needs.verification.result == 'success' && github.ref_name == github.event.repository.default_branch &&
+      needs.verification.result == 'success' && needs.verification.outputs.verified == 'success' &&
+      github.ref_name == github.event.repository.default_branch &&
       ((github.event_name == 'workflow_dispatch' && inputs.release == 'stage') ||
       (vars.VERCEL_PUBLISH_ENABLED == 'true' && (github.event_name == 'push' || github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && inputs.release == 'publish'))))
