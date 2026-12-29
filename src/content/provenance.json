@@ -65,35 +65,45 @@
   "project_screenshots": [
     {
       "name": "tachyron",
-      "file": "tachyron.png",
+      "file": "tachyron.webp",
       "source_url": "https://github.com/Yoruxyv/tachyron/blob/main/docs/images/performance-overview.png",
       "source_repository": "Yoruxyv/tachyron",
       "source_path": "docs/images/performance-overview.png",
       "source_git_blob_sha": "9e16540739efccc2532482a40585eb3318620697",
-      "sha256": "1041329d94c687afb773dcf075b246ee7883100a4b1c645e86ac8c85aed36a1a",
-      "format": "PNG",
+      "sha256": "eae8287ed9c066a3eb295903d5b998b236d479977a424f73a1ba2569552e1847",
+      "format": "WEBP",
       "mode": "RGB",
       "width": 1440,
       "height": 640,
-      "bytes": 98099,
-      "unchanged_source_bytes": true,
-      "rights": "Rights remain with the upstream source."
+      "bytes": 89142,
+      "unchanged_source_bytes": false,
+      "rights": "Rights remain with the upstream source.",
+      "original": {
+        "file": "tachyron.png",
+        "bytes": 98099,
+        "sha256": "1041329d94c687afb773dcf075b246ee7883100a4b1c645e86ac8c85aed36a1a"
+      }
     },
     {
       "name": "semantix",
-      "file": "semantix.png",
+      "file": "semantix.webp",
       "source_url": "https://github.com/Yoruxyv/semantix/blob/main/docs/assets/screenshots/monitor-decision.png",
       "source_repository": "Yoruxyv/semantix",
       "source_path": "docs/assets/screenshots/monitor-decision.png",
       "source_git_blob_sha": "58496d30d6279e0245ac59a526f602a742cd718c",
-      "sha256": "403efccdeb436b15a853f9f26cb6274706c8635f338f64c148be51ea0413a42b",
-      "format": "PNG",
+      "sha256": "61ca0b228f0cfe521ca80747119d13cb9a08a469d9c22f8ea0359324c7fd0b28",
+      "format": "WEBP",
       "mode": "RGB",
       "width": 1440,
       "height": 960,
-      "bytes": 76529,
-      "unchanged_source_bytes": true,
-      "rights": "Rights remain with the upstream source."
+      "bytes": 35484,
+      "unchanged_source_bytes": false,
+      "rights": "Rights remain with the upstream source.",
+      "original": {
+        "file": "semantix.png",
+        "bytes": 76529,
+        "sha256": "403efccdeb436b15a853f9f26cb6274706c8635f338f64c148be51ea0413a42b"
+      }
     },
     {
       "name": "repoditor",

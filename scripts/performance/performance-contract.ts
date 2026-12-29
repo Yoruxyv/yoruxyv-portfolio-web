@@ -15,7 +15,10 @@ import {
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { releaseBase } from '@/seo/site';
+import { parse } from 'parse5';
+import { checkCvActions, verifyCv } from '@/profile/cv';
+import { cvPath, localizedPages, releaseBase } from '@/seo/site';
+import { nodes } from '../build/check-links';
 import { siteBase } from '../build/site-base';
 import {
   graphPath,
@@ -290,6 +293,25 @@ function validatePreparation(
     throw new Error('Invalid preparation metadata for ' + name);
 }
 
+function assignPages(
+  report: Report,
+  paths: string[],
+  fixture: boolean,
+  assign: (path: string, owner?: string, route?: string) => void,
+) {
+  for (const path of publicFiles) assign(path);
+  for (const name of ['repoditor', 'semantix', 'tachyron'])
+    assign('media/' + name + (fixture ? '.png' : '.webp'));
+  for (const pattern of pageAssets) assign(one(paths, pattern));
+  const avatar = /^profile\/[a-f0-9]{64}\.webp$/;
+  if (paths.some((path) => avatar.test(path))) assign(one(paths, avatar));
+
+  for (const route of report.routes) {
+    assign(route.file, 'page', route.file);
+    validateRoute(route);
+  }
+}
+
 function ownership(
   report: Report,
   digests: Map<string, string>,
@@ -313,16 +335,7 @@ function ownership(
       ...(route ? { route } : {}),
     });
   };
-  for (const path of publicFiles) assign(path);
-  assign(fixture ? 'media/repoditor.png' : 'media/repoditor.webp');
-  for (const pattern of pageAssets) assign(one(paths, pattern));
-  const avatar = /^profile\/[a-f0-9]{64}\.webp$/;
-  if (paths.some((path) => avatar.test(path))) assign(one(paths, avatar));
-
-  for (const route of report.routes) {
-    assign(route.file, 'page', route.file);
-    validateRoute(route);
-  }
+  assignPages(report, paths, fixture, assign);
   const textures = new Map([
     ['moonkeeper', one(paths, /^_astro\/moonkeeper\.[\w-]{8}\.webp$/)],
     ['wind', one(paths, /^_astro\/wind\.[\w-]{8}\.webp$/)],
@@ -381,6 +394,7 @@ function ownership(
       assign(scene, name, route.file);
     }
   }
+  assign(cvPath, 'cv');
   assignAudio(paths, assign);
   checkImports(report, scripts, files);
   return {
@@ -504,6 +518,8 @@ function checkSources(
     const asset = review.files.get(path);
     if (!asset || !/\.(?:css|js|html|txt)$/.test(path)) continue;
     const body = readFileSync(join(directory, path), 'utf8');
+    const home = localizedPages.find((page) => page.file === path);
+    if (home) checkCvActions(nodes(parse(body)), base, home.locale);
     checkSceneOwnership(body, path, asset.owner);
     if (path.endsWith('.js')) checkTexture(report, review, path, body, asset.owner);
     if (path.endsWith('.css')) checkCss(body, base, path, review, asset.owner);
@@ -523,9 +539,13 @@ export function inspectPerformance(
   fixture = process.env.PORTFOLIO_VISUAL_CONTENT === '1',
 ) {
   const base = siteBase(prefix);
+  const cv = verifyCv(directory);
   const built = manifest.parse(JSON.parse(readFileSync(graphPath(directory), 'utf8')));
   const report = performanceReport(directory, base);
-  const review = ownership(report, new Map(built.files), base, fixture);
+  const digests = new Map(built.files);
+  if (digests.get(cvPath) !== cv.sha256)
+    throw new Error('The build manifest must include the verified public CV.');
+  const review = ownership(report, digests, base, fixture);
   const { issues, distribution } = performanceAccounting(report, built.graph, review);
   if (issues.length) throw new Error(issues.join('\n'));
   checkSources(directory, report, review, base);
@@ -581,6 +601,7 @@ export function inspectPerformance(
   return {
     issues,
     report,
+    cv,
     activations,
     startup,
     review,

@@ -13,6 +13,7 @@ import {
 import { recordLiveBudget } from '../performance/live-budget';
 import { gzipSync } from 'node:zlib';
 import provenance from '@/content/provenance.json';
+import { cvByteLimit } from '@/profile/cv';
 import { loadProfile } from '@/profile/load';
 import {
   imageExtension,
@@ -28,6 +29,7 @@ import { verifyAvatar } from './verify-avatar';
 const sha256 = (value: Buffer) => createHash('sha256').update(value).digest('hex');
 const kib = 1024;
 const budgets = {
+  cv: cvByteLimit,
   htmlGzip: 42 * kib,
   font: 74 * kib,
   hero: 770 * kib,
@@ -89,7 +91,9 @@ const fontAssets = assets.filter((file) => file.endsWith('.woff2'));
 if (fontAssets.length !== knownFonts.length)
   throw new Error('Unexpected set of built fonts.');
 
+const inspection = inspectPerformance();
 const measured = {
+  cv: inspection.cv.bytes,
   htmlGzip: Math.max(
     ...(await Promise.all(
       localizedPages.map(({ file }) => total('dist', [file], /\.html$/, true)),
@@ -192,7 +196,6 @@ for (const font of provenance.typography) {
     throw new Error('Font license integrity failure.');
 }
 
-const inspection = inspectPerformance();
 if (process.env.PORTFOLIO_REQUIRE_LIVE === '1' && process.env.GITHUB_ACTIONS === 'true')
   inspection.issues.push(...recordLiveBudget(inspection.report));
 const { report, activations, audio, trainAudio, encounters, effects, music } =

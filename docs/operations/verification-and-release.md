@@ -101,6 +101,10 @@ Moonkeeper keeps the verified compressed WebP for the document lifetime. The [ve
 
 Run `npx --no-install tsx scripts/performance/performance-report.ts dist` to inspect the inventory with the build's `PORTFOLIO_BASE`. Run `npm run test:e2e -- performance/performance.spec.ts sky/experiences/nursery-loading.spec.ts sky/experiences/visitor.spec.ts sky/experiences/moonkeeper.spec.ts sky/experiences/wind.spec.ts sky/experiences/train.spec.ts` to check actual requests, retries and lifecycle. Expect zero unselected experience requests and zero new responses on same-document reopen. Inspect the module graph for delayed work beyond the observation window. Count paused canvases toward the 4 million mobile and 6 million desktop pixel limits. Measure offscreen surfaces and textures separately. Visible living art continues animating. Hidden and disposed scenes must stop.
 
+### Static CV
+
+The [static CV](../cv.md) must match the repository asset byte for byte. All three homepages need same-origin view and download links. The full CI build checks document structure, and the release records and verifies the computed digest. Check the stable URL for PDF content, inline viewing and cache revalidation.
+
 ### Live HTML verification
 
 Both the authenticated PR and production jobs run `npm run quality:build`. The live PR job measures each complete response again with the two pinned source and licensing links set first to the PR base and then to GitHub’s test merge revision. Both samples must fit the same 29,696-byte limit. The replacements stay in memory. Packaging, Lighthouse and reconciliation use the unchanged head build. The eventual squash commit and next GitHub observations can still differ.

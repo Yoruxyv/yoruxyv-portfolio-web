@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
-import { localizedPages, localizedUrls } from '@/seo/site';
+import { cvFile, cvPath, localizedPages, localizedUrls } from '@/seo/site';
 import { z } from 'zod';
 import {
   immutableDeploymentUrl,
@@ -32,6 +32,7 @@ import {
 const revision = 'a'.repeat(40);
 const stagingUrl = 'https://portfolio-immutable.vercel.app/';
 const stylesheet = '/_astro/Portfolio.BLxsuRJV.css';
+const cvCache = 'public, max-age=0, must-revalidate';
 const workspaces: string[] = [];
 afterEach(() => {
   vi.useRealTimers();
@@ -41,6 +42,22 @@ afterEach(() => {
 });
 
 type VerificationOptions = Parameters<typeof verifyDeployment>[0];
+
+// The first access check runs alone. The next four reads drain as one batch.
+function firstBatch(avatar: string) {
+  return ['/id/', '/', avatar, '/robots.txt', '/sitemap.xml'];
+}
+
+function allRequests(avatar: string) {
+  return [
+    ...firstBatch(avatar),
+    '/social-card-id.jpg',
+    '/social-card-zh.jpg',
+    '/social-card.jpg',
+    '/zh/',
+    '/' + cvPath,
+  ];
+}
 
 function verificationFixture(
   phase: 'staging' | 'production' = 'production',
@@ -67,10 +84,17 @@ function verificationFixture(
       url.pathname.slice(1);
     return new Response(readFileSync(join(dist, file)), {
       headers: {
-        'Content-Type': file.endsWith('.jpg') ? 'image/jpeg' : 'text/plain',
+        'Content-Type':
+          file === cvPath
+            ? 'application/pdf'
+            : file.endsWith('.jpg')
+              ? 'image/jpeg'
+              : 'text/plain',
         'Cache-Control': [avatar, stylesheet].includes(url.pathname)
           ? 'immutable'
-          : 'must-revalidate',
+          : file === cvPath
+            ? cvCache
+            : 'must-revalidate',
         'X-Robots-Tag': 'noindex',
       },
     });
@@ -92,6 +116,7 @@ function verificationFixture(
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   return {
     avatar,
+    dist,
     confirmAlias,
     confirmIdentity,
     save,
@@ -109,7 +134,11 @@ it('accepts whole Cache-Control flags with mixed case, spaces and horizontal tab
   ]) {
     await verification((url) => {
       const response = respond(url);
-      const flag = response.headers.get('cache-control')?.toUpperCase();
+      const flag = response.headers
+        .get('cache-control')
+        ?.split(', ')
+        .at(-1)
+        ?.toUpperCase();
       response.headers.set(
         'cache-control',
         `public, ext="one,two",${before}${flag}${after}, max-age=0`,
@@ -169,8 +198,10 @@ it('a concurrent integrity failure prevents retry of an immutable 404', async ()
   const request = vi.fn(async (url: URL) => {
     if (url.pathname === avatar) return new Response(null, { status: 404 });
     if (url.pathname === '/robots.txt') {
-      await Promise.resolve();
-      return new Response('robots.bad', { headers: respond(url).headers });
+      const response = respond(url);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      bytes[0] = 0;
+      return new Response(bytes, { headers: response.headers });
     }
     return respond(url);
   });
@@ -188,7 +219,7 @@ const project = 'prj_portfolio';
 
 // Synthetic pages reproduce the incident lengths. The scheduled refresh changed
 // the manifest on the same revision, while the earlier push changed the revision.
-function propagationFixture(path = '/id/', oldSize = 900, newSize = 900) {
+function propagationFixture(path = '/id/', oldSize = 1200, newSize = 1200) {
   const checks = verificationFixture('production', { [path]: newSize });
   const sourceRevision = path === '/' ? revision : 'b'.repeat(40);
   const oldPage = Buffer.from(
@@ -242,17 +273,9 @@ it.each([
     await vi.advanceTimersByTimeAsync(1);
     await done;
     expect(confirmAlias).toHaveBeenCalledTimes(3);
-    expect(request.mock.calls.slice(firstPass).map(([url]) => url.pathname)).toEqual([
-      '/id/',
-      '/',
-      `/profile/${release.avatarSha256}.webp`,
-      '/robots.txt',
-      '/sitemap.xml',
-      '/social-card-id.jpg',
-      '/social-card-zh.jpg',
-      '/social-card.jpg',
-      '/zh/',
-    ]);
+    expect(request.mock.calls.slice(firstPass).map(([url]) => url.pathname)).toEqual(
+      allRequests(`/profile/${release.avatarSha256}.webp`),
+    );
     expect(
       request.mock.calls
         .filter(([url]) => url.hostname === previousHost)
@@ -309,7 +332,11 @@ it('never accepts a persistent previous page, including on the last pass', async
 });
 
 it('rejects a cache HIT with the previous length but an unknown digest immediately', async () => {
-  const { run, oldPage, cached, request, save } = propagationFixture('/id/', 850, 900);
+  const { run, oldPage, cached, request, save } = propagationFixture(
+    '/id/',
+    1150,
+    1200,
+  );
   const corrupt = Buffer.from(oldPage);
   corrupt[0] = 0;
   request.mockResolvedValueOnce(cached(corrupt));
@@ -356,7 +383,10 @@ it('prioritizes a simultaneous corrupt file over a cached page and a 404', async
     if (url.pathname === '/') return Promise.resolve(cached());
     if (url.pathname === avatar)
       return Promise.resolve(new Response(null, { status: 404 }));
-    if (url.pathname === '/robots.txt') return Promise.resolve(cached());
+    if (url.pathname === '/robots.txt')
+      return Promise.resolve(
+        new Response('corrupt', { headers: respond(url).headers }),
+      );
     return Promise.resolve(respond(url));
   });
   await expect(run()).rejects.toThrow('Deployed size differs for /robots.txt');
@@ -498,20 +528,8 @@ it('recovers from an asset 404 with a fresh, complete apex pass', async () => {
 
   expect(confirmAlias).toHaveBeenCalledTimes(3);
   expect(request.mock.calls.map(([url]) => url.pathname)).toEqual([
-    '/id/',
-    '/',
-    avatar,
-    '/robots.txt',
-    '/sitemap.xml',
-    '/id/',
-    '/',
-    avatar,
-    '/robots.txt',
-    '/sitemap.xml',
-    '/social-card-id.jpg',
-    '/social-card-zh.jpg',
-    '/social-card.jpg',
-    '/zh/',
+    ...firstBatch(avatar),
+    ...allRequests(avatar),
   ]);
   expect(save.mock.lastCall).toEqual([
     'production-verified',
@@ -604,13 +622,7 @@ it('aborts an in-flight alias check at the overall deadline', async () => {
   await failure;
 
   expect(confirmAlias).toHaveBeenCalledTimes(2);
-  expect(request.mock.calls.map(([url]) => url.pathname)).toEqual([
-    '/id/',
-    '/',
-    avatar,
-    '/robots.txt',
-    '/sitemap.xml',
-  ]);
+  expect(request.mock.calls.map(([url]) => url.pathname)).toEqual(firstBatch(avatar));
   expect(save.mock.lastCall?.[0]).toBe('production-verification-failed');
   expect(save.mock.lastCall?.[1]).toMatchObject({
     attempts: 2,
@@ -637,13 +649,7 @@ it('stops before repeating any asset requests after alias drift', async () => {
   const failure = expect(verification(request)).rejects.toThrow('Alias changed.');
   await vi.advanceTimersByTimeAsync(2_000);
   await failure;
-  expect(request.mock.calls.map(([url]) => url.pathname)).toEqual([
-    '/id/',
-    '/',
-    avatar,
-    '/robots.txt',
-    '/sitemap.xml',
-  ]);
+  expect(request.mock.calls.map(([url]) => url.pathname)).toEqual(firstBatch(avatar));
   expect(save.mock.lastCall?.[0]).toBe('production-verification-failed');
   expect(save.mock.lastCall?.[1].failures.at(-1)).toMatchObject({
     attempt: 2,
@@ -678,7 +684,7 @@ it.each([
 
 it('recovers a staging stylesheet 404 on the same immutable URL and verifies every file', async () => {
   vi.useFakeTimers({ now: 0 });
-  const { confirmAlias, confirmIdentity, save, respond, verification } =
+  const { avatar, confirmAlias, confirmIdentity, save, respond, verification } =
     verificationFixture('staging');
   const request = vi.fn((url: URL, init: RequestInit) => {
     expect(url.origin).toBe(new URL(stagingUrl).origin);
@@ -706,15 +712,7 @@ it('recovers a staging stylesheet 404 on the same immutable URL and verifies eve
   expect(request.mock.calls.map(([url]) => url.pathname)).toEqual([
     stylesheet,
     stylesheet,
-    '/id/',
-    '/',
-    expect.stringMatching(/^\/profile\//),
-    '/robots.txt',
-    '/sitemap.xml',
-    '/social-card-id.jpg',
-    '/social-card-zh.jpg',
-    '/social-card.jpg',
-    '/zh/',
+    ...allRequests(avatar),
   ]);
   expect(save.mock.lastCall).toEqual([
     'staging-verified',
@@ -843,25 +841,38 @@ it.each([
   expect(save.mock.lastCall?.[1].attempts).toBe(1);
 });
 
+const viewCv = `<a href="/${cvPath}" target="_blank" rel="noopener noreferrer">View</a>`;
+const downloadCv = `<a href="/${cvPath}" download="${cvFile}">Download</a>`;
+
 function fixture(sizes: Record<string, number> = {}) {
   const workspace = mkdtempSync(join(tmpdir(), 'portfolio-vercel-'));
   workspaces.push(workspace);
   const dist = join(workspace, 'dist');
   mkdirSync(join(dist, 'profile'), { recursive: true });
   const repo = 'https://github.com/Yoruxyv/yoruxyv-portfolio-web';
-  const pages = localizedUrls(new URL(productionUrl));
-  const alternates = [...pages, { locale: 'x-default', url: productionUrl }]
-    .map(
-      ({ locale, url }) => `<link rel="alternate" hreflang="${locale}" href="${url}">`,
-    )
-    .join('');
+  const routes = localizedUrls(new URL(productionUrl));
+  const pages = routes.map((page) => ({
+    ...page,
+    alternates: [...routes, { locale: 'x-default', url: productionUrl }],
+  }));
+  const pdf = Buffer.from('%PDF-1.7\nFixture only');
+  mkdirSync(join(dist, 'documents'));
+  writeFileSync(join(dist, cvPath), pdf);
   const pageSha256 = Object.fromEntries(
-    pages.map(({ file, locale, path, url, image }) => {
+    pages.map(({ file, locale, path, url, image, alternates: languages }) => {
+      const alternates = languages
+        .map(
+          ({ locale, url }) =>
+            `<link rel="alternate" hreflang="${locale}" href="${url}">`,
+        )
+        .join('');
+      const cv = viewCv + downloadCv;
       const source =
         `<html lang="${locale}"><link rel="canonical" href="${url}">${alternates}<meta property="og:image" content="${productionUrl}${image}?v=2">` +
-        `<a href="${repo}/tree/${revision}">Source code</a><a href="${repo}/blob/${revision}/docs/licensing.md">License &amp; attribution</a>`;
+        `<a href="${repo}/tree/${revision}">Source code</a><a href="${repo}/blob/${revision}/docs/licensing.md">License &amp; attribution</a>` +
+        cv;
       const html = Buffer.from(source.padEnd(sizes['/' + path] ?? source.length));
-      if (path) mkdirSync(join(dist, path));
+      if (path) mkdirSync(join(dist, path), { recursive: true });
       writeFileSync(join(dist, file), html);
       writeFileSync(join(dist, image), image);
       return [file, sha256(html)];
@@ -872,7 +883,12 @@ function fixture(sizes: Record<string, number> = {}) {
   writeFileSync(join(dist, 'robots.txt'), 'robots.txt');
   writeFileSync(
     join(dist, 'sitemap.xml'),
-    pages.map(({ url }) => `<loc>${url}</loc>`).join(''),
+    pages
+      .map(
+        ({ url, alternates }) =>
+          `<url><loc>${url}</loc>${alternates.map(({ locale, url }) => `<xhtml:link rel="alternate" hreflang="${locale}" href="${url}"/>`).join('')}</url>`,
+      )
+      .join(''),
   );
   writeFileSync(join(dist, 'profile', avatarSha256 + '.webp'), avatar);
   const observedAt = new Date().toISOString();
@@ -885,10 +901,188 @@ function fixture(sizes: Record<string, number> = {}) {
       profileObservedAt: observedAt,
       activityObservedAt: observedAt,
       avatarSha256,
+      cvSha256: sha256(pdf),
       pageSha256,
     },
   };
 }
+
+it('routes all localized HTML through revalidation and leaves fingerprints immutable', () => {
+  const { dist, directory, evidence } = fixture();
+  packageRelease(dist, directory, revision, evidence);
+  const { routes } = z
+    .object({
+      routes: z.array(
+        z.object({
+          src: z.string().optional(),
+          dest: z.string().optional(),
+          headers: z.record(z.string(), z.string()).optional(),
+        }),
+      ),
+    })
+    .parse(
+      JSON.parse(readFileSync(join(directory, vercelOutput, 'config.json'), 'utf8')),
+    );
+  const matching = (path: string) =>
+    routes.filter((rule) => rule.src && new RegExp(rule.src).test('/' + path));
+  const cache = (path: string) =>
+    matching(path).flatMap(({ headers }) => headers?.['Cache-Control'] ?? []);
+  for (const { file, path } of localizedPages) {
+    expect(matching(path).flatMap(({ dest }) => dest ?? [])).toEqual(['/' + file]);
+    for (const key of [file, path])
+      expect(cache(key)).toEqual(['public, max-age=0, must-revalidate']);
+  }
+  expect(cache(cvPath)).toEqual(['public, max-age=0, must-revalidate']);
+  expect(cache('indexXhtml')).toEqual([]);
+  expect(cache(stylesheet.slice(1))).toEqual(['public, max-age=31536000, immutable']);
+});
+
+it('rejects missing build evidence even when the PDF is also absent', () => {
+  const { dist, directory, second, evidence } = fixture();
+  const missing = { ...evidence, cvSha256: undefined };
+  expect(() => packageRelease(dist, directory, revision, missing)).toThrow(
+    'CV verified by the live build',
+  );
+  rmSync(join(dist, cvPath));
+  expect(() => packageRelease(dist, second, revision, missing)).toThrow(
+    'CV verified by the live build',
+  );
+});
+
+it('rejects substituted or missing CV bytes after live verification', () => {
+  const { dist, directory, second, evidence } = fixture();
+  writeFileSync(join(dist, cvPath), '%PDF-1.7\nChanged');
+  expect(() => packageRelease(dist, directory, revision, evidence)).toThrow(
+    'CV verified by the live build',
+  );
+  rmSync(join(dist, cvPath));
+  expect(() => packageRelease(dist, second, revision, evidence)).toThrow(
+    'CV verified by the live build',
+  );
+});
+
+it('rejects an editable source in the release', () => {
+  const { dist, directory, evidence } = fixture();
+  writeFileSync(join(dist, 'draft.DOCX'), 'synthetic fixture');
+  expect(() => packageRelease(dist, directory, revision, evidence)).toThrow(
+    'CV verified by the live build',
+  );
+});
+
+it('rejects extra PDF files and invalid headers even with matching evidence', () => {
+  const { dist, directory, second, evidence } = fixture();
+  writeFileSync(join(dist, 'unreviewed.PDF'), '%PDF-1.7\nDraft');
+  expect(() => packageRelease(dist, directory, revision, evidence)).toThrow(
+    'CV verified by the live build',
+  );
+  rmSync(join(dist, 'unreviewed.PDF'));
+  const invalid = Buffer.from('Unexpected file');
+  writeFileSync(join(dist, cvPath), invalid);
+  expect(() =>
+    packageRelease(dist, second, revision, { ...evidence, cvSha256: sha256(invalid) }),
+  ).toThrow('Invalid CV PDF header');
+});
+
+it('rechecks the exact PDF in the packaged release before publishing', () => {
+  const { dist, directory, evidence } = fixture();
+  packageRelease(dist, directory, revision, evidence);
+  writeFileSync(join(directory, vercelOutput, 'static', cvPath), '%PDF-1.7\nStale');
+  expect(() => verifyRelease(directory, revision)).toThrow(
+    'CV verified by the live build',
+  );
+});
+
+it.each(localizedPages)(
+  'requires safe native view and download links to the same PDF in $file',
+  ({ file }) => {
+    const { dist, directory, evidence } = fixture();
+    const page = join(dist, file);
+    const html = readFileSync(page, 'utf8');
+    for (const [i, replacement] of [
+      viewCv,
+      downloadCv,
+      viewCv + viewCv,
+      viewCv + downloadCv + downloadCv,
+      viewCv.replace('noopener', 'opener') + downloadCv,
+      viewCv.replace('noreferrer', '') + downloadCv,
+      viewCv.replace('_blank', '_self') + downloadCv,
+      viewCv.replace(cvPath, 'other.pdf') + downloadCv,
+      viewCv + downloadCv.replace(cvPath, 'other.pdf'),
+      viewCv + downloadCv.replace('download=', 'data-download='),
+      viewCv + downloadCv.replace(`download="${cvFile}"`, 'download="other.pdf"'),
+    ].entries()) {
+      const changed = Buffer.from(html.replace(viewCv + downloadCv, replacement));
+      writeFileSync(page, changed);
+      evidence.pageSha256[file] = sha256(changed);
+      expect(() =>
+        packageRelease(dist, `${directory}-${i}`, revision, evidence),
+      ).toThrow('native CV view and download links');
+    }
+  },
+);
+
+it('rejects a CV inventory mismatch before accessing the deployment', async () => {
+  const { release } = verificationFixture();
+  const request = vi.fn<NonNullable<VerificationOptions['request']>>();
+  await expect(
+    smokeDeployment(
+      productionUrl,
+      { ...release, cvSha256: 'b'.repeat(64) },
+      undefined,
+      request,
+    ),
+  ).rejects.toThrow('CV verified by the live build');
+  expect(request).not.toHaveBeenCalled();
+});
+
+it.each(['production', 'staging'] as const)(
+  'verifies CV bytes, headers and revalidation on %s',
+  async (phase) => {
+    const { release, dist, respond } = verificationFixture(phase);
+    expect(release.cvSha256).toBe(sha256(readFileSync(join(dist, cvPath))));
+    const origin = phase === 'production' ? productionUrl : stagingUrl;
+    const mock = (contentType: string, cache: string, disposition?: string) =>
+      smokeDeployment(origin, release, undefined, (url) => {
+        const response = respond(url);
+        if (url.pathname === '/' + cvPath) {
+          response.headers.set('content-type', contentType);
+          response.headers.set('cache-control', cache);
+          if (disposition) response.headers.set('content-disposition', disposition);
+        }
+        return Promise.resolve(response);
+      });
+    await mock('application/pdf', cvCache);
+    await mock('application/pdf', cvCache, 'inline');
+    await mock('application/pdf', 'MAX-AGE=0, must-revalidate, ext="x,immutable,y"');
+    for (const invalid of [
+      'must-revalidate',
+      'max-age=31536000, must-revalidate',
+      'must-revalidate, ext="x,max-age=0,y"',
+      cvCache + ', immutable',
+      cvCache + ', MAX-AGE=86400',
+      cvCache + ', s-maxage=300',
+    ]) {
+      await expect(mock('application/pdf', invalid), invalid).rejects.toThrow(
+        'must revalidate on every reuse',
+      );
+    }
+    await expect(mock('application/pdf', cvCache, 'attachment')).rejects.toThrow(
+      'inline viewing',
+    );
+    await expect(mock('text/plain', cvCache)).rejects.toThrow('application/pdf');
+    await expect(mock('application/pdf', 'immutable')).rejects.toThrow(
+      'must revalidate',
+    );
+    writeFileSync(join(dist, cvPath), '%PDF-1.7\nFixture copy');
+    await expect(mock('application/pdf', cvCache)).rejects.toThrow(
+      'Deployed bytes differ',
+    );
+    writeFileSync(join(dist, cvPath), 'changed');
+    await expect(mock('application/pdf', cvCache)).rejects.toThrow(
+      'Deployed size differs',
+    );
+  },
+);
 
 it('rejects unexpected source paths before creating the release directory', () => {
   const { dist, directory, evidence } = fixture();
@@ -975,10 +1169,17 @@ it('confines the protection bypass to immutable deployment requests and detects 
     return Promise.resolve(
       new Response(readFileSync(join(dist, path)), {
         headers: {
-          'Content-Type': path.endsWith('.jpg') ? 'image/jpeg' : 'text/plain',
+          'Content-Type':
+            path === cvPath
+              ? 'application/pdf'
+              : path.endsWith('.jpg')
+                ? 'image/jpeg'
+                : 'text/plain',
           'Cache-Control': path.startsWith('profile/')
             ? 'immutable'
-            : 'must-revalidate',
+            : path === cvPath
+              ? cvCache
+              : 'must-revalidate',
           'X-Robots-Tag': 'noindex',
         },
       }),

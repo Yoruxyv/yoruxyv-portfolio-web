@@ -32,13 +32,24 @@ for (const { id, card } of projectContent.projects.filter(
       card.tech.map((name) => approvedBrandMarks.get(name)?.label ?? name),
     );
     await row.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() =>
+        row
+          .locator('img')
+          .evaluateAll((icons) =>
+            icons.every(
+              (icon) => icon instanceof HTMLImageElement && icon.naturalWidth > 0,
+            ),
+          ),
+      )
+      .toBe(true);
     const approvedRow = card.tech.every((label) => approvedTechnologies.has(label));
 
     for (const width of [1440, 393, 320]) {
       await page.setViewportSize({ width, height: 900 });
       const marks = await labels.evaluateAll((elements) =>
         elements.map((label) => {
-          const icon = label.querySelector('svg, .project-tech-brand-mark');
+          const icon = label.querySelector('img, .project-tech-brand-mark');
           const bounds = icon?.getBoundingClientRect();
           const style = getComputedStyle(label);
           return {
@@ -49,7 +60,7 @@ for (const { id, card } of projectContent.projects.filter(
             icon: icon && {
               width: bounds?.width,
               height: bounds?.height,
-              fill: getComputedStyle(icon).fill,
+              file: icon instanceof HTMLImageElement ? icon.src : undefined,
               ariaHidden: icon.getAttribute('aria-hidden'),
               brandImage: getComputedStyle(icon).backgroundImage,
               margin: getComputedStyle(icon).margin,
@@ -73,7 +84,8 @@ for (const { id, card } of projectContent.projects.filter(
               brandImage: expect.stringMatching(/^url\("data:image\/svg\+xml,%3C/),
               margin: '13px',
             }
-          : { fill: mark.color };
+          : { file: expect.stringContaining('/media/technologies.svg#') };
+        expect(mark.color).toBe('rgb(176, 189, 220)');
         expect(mark.icon).toMatchObject({
           width: 13,
           height: 13,

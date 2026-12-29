@@ -32,6 +32,9 @@ export function releaseBase() {
   return process.env.PORTFOLIO_BASE ?? canonicalHome().pathname;
 }
 
+export const cvPath = 'documents/Hans-Valerie-CV.pdf';
+export const cvFile = cvPath.slice(cvPath.lastIndexOf('/') + 1);
+
 export const socialImage = {
   file: 'social-card.jpg',
   version: '2',

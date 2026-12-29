@@ -13,6 +13,7 @@ const engineLimit =
 const compatibilitySpecs = [
   '**/sky/village/entrance.spec.ts',
   '**/portfolio/compatibility.spec.ts',
+  '**/portfolio/cv.spec.ts',
   '**/sky/experiences/nursery-loading.spec.ts',
   '**/sky/experiences/portrait.spec.ts',
   '**/sky/experiences/visitor.spec.ts',

@@ -12,3 +12,7 @@ src/profile/live.json.*.tmp
 src/activity/live.json
 src/activity/live.json.*.tmp
 .lycheecache
+# Only the reviewed static CV belongs in public/documents. Keep editable sources private.
+*.[dD][oO][cC][xX]
+*.[pP][dD][fF]
+!/public/documents/Hans-Valerie-CV.pdf

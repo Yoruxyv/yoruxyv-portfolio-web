@@ -17,7 +17,14 @@ import { repositoryUrl } from '@/contributions/model';
 import { projectSelections } from '@/projects/definition';
 import { profile } from '@/profile/editorial';
 import { githubProfileUrl } from '@/profile/identity';
-import { canonicalHome, localizedPages, localizedUrls } from '@/seo/site';
+import { resolveTechnologyIcon } from '@/projects/technology-icon';
+import {
+  cvFile,
+  cvPath,
+  canonicalHome,
+  localizedPages,
+  localizedUrls,
+} from '@/seo/site';
 import { translate } from '@/i18n/index';
 import {
   approvedBrandMarks,
@@ -246,6 +253,41 @@ it.each(localizedPages)(
       expect(dates.map((el) => attr(el, 'datetime'))).toEqual(
         repo.pulls.map((pull) => new Date(pull.mergedAt).toISOString().slice(0, 10)),
       );
+    }
+  },
+);
+
+it.each([
+  { mode: 'release', base: releaseBase },
+  { mode: 'production', base: previewBase },
+])(
+  'ships the unchanged public CV with two native links and no preload in $mode',
+  async ({ mode, base }) => {
+    const original = await readFile(join('public', cvPath));
+    const published = await readFile(join(output, mode, cvPath));
+    // Compare bytes without exposing the document in assertion output.
+    expect(published.equals(original)).toBe(true);
+    const url = base + cvPath;
+    for (const { file, locale } of localizedPages) {
+      const elements = nodes(parse(await readOutput(mode, file)));
+      const cv = elements.find((n) => attr(n, 'id') === 'cv');
+      if (!cv) throw new Error('Missing CV links in ' + file);
+      const actions = nodes(cv).filter((n) => n.tagName === 'a');
+      expect(actions.map((n) => attr(n, 'href'))).toEqual([url, url]);
+      expect(actions.map((n) => attr(n, 'target'))).toEqual(['_blank', undefined]);
+      expect(actions.map((n) => attr(n, 'rel'))).toEqual([
+        'noopener noreferrer',
+        undefined,
+      ]);
+      expect(actions.map((n) => attr(n, 'download'))).toEqual([undefined, cvFile]);
+      expect(actions.map((n) => attr(n, 'aria-label'))).toEqual([
+        translate(locale, 'experience.viewCvLabel'),
+        translate(locale, 'experience.downloadCvLabel'),
+      ]);
+      const references = elements.filter((n) =>
+        ['href', 'src', 'data'].some((key) => attr(n, key) === url),
+      );
+      expect(references.map((n) => n.tagName)).toEqual(['a', 'a']);
     }
   },
 );
@@ -542,32 +584,55 @@ function expectTechnologyLabels(page: string, id: string, names: string[]) {
       ).toBe(brand.sha256);
       continue;
     }
-    const icon = nodes(label).find((element) => element.tagName === 'svg');
+    const icon = nodes(label).find((element) => element.tagName === 'img');
     if (approvedTechnologies.has(text(label))) expect(icon).toBeDefined();
     if (!icon) {
       expect(nodes(label)).toHaveLength(0);
       continue;
     }
+    const mark = resolveTechnologyIcon(text(label));
+    expect(mark).toBeDefined();
+    expect(attr(icon, 'src')).toContain(
+      '/media/technologies.svg#' + String(mark?.slug),
+    );
     expect(
       Object.fromEntries(icon.attrs.map(({ name, value }) => [name, value])),
     ).toMatchObject({
-      viewBox: '0 0 24 24',
       width: '13',
       height: '13',
-      fill: 'currentColor',
+      alt: '',
+      loading: 'lazy',
+      fetchpriority: 'low',
       'aria-hidden': 'true',
     });
-    expect(nodes(label).map(({ tagName }) => tagName)).toEqual(['svg', 'path']);
+    expect(nodes(label).map(({ tagName }) => tagName)).toEqual(['i', 'img']);
   }
   return labels;
 }
 
 it.each(projectSelections.highlighted)(
-  'ships readable labels and decorative inline technology icons for $name',
+  'ships readable labels and decorative technology icons for $name',
   async ({ id, card }) => {
     expectTechnologyLabels(await readOutput('release', 'index.html'), id, card.tech);
   },
 );
+
+it('serves exact approved monochrome paths once, with no embedded brand marks', async () => {
+  const sprite = await readOutput('release', 'media/technologies.svg');
+  expect(sprite).toContain('fill="#b0bddc"');
+  for (const { card } of projectSelections.highlighted) {
+    for (const name of card.tech) {
+      const icon = resolveTechnologyIcon(name);
+      if (!icon) continue;
+      if (approvedBrandMarks.has(name))
+        expect(sprite).not.toContain('id="' + icon.slug + '"');
+      else {
+        expect(sprite.split('id="' + icon.slug + '"')).toHaveLength(2);
+        expect(sprite).toContain(' d="' + icon.path + '"');
+      }
+    }
+  }
+});
 
 it('shows Google’s attribution beside the Flutter and Dart marks', async () => {
   const html = nodes(parse(await readOutput('release', 'index.html')));

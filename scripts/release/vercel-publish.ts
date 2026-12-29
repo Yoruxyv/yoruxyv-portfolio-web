@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import assert from 'node:assert/strict';
-import { localizedPages } from '#portfolio-site';
+import { cvPath, localizedPages } from '#portfolio-site';
 import { spawnSync } from 'node:child_process';
 import { renameSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -11,7 +11,9 @@ import {
   object,
   productionUrl,
   releaseDirectory,
+  revalidatedPaths,
   sha256,
+  verifiedCv,
   verifyRelease,
 } from './vercel-release.ts';
 
@@ -110,23 +112,27 @@ export function immutableDeploymentUrl(value: string) {
   return url.href;
 }
 
-// Both required directives are bare flags. A quoted extension can itself contain
-// commas or escaped quotes, so only split at commas outside a quoted value.
-function hasCacheFlag(headers: Headers, flag: 'immutable' | 'must-revalidate') {
+// A quoted extension can contain commas or escaped quotes. Only split at
+// commas outside a quoted value and trim HTTP space and horizontal tab.
+function cacheDirectives(headers: Headers) {
   const field = headers.get('cache-control') ?? '';
-  // RFC 9110 §5.6.3 permits only space and horizontal tab around a directive.
-  const required = new RegExp(`^[ \t]*${flag}[ \t]*$`, 'i');
+  const directives: string[] = [];
   let start = 0;
   let quoted = false;
   for (let i = 0; i <= field.length; i++) {
     if (quoted && field[i] === '\\') i++;
     else if (field[i] === '"') quoted = !quoted;
     else if (!quoted && (field[i] === ',' || i === field.length)) {
-      if (required.test(field.slice(start, i))) return true;
+      directives.push(
+        field
+          .slice(start, i)
+          .replace(/^[ \t]+|[ \t]+$/g, '')
+          .toLowerCase(),
+      );
       start = i + 1;
     }
   }
-  return false;
+  return directives;
 }
 
 async function verifyAssetResponse(
@@ -142,14 +148,23 @@ async function verifyAssetResponse(
     expectedNoindex,
     `The deployment returned an unexpected indexing policy for /${path}.`,
   );
-  if (
-    localizedPages.some(({ file, image }) => file === path || image === path) ||
-    ['robots.txt', 'sitemap.xml'].includes(path)
-  )
+  const cache = cacheDirectives(response.headers);
+  if (revalidatedPaths.has(path))
     assert(
-      hasCacheFlag(response.headers, 'must-revalidate'),
+      cache.includes('must-revalidate'),
       'Unversioned release files must revalidate.',
     );
+  if (path === cvPath) {
+    // must-revalidate only applies once a response becomes stale.
+    const freshness = cache.filter((d) =>
+      /^(?:max-age|s-maxage|immutable)(?:[ \t=]|$)/.test(d),
+    );
+    assert(
+      freshness.includes('max-age=0') &&
+        freshness.every((d) => d === 'max-age=0' || d === 's-maxage=0'),
+      'The CV must revalidate on every reuse.',
+    );
+  }
   const bytes = new Uint8Array(await response.arrayBuffer());
   const digest = sha256(bytes);
   if (bytes.length !== file.bytes || digest !== file.sha256) {
@@ -165,11 +180,19 @@ async function verifyAssetResponse(
       response.headers.get('content-type')?.startsWith('image/jpeg'),
       'The social card must be image/jpeg.',
     );
-  if (path.startsWith('_astro/') || path.startsWith('profile/'))
+  if (path === cvPath) {
     assert(
-      hasCacheFlag(response.headers, 'immutable'),
-      'Fingerprinted assets must be immutable.',
+      /^application\/pdf(?:\s*;|$)/i.test(response.headers.get('content-type') ?? ''),
+      'The CV must be application/pdf.',
     );
+    const disposition = response.headers.get('content-disposition');
+    assert(
+      !disposition || /^inline(?:[ \t]*;|$)/i.test(disposition),
+      'The CV response must allow inline viewing.',
+    );
+  }
+  if (path.startsWith('_astro/') || path.startsWith('profile/'))
+    assert(cache.includes('immutable'), 'Fingerprinted assets must be immutable.');
   return undefined;
 }
 
@@ -227,7 +250,7 @@ async function comparePreviousPage(
   });
   if (
     response.status !== 200 ||
-    !hasCacheFlag(response.headers, 'must-revalidate') ||
+    !cacheDirectives(response.headers).includes('must-revalidate') ||
     !/\bnoindex\b/i.test(response.headers.get('x-robots-tag') ?? '')
   ) {
     await response.body?.cancel();
@@ -307,7 +330,12 @@ export async function smokeDeployment(
   const headers = new Headers();
   if (bypass && origin !== productionUrl)
     headers.set('x-vercel-protection-bypass', bypass);
-  const assets = release.files.filter(({ path }) => path.startsWith('static/'));
+  // Keep the document out of the initial access probe and require it on every pass.
+  const cv = verifiedCv(release.files, release.cvSha256);
+  const assets = release.files.filter(
+    (file) => file.path.startsWith('static/') && file !== cv,
+  );
+  assets.push(cv);
   const verify = async (file: (typeof assets)[number]) => {
     const path = file.path.slice('static/'.length);
     const page = localizedPages.find(({ file }) => file === path);
@@ -482,7 +510,9 @@ async function api(base: string, path: string, token: string, deadline?: AbortSi
 }
 
 async function verifyDomains() {
-  for (const path of localizedPages.flatMap(({ path, image }) => [path, image])) {
+  const paths = new Set(localizedPages.flatMap(({ path, image }) => [path, image]));
+  paths.add(cvPath);
+  for (const path of paths) {
     const response = await fetch(`https://${wwwHost}/${path}`, {
       redirect: 'manual',
       signal: AbortSignal.timeout(15_000),

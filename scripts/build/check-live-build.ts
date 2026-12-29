@@ -9,9 +9,11 @@ import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import { loadActivity } from '@/activity/load';
 import { repositoryUrl, snapshotSchema, summarize } from '@/contributions/model';
 import { categoryLabel } from '@/i18n/index';
+import { checkCvActions, verifyCv } from '@/profile/cv';
 import { loadProfile } from '@/profile/load';
 import { avatarPath } from '@/profile/snapshot';
-import { localizedPages } from '@/seo/site';
+import { localizedPages, releaseBase } from '@/seo/site';
+import { siteBase } from './site-base';
 import { nodes } from './check-links';
 
 const snapshotBytes = await readFile('src/contributions/live.json');
@@ -44,12 +46,14 @@ const hasClass = (node: DefaultTreeAdapterTypes.Element, name: string) =>
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const pageSha256: Record<string, string> = {};
 
+const base = siteBase(releaseBase());
 for (const { file, locale } of localizedPages) {
   const html = await readFile(join('dist', file));
   const elements = nodes(parse(html.toString('utf8')));
   const document = elements.find((element) => element.tagName === 'html');
   assert(document);
   assert.equal(attr(document, 'lang'), locale);
+  checkCvActions(elements, base, locale);
   const avatar = elements.find((node) => hasClass(node, 'profile-photo'));
   assert(
     avatar && attr(avatar, 'src')?.endsWith('/' + avatarPath(profile.avatar.sha256)),
@@ -117,6 +121,7 @@ for (const { file, locale } of localizedPages) {
 
 console.log(
   JSON.stringify({
+    cvSha256: verifyCv().sha256,
     ...summary,
     activityCount: activity.items.length,
     contributionsObservedAt: snapshot.observedAt,

@@ -43,6 +43,10 @@ The [story catalog](../../src/content/stories.json) uses independently authored 
 
 ## Technology marks
 
+The [personal CV](../cv.md) is reserved personal material. Replace it when adapting this site.
+
+Semantix and Tachyron retain their source PNGs beside lossless WebP delivery copies. The [provenance record](../../src/content/provenance.json) preserves both file digests. Validation compares decoded pixels before serving the smaller files. The build also groups monochrome technology paths into one local SVG with a view per mark. Flutter and Dart retain their separate brand assets and notices.
+
 The build reads vector paths from Simple Icons 16.40.0, pinned with its tarball integrity in the lockfile. The package is CC0-1.0. Individual icon terms and trademarks still apply. The icons identify technologies used in the listed projects. [Locked dependencies](../../package-lock.json) · [Simple Icons licensing disclaimer](https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md)
 
 - **Python.** The mark preserves the supplied outline. The PSF FAQ permits color changes with the outline preserved and distinguishes commercial derivative use. [Python logo FAQ](https://www.python.org/psf/trademarks-faq/) · [PSF trademark policy](https://www.python.org/psf/trademarks/)
