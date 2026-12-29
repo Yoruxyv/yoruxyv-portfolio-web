@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       checks: ${{ steps.select.outputs.checks }}
+      showcase: ${{ steps.select.outputs.showcase }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -47,6 +48,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           checks=full
+          showcase=false
           # Only the base revision may grant a shorter run. Bootstrap with full CI.
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             if git cat-file -e "$BASE_SHA:scripts/ci/pr-scope.ts" 2>/dev/null; then
@@ -55,13 +57,35 @@ jobs:
             else
               echo "::notice::No base selector available. Running full verification."
             fi
+            # This extra check can only add a trial. Mixed changes, renames,
+            # new files and the first PR introducing the selector stay full.
+            if [[ "$checks" == showcase ]]; then
+              showcase=true
+            elif [[ "$checks" == full ]] && ! git diff --quiet --no-renames "$BASE_SHA...$HEAD_SHA" -- \
+              scripts/showcase/ .github/workflows/{readme-showcase,showcase-capture}.yml; then
+              showcase=true
+            fi
           fi
           case "$checks" in
-            docs|links|release|full) ;;
+            docs|links|release|showcase|full) ;;
             *) exit 1 ;;
           esac
           echo "checks=$checks" >> "$GITHUB_OUTPUT"
-          echo "Verification scope: $checks" >> "$GITHUB_STEP_SUMMARY"
+          echo "showcase=$showcase" >> "$GITHUB_OUTPUT"
+          echo "Verification scope: $checks. Require showcase capture: $showcase." >> "$GITHUB_STEP_SUMMARY"
+  showcase:
+    name: README preview
+    needs: scope
+    if: >-
+      github.event_name == 'pull_request' && needs.scope.outputs.showcase == 'true' &&
+      github.repository == 'Yoruxyv/yoruxyv-portfolio-web' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner &&
+      github.actor == github.repository_owner
+    uses: ./.github/workflows/showcase-capture.yml
+    permissions:
+      contents: read
+      actions: read
   verification:
     needs: scope
     if: needs.scope.outputs.checks == 'full'
@@ -254,6 +278,7 @@ jobs:
     needs:
       [
         scope,
+        showcase,
         verification,
         focused,
         focused-security,
@@ -265,6 +290,9 @@ jobs:
     timeout-minutes: 3
     env:
       SELECTED: ${{ needs.scope.result }}
+      REQUIRE_SHOWCASE: ${{ needs.scope.outputs.showcase }}
+      SHOWCASE: ${{ needs.showcase.result }}
+      CAPTURED: ${{ needs.showcase.outputs.verified }}
       CHECKS: ${{ needs.scope.outputs.checks }}
       FOCUSED: ${{ needs.focused.result }}
       SECURITY: ${{ needs.focused-security.result }}
@@ -291,12 +319,17 @@ jobs:
               test "$REQUIRED" = success
               test "$LINKS" = skipped
               ;;
-            docs:skipped:skipped:success:success|links:skipped:skipped:success:success|release:skipped:skipped:success:success)
+            docs:skipped:skipped:success:success|links:skipped:skipped:success:success|release:skipped:skipped:success:success|showcase:skipped:skipped:success:success)
               test "$GITHUB_EVENT_NAME" = pull_request
               test "$SCANS" = success
               test "$LINKS" = success
               ;;
             *) echo "::error::Unexpected verification results for $CHECKS"; exit 1 ;;
+          esac
+          case "$CHECKS:$REQUIRE_SHOWCASE:$SHOWCASE:$CAPTURED" in
+            showcase:true:success:success|full:true:success:success) test "$GITHUB_EVENT_NAME" = pull_request ;;
+            *:false:skipped:) test "$CHECKS" != showcase ;;
+            *) echo "::error::Unexpected showcase verification result for $CHECKS"; exit 1 ;;
           esac
           case "$REQUIRE_LIVE:$LIVE_SYNC" in
             true:success|false:skipped) ;;
