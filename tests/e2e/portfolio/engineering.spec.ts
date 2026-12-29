@@ -192,6 +192,18 @@ test.describe('Engineering journey', () => {
         await page.goto('./' + path + '#about');
         const stories = page.locator('#inside a');
         await expect(stories).toHaveCount(3);
+        // Direct navigation past the invitation must reserve its full mobile height.
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        const shelf = page.locator('#inside .story-shelf');
+        const height = () =>
+          shelf.evaluate((node) => node.getBoundingClientRect().height);
+        const offscreen = await height();
+        await stories.first().focus();
+        await expect(stories.first()).toBeInViewport();
+        await shelf
+          .locator('img')
+          .evaluate((image: HTMLImageElement) => image.decode());
+        expect(await height()).toBe(offscreen);
         for (const [index, chapter] of (
           ['painting', 'fairy', 'railway'] as const
         ).entries()) {

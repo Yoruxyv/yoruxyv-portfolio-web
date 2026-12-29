@@ -175,16 +175,18 @@ const links = chapters.map((chapter) => ({
       {t('projects.engineeringIntro')}
     </p>
   </div>
-  <div data-sky-text class="story-shelf passage reveal recent-entry">
-    <img
-      src={media(invitation.file)}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      fetchpriority="low"
-      width={invitation.width}
-      height={invitation.height}
-    />
+  <div data-sky-text class="story-shelf story-invite reveal recent-entry">
+    <picture style={`aspect-ratio:${invitation.width}/${invitation.height}`}>
+      <img
+        src={media(invitation.file)}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        fetchpriority="low"
+        width={invitation.width}
+        height={invitation.height}
+      />
+    </picture>
     <div>
       {links.map(({ href, title, short }) => (
         <a href={href} tabindex="0">

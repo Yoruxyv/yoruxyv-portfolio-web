@@ -6,74 +6,76 @@
 .project:not(:has(.project-visual img)) .project-tech img {
   display: none;
 }
-/* The section and heading inherit the activity layout. Only defer the story shelf.
-   Existing night routes measure its bounds, leaving the artwork free of sky controls. */
-.passage.story-shelf {
+/* The night sky measures this shelf even before it scrolls into view. */
+.story-invite.story-shelf {
   margin: 0;
-  content-visibility: auto;
-  contain-intrinsic-block-size: auto 245px;
-  overflow-clip-margin: 10px;
   display: grid;
   position: relative;
 }
-.passage img {
+.story-invite img {
   width: 100%;
   height: auto;
 }
-.passage a {
+.story-invite a {
   display: flex;
   align-items: center;
 }
-.passage a::before {
+.story-invite a::before {
   content: '';
   background: radial-gradient(closest-side, #ffcf7640, transparent);
   opacity: 0;
 }
-.passage a:is(:hover, :focus-visible)::before {
+.story-invite a:is(:hover, :focus-visible)::before {
   opacity: 1;
 }
-.passage a:is(:hover, :focus-visible) {
+.story-invite a:is(:hover, :focus-visible) {
   color: var(--gold-accent);
 }
-.passage a:focus-visible {
+.story-invite a:focus-visible {
   outline: 2px solid var(--gold-accent);
   outline-offset: -3px;
 }
-.passage a {
+.story-invite a {
   transition: color 0.28s;
 }
-.passage a::before {
+.story-invite a::before {
   transition: opacity 0.36s;
 }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.motion-off) .passage .recent-pr {
+  body:not(.motion-off) .story-invite .recent-pr {
     transition: translate 0.3s;
   }
-  body:not(.motion-off) .passage a:is(:hover, :focus-visible) .recent-pr {
+  body:not(.motion-off) .story-invite a:is(:hover, :focus-visible) .recent-pr {
     translate: 4px;
   }
 }
 /* Keep the activity row's exact insets, including its one-pixel edge, without painting it. */
-#inside .passage.recent-entry {
+#inside .story-invite.recent-entry {
   border-color: transparent;
   background: none;
   grid-template-columns: 100%;
   padding-inline: 0;
   gap: 0;
 }
-.passage img,
-.passage > div {
+.story-invite picture,
+.story-invite > div {
   grid-area: 1/1;
+  content-visibility: auto;
 }
-.passage img {
+/* Reserve the image ratio while its download and the links' layout are deferred.
+   A fixed placeholder here moves the sky below the invitation on phones. */
+.story-invite picture {
+  width: 100%;
+  align-self: start;
   margin-bottom: 44px;
 }
-.passage > div {
+.story-invite > div {
+  overflow-clip-margin: 10px;
   display: flex;
   align-self: stretch;
   border-radius: inherit;
 }
-.passage a {
+.story-invite a {
   flex: 1;
   position: relative;
   justify-content: center;
@@ -82,32 +84,32 @@
   padding-bottom: 10px;
   align-items: end;
 }
-.passage a::before {
+.story-invite a::before {
   position: absolute;
   inset: 0 0 42px;
 }
-.passage a small {
+.story-invite a small {
   display: none;
 }
-.passage a:focus-visible {
+.story-invite a:focus-visible {
   outline-offset: -4px;
 }
-.passage a:is(:hover, :focus-visible) span:first-child {
+.story-invite a:is(:hover, :focus-visible) span:first-child {
   text-decoration: underline;
   text-underline-offset: 0.35em;
 }
 @media (max-width: 760px) {
-  .passage a {
+  .story-invite a {
     gap: 4px;
     padding-bottom: 11px;
   }
-  .passage .recent-pr {
+  .story-invite .recent-pr {
     font-size: 13px;
   }
-  .passage a span:first-child {
+  .story-invite a span:first-child {
     display: none;
   }
-  .passage a small {
+  .story-invite a small {
     display: inline;
     font-size: 13px;
   }
