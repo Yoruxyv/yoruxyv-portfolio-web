@@ -4,12 +4,18 @@
 name: Security
 on:
   workflow_call:
+    outputs:
+      verified:
+        description: Both scans and CodeQL completed successfully
+        value: ${{ jobs.scans.outputs.checked == 'success' && jobs.codeql.outputs.checked == 'success' && 'success' || 'failure' }}
 permissions:
   contents: read
 jobs:
   scans:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      checked: ${{ steps.audit.outcome == 'success' && steps.validate.outcome == 'success' && steps.secrets.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,7 +26,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - run: npm audit --package-lock-only --audit-level=moderate
+      - id: audit
+        run: npm audit --package-lock-only --audit-level=moderate
       - name: Install release-verified scanners
         shell: bash
         run: |
@@ -47,8 +54,10 @@ jobs:
             tar -xzf "$file" "$tool"
           done
       - name: Validate workflow YAML and inline shell
+        id: validate
         run: '"$RUNNER_TEMP/actionlint" -color -shellcheck "$(command -v shellcheck)"'
       - name: Scan committed changes and checkout for secrets
+        id: secrets
         run: |
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner
           "$RUNNER_TEMP/gitleaks" dir --redact --no-banner --config .gitleaks.toml
@@ -56,6 +65,8 @@ jobs:
     name: JavaScript / TypeScript CodeQL
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      checked: ${{ steps.analyze.outcome }}
     permissions:
       actions: read
       contents: read
@@ -70,5 +81,6 @@ jobs:
           languages: javascript-typescript
           queries: security-extended
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        id: analyze
         with:
           category: /language:javascript-typescript

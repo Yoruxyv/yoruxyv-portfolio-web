@@ -13,6 +13,7 @@ import {
   checkedArtifactFiles,
   classifyLink,
   classifyReport,
+  completePrInventory,
   introducedUrls,
   normalizeUrl,
   planPrelaunchScan,
@@ -100,6 +101,29 @@ it('requires exact revision and three fresh production observations', () => {
       now,
     ),
   ).toThrow('invalid artifact filenames');
+});
+
+it('requires nonempty rendered coverage and every page and sharing card on full PRs', () => {
+  const urls = ['https://yoruxyv.dev/'];
+  const localFiles = [
+    'index.html',
+    'id/index.html',
+    'zh/index.html',
+    'social-card.jpg',
+    'social-card-id.jpg',
+    'social-card-zh.jpg',
+  ];
+  expect(completePrInventory({ urls, localFiles })).toBe(true);
+  expect(completePrInventory(undefined)).toBe(false);
+  expect(completePrInventory({ urls, localFiles: null })).toBe(false);
+  expect(completePrInventory({ urls: [], localFiles })).toBe(false);
+  for (const missing of localFiles)
+    expect(
+      completePrInventory({
+        urls,
+        localFiles: localFiles.filter((f) => f !== missing),
+      }),
+    ).toBe(false);
 });
 
 const canonical = 'https://yoruxyv.github.io/hans-portfolio-web/';
@@ -349,8 +373,8 @@ it('runs a replacement link job after any PR edit and keeps scheduled and manual
       jobs: z.object({
         'external-links': z.object({
           if: z.string(),
-          needs: z.array(z.string()),
-          with: z.object({ authored_only: z.string() }),
+          needs: z.string(),
+          with: z.object({ authored_only: z.boolean() }),
           uses: z.string(),
         }),
       }),
@@ -366,9 +390,26 @@ it('runs a replacement link job after any PR edit and keeps scheduled and manual
     "${{ github.event_name == 'pull_request' }}",
   );
   expect(quality.jobs['external-links']).toEqual({
+    if: "github.event_name == 'pull_request' && needs.scope.outputs.checks != 'full'",
+    needs: 'scope',
+    with: { authored_only: true },
+    uses: './.github/workflows/links.yml',
+  });
+  const verification = z
+    .object({
+      jobs: z.object({
+        'external-links': z.object({
+          if: z.string(),
+          needs: z.string(),
+          uses: z.string(),
+          with: z.never().optional(),
+        }),
+      }),
+    })
+    .parse(await workflow('verify'));
+  expect(verification.jobs['external-links']).toEqual({
     if: "${{ !cancelled() && github.event_name == 'pull_request' }}",
-    needs: ['scope', 'verification'],
-    with: { authored_only: "${{ needs.scope.outputs.checks != 'full' }}" },
+    needs: 'site',
     uses: './.github/workflows/links.yml',
   });
   const links = z

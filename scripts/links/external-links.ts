@@ -431,6 +431,17 @@ function loadInventory(revision: string, production: boolean, required = false) 
   }
 }
 
+/** Full PRs must account for the rendered site even when the authored diff is empty. */
+export function completePrInventory(inventory: RenderedInventory | undefined) {
+  return Boolean(
+    inventory?.urls.length &&
+    localizedPages.every(
+      ({ file, image }) =>
+        inventory.localFiles?.includes(file) && inventory.localFiles.includes(image),
+    ),
+  );
+}
+
 function collectCandidates(binary: string, directory: string, mode: Mode) {
   const revision = git('rev-parse', 'HEAD').trim();
   if (mode === 'pr') {
@@ -445,10 +456,13 @@ function collectCandidates(binary: string, directory: string, mode: Mode) {
     const after = collectSource(binary, directory, revision, paths);
     const renderingChanged = [...paths].some((path) => renderedInput.test(path));
     // A focused PR has no build. Its complete candidate set is the authored diff.
-    const inventory =
-      renderingChanged || process.env.LINK_INVENTORY
-        ? loadInventory(revision, false)
-        : undefined;
+    const required = renderingChanged || process.env.LINK_AUTHORED_ONLY !== 'true';
+    const inventory = required ? loadInventory(revision, false) : undefined;
+    if (required && !completePrInventory(inventory)) {
+      // Keep scanning authored URLs so an artifact failure cannot hide a broken link.
+      summary('Full PR verification requires rendered URLs and all localized targets.');
+      process.exitCode = 1;
+    }
     const plan = planPrScan(before, after, inventory?.urls ?? [], renderingChanged);
     summary(
       `Rendered inventory contributes ${plan.rendered} of ${plan.urls.length} PR candidates.`,
