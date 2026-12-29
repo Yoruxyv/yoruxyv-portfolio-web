@@ -10,7 +10,12 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { branch, repo, names, budget, limit } = require('./contract.cjs');
 const { eventData, receipts, base } = require('./github.cjs');
-const { checkFolder, checkMedia, checkRecord } = require('./generate.cjs');
+const {
+  normalizeManifest,
+  checkFolder,
+  checkMedia,
+  checkRecord,
+} = require('./generate.cjs');
 
 function lease(oid, commit) {
   assert(oid === 'empty' || /^[a-f0-9]{40}$/.test(oid));
@@ -35,6 +40,7 @@ function authorize({ mode, run }, env, record, oid) {
     mode === 'initialize',
     'Creation requires explicit initialization',
   );
+  assert.equal(record.version, 2, 'Expected a new capture manifest');
   assert.equal(record.revision, env.REVISION);
   if (mode === 'auto') assert.equal(record.revision, run.head_sha);
 }
@@ -74,12 +80,14 @@ function snapshot(git, files, oid, previous, cap) {
     'https://github.com/' + repo,
   );
   const tree = (entries) => git(['mktree'], entries.sort().join('\n') + '\n');
-  const current = tree(
-    [...names, 'manifest.json'].map((name) => {
-      const blob = git(['hash-object', '-w', '--stdin'], files[name]);
-      return '100644 blob ' + blob + '\t' + name;
-    }),
-  );
+  const pairTree = (pair) =>
+    tree(
+      [...names, 'manifest.json'].map((name) => {
+        const blob = git(['hash-object', '-w', '--stdin'], pair[name]);
+        return '100644 blob ' + blob + '\t' + name;
+      }),
+    );
+  const current = pairTree(files);
   // A GitHub token does not silence third-party Git webhooks. This config belongs
   // only to the generated snapshot and matches only this one branch.
   const config =
@@ -114,6 +122,7 @@ function snapshot(git, files, oid, previous, cap) {
       JSON.parse(git(['show', oid + ':current/manifest.json'])),
       previous,
     );
+    const rollback = {};
     for (const [i, n] of names.entries()) {
       const file = previous.files[i];
       assert.equal(file.name, n);
@@ -123,8 +132,17 @@ function snapshot(git, files, oid, previous, cap) {
         true,
       );
       checkMedia(file, oldBytes);
+      rollback[n] = oldBytes;
     }
-    entries.push('040000 tree ' + old + '\tprevious');
+    // A parentless snapshot would reintroduce the v1 finding at a new path and
+    // commit. Keep both verified WebPs byte-for-byte and migrate only the JSON.
+    let previousTree = old;
+    if (previous.version === 1) {
+      rollback['manifest.json'] =
+        JSON.stringify(normalizeManifest(previous), null, 2) + '\n';
+      previousTree = pairTree(rollback);
+    }
+    entries.push('040000 tree ' + previousTree + '\tprevious');
   }
   return tree(entries);
 }
@@ -142,15 +160,15 @@ async function publish() {
   const tree = snapshot(git, files, oid, previous, cap);
   if (
     previous?.files.every((f, i) => f.sha256 === record.files[i].sha256) &&
-    previous.key === record.key
+    normalizeManifest(previous).inputSha256 === record.inputSha256
   ) {
     console.log('The verified media are already current.');
     return;
   }
-  // No parents. The complete former current tree becomes previous in the same update.
+  // No parents. The verified former pair becomes previous in the same update.
   const commit = git(
     ['commit-tree', tree],
-    'chore: refresh verified README preview ' + record.key.slice(0, 12) + '\n',
+    'chore: refresh verified README preview ' + record.inputSha256.slice(0, 12) + '\n',
   );
   if (String((await receipts(ctx.id))[0]?.id) !== env.FENCE) {
     console.log('A newer deployment receipt superseded this candidate.');

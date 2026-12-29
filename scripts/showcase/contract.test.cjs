@@ -23,7 +23,7 @@ const {
 const { context, verifiedSource } = require('./github.cjs');
 const { plan, outputValue } = require('./ci.cjs');
 const { authorize, lease, snapshot } = require('./publish.cjs');
-const { checkFolder, checkMedia } = require('./generate.cjs');
+const { normalizeManifest, checkFolder, checkMedia } = require('./generate.cjs');
 const cap = budget('.');
 const revision = 'a'.repeat(40),
   owner = 'Yoruxyv';
@@ -247,6 +247,26 @@ test('unchanged release skips before install, visible changes and explicit reque
     );
   assert.throws(() => plan('auto', previous, { pairLimit: 199 }, key));
 });
+test('v1 and v2 compare the same input and reject ambiguous manifests', () => {
+  const legacy = manifest();
+  const current = normalizeManifest(legacy);
+  assert.equal(current.version, 2);
+  assert.equal(current.inputSha256, legacy.key);
+  assert(!Object.hasOwn(current, 'key'));
+  assert.equal(plan('auto', current, cap, legacy.key), false);
+  assert.equal(plan('refresh', current, cap, legacy.key), true);
+  assert.equal(plan('auto', current, cap, hash('changed')), true);
+  for (const bad of [
+    { ...legacy, inputSha256: legacy.key },
+    { ...current, key: legacy.key },
+    { ...current, version: 3 },
+    { ...current, version: 1 },
+    { ...legacy, version: 2 },
+    { ...legacy, key: [legacy.key] },
+    { ...current, inputSha256: 'invalid' },
+  ])
+    assert.throws(() => plan('auto', bad, cap, legacy.key));
+});
 test('the gallery includes both files, with no extra byte or invalid frame rate', () => {
   assert.equal(cap.limit, 16777216);
   assert.equal(checkSize(cap, cap.pairLimit - 1, 1), 0);
@@ -296,7 +316,8 @@ test('manual initialization, preview isolation and optimistic leases', () => {
     REVISION: revision,
   };
   const init = { mode: 'initialize' },
-    record = manifest();
+    record = normalizeManifest(manifest());
+  assert.throws(() => authorize(init, base, manifest(), 'empty'));
   authorize(init, base, record, 'empty');
   for (const mode of ['preview', 'auto', 'refresh'])
     assert.throws(() => authorize({ mode }, base, record, 'empty'));
@@ -348,7 +369,7 @@ function media(animated) {
 function candidate(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'showcase-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const record = manifest();
+  const record = normalizeManifest(manifest());
   const data = [media(true), media(false)];
   for (const [i, file] of record.files.entries()) {
     file.bytes = data[i].length;
@@ -360,7 +381,7 @@ function candidate(t) {
 }
 test('missing, corrupt, mismatched and extraneous candidate files stop before writing', (t) => {
   const { dir, record, data } = candidate(t);
-  assert.deepEqual(checkFolder(dir, cap, record.key).record, record);
+  assert.deepEqual(checkFolder(dir, cap, record.inputSha256).record, record);
   assert.throws(() => checkFolder(dir, cap, hash('other')));
   const animation = path.join(dir, names[0]);
   fs.unlinkSync(animation);
@@ -397,7 +418,7 @@ test('a growing or oversized file fails within the original read bound', (t) => 
 
 test('the writer keeps the validated bytes even if the artifact paths are replaced', (t) => {
   const { dir, record, data } = candidate(t);
-  const verified = checkFolder(dir, cap, record.key);
+  const verified = checkFolder(dir, cap, record.inputSha256);
   const expected = [...data, fs.readFileSync(path.join(dir, 'manifest.json'))];
   for (const n of [...names, 'manifest.json']) {
     const file = path.join(dir, n);
@@ -417,14 +438,17 @@ test('the writer keeps the validated bytes even if the artifact paths are replac
 
 test('snapshot retains only the last verified pair and refuses damaged rollback media', (t) => {
   const { dir, record, data } = candidate(t);
-  const { files: validated } = checkFolder(dir, cap, record.key);
+  const { files: validated } = checkFolder(dir, cap, record.inputSha256);
   const old = 'e'.repeat(40),
-    trees = [];
+    trees = [],
+    blobs = [];
+  let previous = record;
   function git(args, input) {
     switch (args[0]) {
       case 'remote':
         return 'https://github.com/' + repo;
       case 'hash-object':
+        blobs.push(input);
         return 'a'.repeat(40);
       case 'mktree':
         trees.push(input);
@@ -444,7 +468,7 @@ test('snapshot retains only the last verified pair and refuses damaged rollback 
       case 'show':
         return args[1].endsWith('vercel.json')
           ? JSON.stringify({ git: { deploymentEnabled: { [branch]: false } } })
-          : JSON.stringify(record);
+          : JSON.stringify(previous);
       default:
         assert.fail('Unexpected Git command');
     }
@@ -454,6 +478,12 @@ test('snapshot retains only the last verified pair and refuses damaged rollback 
   snapshot(git, validated, revision, record, cap);
   assert(trees.at(-1).includes(old + '\tprevious'));
   assert.equal(trees.at(-1).trim().split('\n').length, 3);
+  const { inputSha256, ...fields } = record;
+  previous = { ...fields, version: 1, key: inputSha256 };
+  snapshot(git, validated, revision, previous, cap);
+  assert(trees.at(-1).includes('b'.repeat(40) + '\tprevious'));
+  assert.deepEqual(blobs.slice(-3, -1), data);
+  assert.deepEqual(JSON.parse(blobs.at(-1)), record);
   data[1][0] = 0;
-  assert.throws(() => snapshot(git, validated, revision, record, cap));
+  assert.throws(() => snapshot(git, validated, revision, previous, cap));
 });
