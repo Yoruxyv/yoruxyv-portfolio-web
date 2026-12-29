@@ -248,7 +248,7 @@ it('keeps both responses from run 50798473712 in the inconclusive count', () => 
   expect(auditOutcome('full', [...result.failed, timeout]).failed).toBe(true);
 });
 
-it('retries Instagram 429 and keeps a persistent rate limit visible for manual review', () => {
+it('keeps the exact Instagram 429 rate limit visible for manual review', () => {
   const entry = { url: instagram, status: { code: 429, text: 'Too Many Requests' } };
   const report = {
     total: 1,

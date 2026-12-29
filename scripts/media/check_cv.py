@@ -3,7 +3,9 @@
 # Original implementation only. See docs/licensing.md for exclusions.
 """Read the bounded PDF supplied by check-cv.ts without opening any links."""
 
+import json
 import logging
+import os
 import sys
 from io import BytesIO
 from urllib.parse import urlsplit
@@ -55,15 +57,18 @@ def check_text_modes(content):
             check(int(args[0]) not in (3, 7), "Remove invisible text.")
 
 
-def check_action(action):
+def check_action(action, links):
     check(isinstance(action, DictionaryObject) and
           action.get("/S") in ("/GoTo", "/URI") and "/Next" not in action,
           "Use simple internal bookmarks or web links.")
     if action["/S"] == "/URI":
-        check_uri(str(action["/URI"]))
+        uri = str(action["/URI"])
+        check_uri(uri)
+        if links is not None and urlsplit(uri).scheme == "https":
+            links.add(uri)
 
 
-def check_object(obj, pdf):
+def check_object(obj, pdf, links):
     forbidden = {"/OpenAction", "/AA", "/JS", "/JavaScript", "/EmbeddedFiles",
                  "/EF", "/AF", "/RichMediaContent", "/XFA", "/AcroForm", "/Metadata",
                  "/OCProperties", "/Collection", "/Launch"}
@@ -75,7 +80,7 @@ def check_object(obj, pdf):
         check_text_modes(ContentStream(obj, pdf))
     # Tagged structure elements may have /A layout attributes.
     if "/A" in obj and obj.get("/Type") != "/StructElem":
-        check_action(obj["/A"])
+        check_action(obj["/A"], links)
 
 
 def check_page(page):
@@ -87,7 +92,7 @@ def check_page(page):
     check_text_modes(page.get_contents())
 
 
-def inspect(data):
+def inspect(data, links=None):
     pdf = PdfReader(BytesIO(data), strict=True)
     check(not pdf.is_encrypted, "Remove encryption.")
     check("/Prev" not in pdf.trailer, "Export a fresh copy without incremental revisions.")
@@ -96,7 +101,7 @@ def inspect(data):
           "Provide a document title and language.")
     check(set(pdf.metadata) == {"/Title"}, "Review document properties and keep only the title.")
     for obj in dictionaries(pdf):
-        check_object(obj, pdf)
+        check_object(obj, pdf, links)
     check(len(pdf.pages) > 0, "Add a readable page.")
     for page in pdf.pages:
         check_page(page)
@@ -111,7 +116,11 @@ if __name__ == "__main__":
         limit = 512 * 1024 * 1024
         resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
     try:
-        tagged = inspect(sys.stdin.buffer.read())
+        links = set()
+        tagged = inspect(sys.stdin.buffer.read(), links)
+        if destination := os.getenv("CV_WEB_LINKS"):
+            with open(destination, "w", encoding="utf-8") as output:
+                json.dump(sorted(links), output)
     except InvalidCV as exc:
         print("CV check:", exc)
         sys.exit(1)

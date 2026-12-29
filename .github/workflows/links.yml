@@ -137,11 +137,41 @@ jobs:
             sudo "$firewall" -A PORTFOLIO_LYCHEE -j REJECT
             sudo "$firewall" -I OUTPUT -m owner --uid-owner "$uid" -j PORTFOLIO_LYCHEE
           done
+      - name: Find the last scheduled observation for notification history
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          # Only the scheduled workflow on the default branch supplies history.
+          # Its absence must never prevent a current scan.
+          while read -r id attempt; do
+            if [[ "$id" =~ ^[0-9]+$ && "$attempt" =~ ^[0-9]+$ ]] &&
+              gh run download "$id" --repo "$GITHUB_REPOSITORY" \
+                --name "external-link-observations-$attempt" --dir "$RUNNER_TEMP/history-$id" &&
+              test -f "$RUNNER_TEMP/history-$id/observations.json"; then
+              echo "LINK_PREVIOUS=$RUNNER_TEMP/history-$id/observations.json" >> "$GITHUB_ENV"
+              echo "Notification history from run $id."
+              exit 0
+            fi
+          done < <(gh run list --repo "$GITHUB_REPOSITORY" --workflow links.yml \
+            --branch "$DEFAULT_BRANCH" --event schedule --status completed --limit 3 \
+            --json databaseId,attempt --jq '.[] | [.databaseId,.attempt] | @tsv')
+          echo "No scheduled notification history available."
       - name: Verify external links and report coverage
         env:
+          LINK_REPORT: ${{ runner.temp }}/observations.json
           LINK_AUTHORED_ONLY: ${{ inputs.authored_only }}
           LINK_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LINK_INVENTORY: ${{ env.LINK_MODE == 'full' && steps.reuse.outputs.verified != 'true' && '.quality/rendered-links.json' || steps.inventory.outcome == 'success' && format('{0}/portfolio-link-input/rendered-links.json', runner.temp) || '' }}
           LINK_REUSED_PRODUCTION: ${{ steps.reuse.outputs.verified }}
           LINK_PAGES_DISABLED: ${{ steps.pages.outputs.disabled }}
         run: node scripts/links/external-links.ts
+      - name: Preserve scheduled link outcomes including retry results
+        if: always() && github.event_name == 'schedule'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: external-link-observations-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/observations.json
+          if-no-files-found: error
+          retention-days: 14
