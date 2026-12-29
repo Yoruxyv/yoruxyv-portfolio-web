@@ -22,11 +22,8 @@ import {
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { productionUrl } from '../release/vercel-release.ts';
-import { sitePages, socialImage } from '#portfolio-site';
-
-const dailyInventoryAge = 26 * 60 * 60 * 1_000;
-const observationClockSkew = 5 * 60 * 1_000;
+import { productionUrl, sha256, assertFresh } from '../release/vercel-release.ts';
+import { cvPath, sitePages, socialImage } from '#portfolio-site';
 
 // shortcut: the two current Pages metadata URLs, removed when the portfolio launches.
 const prelaunchFiles = new Map([
@@ -91,10 +88,19 @@ export function planPrelaunchScan(
   return { urls: urls.filter((url) => !localTargets.has(url)), local };
 }
 
-function recentObservation(value: unknown, now: number) {
-  if (typeof value !== 'string') return false;
-  const age = now - Date.parse(value);
-  return age >= -observationClockSkew && age <= dailyInventoryAge;
+function recentObservations(values: unknown, now: number) {
+  if (
+    !Array.isArray(values) ||
+    values.length !== 3 ||
+    !values.every((value: unknown) => typeof value === 'string')
+  )
+    return false;
+  try {
+    assertFresh(values, now);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -164,10 +170,7 @@ export function renderedInventory(
     throw new Error('Rendered inventory was built in the wrong mode.');
   if (
     production &&
-    (!('observations' in document) ||
-      !Array.isArray(document.observations) ||
-      document.observations.length !== 3 ||
-      !document.observations.every((value: unknown) => recentObservation(value, now)))
+    (!('observations' in document) || !recentObservations(document.observations, now))
   )
     throw new Error(
       'Rendered inventory has missing or stale synchronized observations.',
@@ -481,7 +484,141 @@ export function completePrInventory(inventory: RenderedInventory | undefined) {
   );
 }
 
-function collectCandidates(binary: string, directory: string, mode: Mode) {
+/** Read only the fixed HTTPS apex. The response never selects a network host or executable. */
+export async function servingHome(request = globalThis.fetch) {
+  const response = await request(productionUrl, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (response.status !== 200) throw new Error('Serving homepage unavailable.');
+  const body = Buffer.from(await response.arrayBuffer());
+  const revision =
+    /href="https:\/\/github\.com\/Yoruxyv\/yoruxyv-portfolio-web\/tree\/([0-9a-f]{40})"/.exec(
+      body.toString(),
+    )?.[1];
+  if (!revision) throw new Error('Missing production source marker.');
+  return { revision, digest: sha256(body) };
+}
+
+const registered = new Set([
+  productionUrl,
+  productionUrl + cvPath,
+  ...prReleaseFiles.keys(),
+  ...sitePages.map(({ image }) => productionUrl + image),
+]);
+
+/** Only exact release targets absent from an older deployment may be deferred.
+ * Never discard a destination linked by the serving release or an unregistered URL. */
+export function scheduledTargets(
+  source: string[],
+  rendered: string[],
+  serving: string[] | undefined,
+  sameRevision: boolean,
+) {
+  const live = new Set(serving);
+  const pending = sameRevision
+    ? []
+    : [...registered].filter((url) => url !== productionUrl && !live.has(url));
+  const urls = introducedUrls(pending, [
+    ...source,
+    ...rendered,
+    ...live,
+    ...registered,
+  ]);
+  return { urls, pending };
+}
+
+function reportDeployment(
+  revision: string,
+  served: string | undefined,
+  verified: boolean,
+  mode: Mode,
+) {
+  summary(
+    'Checkout ' + revision + '. Serving revision ' + (served || 'unavailable') + '.',
+  );
+  if (verified) return;
+  summary(
+    'Partial coverage. No fresh verified deployment inventory could be bound to the apex.',
+  );
+  if (mode === 'full' || !served) process.exitCode = 1;
+}
+
+function localPages(binary: string, directory: string) {
+  const pages = extractUrls(
+    binary,
+    directory,
+    globSync('dist/**/*.html').map((name) => ({
+      name,
+      content: readFileSync(name, 'utf8'),
+    })),
+  );
+  if (pages.length === 0)
+    throw new Error('Comprehensive audit did not find rendered URLs.');
+  return pages;
+}
+
+/** A missing receipt can require a fallback build. In that case observe the
+ * apex at scan time and keep unverified response data out of workflow files. */
+export async function scanIdentity(
+  mode: Mode,
+  env: NodeJS.ProcessEnv = process.env,
+  read = servingHome,
+) {
+  if (mode === 'pr' || env.LINK_PRODUCTION !== 'true') return;
+  if (env.LINK_REUSED_PRODUCTION === 'true')
+    return { revision: env.LINK_SERVING_REVISION, digest: env.LINK_SERVING_DIGEST };
+  const current = await read().catch(() => undefined);
+  if (!current) return;
+  console.log('Fallback observation of serving commit ' + current.revision + '.');
+  return {
+    revision:
+      current.revision === env.GITHUB_SHA ? env.GITHUB_SHA : 'different from checkout',
+    digest: current.digest,
+  };
+}
+
+function scheduledCandidates(
+  binary: string,
+  directory: string,
+  mode: 'daily' | 'full',
+  revision: string,
+  served: string | undefined,
+) {
+  const managed = process.env.LINK_PRODUCTION === 'true';
+  const reuse = process.env.LINK_REUSED_PRODUCTION === 'true';
+  const sameRevision = !managed || revision === served;
+  const source = collectSource(
+    binary,
+    directory,
+    revision,
+    undefined,
+    mode === 'daily' || !sameRevision,
+  );
+  const inventory = loadInventory(
+    reuse ? (served ?? '') : revision,
+    reuse,
+    mode === 'full',
+  );
+  if (managed) reportDeployment(revision, served, reuse && Boolean(inventory), mode);
+  const rendered = inventory?.urls.slice() ?? [];
+  if (mode === 'full' && !reuse) rendered.push(...localPages(binary, directory));
+  const { urls, pending } = scheduledTargets(
+    source,
+    rendered,
+    reuse ? inventory?.urls : undefined,
+    sameRevision,
+  );
+  for (const url of pending) summary('Pending publication verification: ' + url);
+  return { urls, inventory };
+}
+
+function collectCandidates(
+  binary: string,
+  directory: string,
+  mode: Mode,
+  served: string | undefined,
+) {
   const revision = git('rev-parse', 'HEAD').trim();
   if (mode === 'pr') {
     const baseSha = process.env.LINK_BASE_SHA ?? '';
@@ -508,36 +645,7 @@ function collectCandidates(binary: string, directory: string, mode: Mode) {
     );
     return { urls: plan.urls, inventory };
   }
-  const source = collectSource(
-    binary,
-    directory,
-    revision,
-    undefined,
-    mode === 'daily',
-  );
-  const reuse = mode === 'daily' || process.env.LINK_REUSED_PRODUCTION === 'true';
-  const inventory = loadInventory(revision, reuse, mode === 'full');
-  const candidates = [
-    ...source,
-    ...(inventory?.urls ?? []),
-    productionUrl,
-    ...sitePages.flatMap(({ path, image }) => [
-      new URL(path, productionUrl).href,
-      new URL(image, productionUrl).href,
-    ]),
-  ];
-  if (reuse) return { urls: introducedUrls([], candidates), inventory };
-  const pages = extractUrls(
-    binary,
-    directory,
-    globSync('dist/**/*.html').map((name) => ({
-      name,
-      content: readFileSync(name, 'utf8'),
-    })),
-  );
-  if (pages.length === 0)
-    throw new Error('Comprehensive audit did not find rendered URLs.');
-  return { urls: introducedUrls([], [...candidates, ...pages]), inventory };
+  return scheduledCandidates(binary, directory, mode, revision, served);
 }
 
 function reportPrelaunch(plan: ReturnType<typeof planPrelaunchScan>) {
@@ -545,6 +653,28 @@ function reportPrelaunch(plan: ReturnType<typeof planPrelaunchScan>) {
     summary(`Pre-launch target ${url}. Local artifact ${file}: ${status}.`);
     if (status === 'missing') process.exitCode = 1;
   }
+}
+
+/** Do not describe an unstable deployment as a confirmed broken URL.
+ * A changed origin is a coverage failure. Preserve every unrelated finding. */
+export async function reconcilePromotion(
+  mode: Mode,
+  remaining: ReturnType<typeof classifyReport>['failed'],
+  digest: string | undefined,
+  read = servingHome,
+) {
+  const affected = (f: (typeof remaining)[number]) =>
+    f.kind === 'broken' && f.url.startsWith(productionUrl);
+  if (mode === 'pr' || !digest || !remaining.some(affected)) return remaining;
+  const current = await read().catch(() => undefined);
+  if (current?.digest === digest) return remaining;
+  for (const { url } of remaining.filter(affected))
+    console.log('Unstable production response', new URL(url).pathname);
+  summary(
+    'Production changed or could not be confirmed during the scan. First-party failures require verification against the new deployment.',
+  );
+  process.exitCode = 1;
+  return remaining.filter((entry) => !affected(entry));
 }
 
 async function run() {
@@ -555,7 +685,8 @@ async function run() {
     throw new Error('Missing scanner configuration.');
   const directory = mkdtempSync(join(tmpdir(), 'portfolio-urls-'));
   try {
-    const candidates = collectCandidates(binary, directory, mode);
+    const identity = await scanIdentity(mode);
+    const candidates = collectCandidates(binary, directory, mode, identity?.revision);
     const plan = planPrelaunchScan(
       candidates.urls,
       candidates.inventory,
@@ -587,6 +718,7 @@ async function run() {
         ...second.failed,
       ];
     }
+    remaining = await reconcilePromotion(mode, remaining, identity?.digest);
     const { broken, inconclusive, review, failed } = auditOutcome(mode, remaining);
     await reportReview(urls, first, second, review);
     summary(
