@@ -9,6 +9,9 @@
   align-items: center;
   gap: 12px;
   margin-bottom: 28px;
+  color: #e0d1aa;
+  font-size: 11px;
+  letter-spacing: 0.16em;
 }
 .hero-eyebrow::before {
   content: '';
@@ -42,6 +45,9 @@
   margin-top: 31px;
 }
 .hero-proof {
+  position: relative;
+  z-index: 4;
+  background: linear-gradient(180deg, #080e25dd, #080e2500);
   display: grid;
   grid-template-columns: repeat(3, auto) 1fr;
   align-items: center;
@@ -100,8 +106,7 @@
 }
 @media (max-width: 800px) {
   .hero h1 em {
-    display: inline;
-    margin-left: 9px;
+    margin: 2px 0 0;
     font-size: 1.03em;
   }
   .hero-proof {
@@ -130,9 +135,7 @@
     line-height: 0.98;
   }
   .hero h1 em {
-    display: block;
     font-size: 1.12em;
-    margin: 2px 0 0;
   }
   .hero-proof {
     padding-block: 22px;
@@ -189,11 +192,6 @@
   width: min(100%, 515px);
   padding-bottom: 8px;
 }
-.hero-eyebrow {
-  color: #e0d1aa;
-  font-size: 11px;
-  letter-spacing: 0.16em;
-}
 .hero-description {
   max-width: 430px;
   color: #c4cde2;
@@ -227,14 +225,8 @@
   background: linear-gradient(0deg, #080e25, transparent);
   pointer-events: none;
 }
-.hero-proof {
-  position: relative;
-  z-index: 4;
-  background: linear-gradient(180deg, #080e25dd, #080e2500);
-}
 @media (min-width: 1600px) {
   .hero-layout {
-    min-height: 900px;
     padding-top: 140px;
     padding-bottom: 110px;
   }
@@ -265,6 +257,8 @@
 }
 @media (max-width: 800px) {
   .painted-hero {
+    --village-height: max(79.83vw + 16px, 299px);
+    background: transparent;
     margin-top: 0;
   }
   .hero-layout {
@@ -280,13 +274,6 @@
   }
   .painted-hero::after {
     display: none;
-  }
-  .painted-hero h1 {
-    font-size: 90px;
-  }
-  .painted-hero h1 em {
-    display: block;
-    margin: 2px 0 0;
   }
   .hero-eyebrow {
     margin-bottom: 22px;
@@ -309,9 +296,6 @@
     font-size: 10px;
     letter-spacing: 0.12em;
     margin-bottom: 19px;
-  }
-  .painted-hero h1 {
-    font-size: 86px;
   }
   .hero-description {
     font-size: 15px;
@@ -354,12 +338,5 @@
   .painted-hero h1,
   .painted-hero h1 em {
     color: #111;
-  }
-}
-
-@media (max-width: 800px) {
-  .painted-hero {
-    --village-height: max(79.83vw + 16px, 299px);
-    background: transparent;
   }
 }
