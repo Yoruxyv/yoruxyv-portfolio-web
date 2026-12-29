@@ -489,6 +489,36 @@ export function scheduledTargets(
   return { urls, pending };
 }
 
+function reportDeployment(
+  revision: string,
+  served: string | undefined,
+  verified: boolean,
+  mode: Mode,
+) {
+  summary(
+    'Checkout ' + revision + '. Serving revision ' + (served || 'unavailable') + '.',
+  );
+  if (verified) return;
+  summary(
+    'Partial coverage. No fresh verified deployment inventory could be bound to the apex.',
+  );
+  if (mode === 'full' || !served) process.exitCode = 1;
+}
+
+function localPages(binary: string, directory: string) {
+  const pages = extractUrls(
+    binary,
+    directory,
+    globSync('dist/**/*.html').map((name) => ({
+      name,
+      content: readFileSync(name, 'utf8'),
+    })),
+  );
+  if (pages.length === 0)
+    throw new Error('Comprehensive audit did not find rendered URLs.');
+  return pages;
+}
+
 function scheduledCandidates(
   binary: string,
   directory: string,
@@ -511,31 +541,9 @@ function scheduledCandidates(
     reuse,
     mode === 'full',
   );
-  if (managed) {
-    summary(
-      'Checkout ' + revision + '. Serving revision ' + (served || 'unavailable') + '.',
-    );
-    if (!reuse || !inventory) {
-      summary(
-        'Partial coverage. No fresh verified deployment inventory could be bound to the apex.',
-      );
-      if (mode === 'full' || !served) process.exitCode = 1;
-    }
-  }
+  if (managed) reportDeployment(revision, served, reuse && Boolean(inventory), mode);
   const rendered = inventory?.urls.slice() ?? [];
-  if (mode === 'full' && !reuse) {
-    const pages = extractUrls(
-      binary,
-      directory,
-      globSync('dist/**/*.html').map((name) => ({
-        name,
-        content: readFileSync(name, 'utf8'),
-      })),
-    );
-    if (pages.length === 0)
-      throw new Error('Comprehensive audit did not find rendered URLs.');
-    rendered.push(...pages);
-  }
+  if (mode === 'full' && !reuse) rendered.push(...localPages(binary, directory));
   const { urls, pending } = scheduledTargets(
     source,
     rendered,
