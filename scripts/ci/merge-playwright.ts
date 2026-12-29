@@ -46,8 +46,8 @@ function requireAssignment(shard: string, [project, file]: string[]) {
 /**
  * Match unfiltered discovery to both halves of each group from the same revision.
  * @returns Results annotated with the reporting shard, including recorded skips.
- * @throws For invalid reports, repeated attempts, misassigned projects or
- * any missing, duplicate or mismatched ID and title pair.
+ * @throws For invalid reports, entirely skipped projects, repeated attempts,
+ * incorrect assignments or missing, duplicate or mismatched ID and title pairs.
  */
 export function mergePlaywright(discovery: unknown, reports: unknown[]) {
   const expected = inventory.parse(discovery).tests;
@@ -57,6 +57,8 @@ export function mergePlaywright(discovery: unknown, reports: unknown[]) {
   const tests = reports.flatMap((input) => {
     const { shard, tests } = report.parse(input);
     if (!shards.delete(shard)) throw new Error('Unexpected Playwright shard');
+    // Playwright can report a successful run even if every test was skipped.
+    const unverified = new Set(tests.map((test) => test.title[0]));
     for (const test of tests) {
       requireAssignment(shard, test.title);
       const title = remaining.get(test.id);
@@ -64,7 +66,10 @@ export function mergePlaywright(discovery: unknown, reports: unknown[]) {
       if (JSON.stringify(title) !== JSON.stringify(test.title))
         throw new Error('Mismatched test identity');
       remaining.delete(test.id);
+      if (test.status === 'passed') unverified.delete(test.title[0]);
     }
+    if (unverified.size)
+      throw new Error(`No passing tests for ${[...unverified].join(', ')} on ${shard}`);
     return tests.map((test) => ({ ...test, shard }));
   });
   if (shards.size) throw new Error('Missing Playwright shard');

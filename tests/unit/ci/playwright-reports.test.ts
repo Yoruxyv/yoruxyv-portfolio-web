@@ -51,13 +51,43 @@ it('distinguishes unfiltered discovery from complete group and part identities',
 });
 
 it('reconciles project-specific IDs and retains timings and runtime skips', () => {
-  const skipped = { ...last, tests: [{ ...last.tests[0], status: 'skipped' }] };
-  expect(mergePlaywright(inventory, [first, second, third, skipped])).toEqual([
+  const skipped = { ...last.tests[0], id: 'conditional', status: 'skipped' };
+  const discovery = { ...inventory, tests: [...inventory.tests, skipped] };
+  const mixed = { ...last, tests: [...last.tests, skipped] };
+  expect(mergePlaywright(discovery, [first, second, third, mixed])).toEqual([
     { ...first.tests[0], shard: first.shard },
     { ...second.tests[0], shard: second.shard },
     { ...third.tests[0], shard: third.shard },
-    { ...skipped.tests[0], shard: last.shard },
+    { ...last.tests[0], shard: last.shard },
+    { ...skipped, shard: last.shard },
   ]);
+});
+
+it.each(reports)(
+  'rejects a skipped $shard even with a successful run status',
+  (input) => {
+    const skipped = input.tests.map((test) => ({ ...test, status: 'skipped' }));
+    const replace = (changes: object) =>
+      mergePlaywright(
+        inventory,
+        reports.map((r) => (r.shard === input.shard ? { ...r, ...changes } : r)),
+      );
+    expect(() => replace({ status: 'skipped' })).toThrow();
+    expect(() => replace({ status: 'failed' })).toThrow();
+    expect(() => replace({ tests: skipped })).toThrow('No passing tests');
+  },
+);
+
+it('rejects an entirely skipped engine when the other engine passed', () => {
+  const webkit = shard('conditional', 'webkit').tests;
+  const discovery = { ...inventory, tests: [...inventory.tests, ...webkit] };
+  const mixed = {
+    ...last,
+    tests: [...last.tests, { ...webkit[0], status: 'skipped' }],
+  };
+  expect(() => mergePlaywright(discovery, [first, second, third, mixed])).toThrow(
+    'No passing tests for webkit on compatibility-2',
+  );
 });
 
 it('rejects incomplete, duplicate, unexpected and failed shard results', () => {
