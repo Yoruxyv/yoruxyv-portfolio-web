@@ -1460,7 +1460,7 @@ html:not(.enabled) :is(.control, .mode, .turn-page) {
     background: #101e37;
   }
 }
-html:not(.enabled) .telemetry {
+html:not(.enabled) #railway .telemetry {
   display: none;
 }
 

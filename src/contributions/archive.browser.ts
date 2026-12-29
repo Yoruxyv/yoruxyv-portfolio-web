@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { bindAction } from '@/shared/listen';
 import { byId } from '@/shared/by-id';
 function fill(template: string | undefined, values: Record<string, string>) {
   return (
@@ -65,13 +66,9 @@ export function mountArchive(signal: AbortSignal) {
   };
 
   for (const button of buttons)
-    button.addEventListener(
-      'click',
-      () => {
-        filter(button.dataset.category ?? 'all');
-      },
-      { signal },
-    );
+    bindAction(button, signal, () => {
+      filter(button.dataset.category ?? 'all');
+    });
   reset.addEventListener(
     'click',
     () => {

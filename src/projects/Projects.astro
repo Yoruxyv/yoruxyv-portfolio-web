@@ -64,6 +64,7 @@ const links = chapters.map((chapter) => ({
       >
         <div class="project-media">
           <button
+            hidden
             type="button"
             class="project-visual"
             data-inspect={project.id}
@@ -86,6 +87,13 @@ const links = chapters.map((chapter) => ({
                 fetchpriority="low"
               />
             </template>
+            <span class="image-inspect">{t('projects.inspectScreenshot')}</span>
+          </button>
+          <a
+            class="project-visual"
+            href={media(project.image.file)}
+            aria-label={t('projects.inspectScreenshotLabel', { name: project.name })}
+          >
             <noscript>
               <img
                 src={media(project.image.file)}
@@ -96,10 +104,11 @@ const links = chapters.map((chapter) => ({
               />
             </noscript>
             <span class="image-inspect">{t('projects.inspectScreenshot')}</span>
-          </button>
+          </a>
           <p class="image-caption">{copy(project.caption)}</p>
           {project.evidence && (
             <button
+              hidden
               class="experiment-invitation"
               data-sky-text
               type="button"
@@ -134,6 +143,7 @@ const links = chapters.map((chapter) => ({
           </dl>
           <div class="project-actions">
             <button
+              hidden
               class="studio-trigger"
               type="button"
               data-open-project={project.id}

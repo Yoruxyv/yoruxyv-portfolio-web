@@ -19,6 +19,7 @@ const { locale, t } = pageLanguage(Astro.url.pathname, import.meta.env.BASE_URL)
     <div class="footer-legal">
       <button
         id="credits"
+        hidden
         type="button"
         aria-haspopup="dialog"
         aria-controls="colophon"
@@ -39,6 +40,7 @@ const { locale, t } = pageLanguage(Astro.url.pathname, import.meta.env.BASE_URL)
     type="button"
     class="sky-send"
     id="send-star"
+    disabled
     data-pause={t('home.starReady')}
     data-off={t('home.starReduced')}
     data-resume={t('home.starPaused')}

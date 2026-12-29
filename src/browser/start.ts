@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { listeners } from '@/shared/listen';
+import { bindAction, listeners } from '@/shared/listen';
 import { enter } from '@/sky/entrance/gate';
 import { mountDiscovery } from '@/sky/village/discovery';
 import { listen, preference } from '@/sky/audio/cues';
@@ -42,7 +42,7 @@ function mountPage() {
           /* Optional device or module unavailable. */
         });
     };
-    on(listen, 'click', loadSound);
+    bindAction(listen, signal, loadSound);
     try {
       if (localStorage.getItem(preference.name) === 'on') loadSound();
     } catch {
@@ -82,7 +82,7 @@ function mountPage() {
       toggle.title = toggle.dataset[key + 'Title'] ?? '';
     }
     if (star) {
-      star.toggleAttribute('disabled', !playing);
+      star.toggleAttribute('disabled', !playing || !night);
       star.title = star.dataset[key] ?? '';
     }
     update();
@@ -97,11 +97,6 @@ function mountPage() {
     night?.setMotion(animate);
   };
 
-  if (star) {
-    on(star, 'click', () => {
-      if (motion()) night?.send();
-    });
-  }
   if (toggle)
     on(toggle, 'click', () => {
       requested = !requested;
@@ -116,7 +111,7 @@ function mountPage() {
   const notes = pageDialog('colophon', signal);
   const status = byId('notes');
   if (credits && notes && status)
-    on(credits, 'click', () => {
+    bindAction(credits, signal, () => {
       notes.show(credits);
       import('./colophon').catch(() => {
         status.hidden = false;
@@ -128,6 +123,7 @@ function mountPage() {
   mountLightbox(signal);
   mountNavigation(motion, signal);
   const night = mountOptional('night', () => mountNight(motion()));
+  if (star && night) on(star, 'click', night.send);
   const painting = mountOptional('painting', () =>
     mountPainting(reduced, syncPreference, night?.launchStar),
   );

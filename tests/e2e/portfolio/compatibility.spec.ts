@@ -447,3 +447,55 @@ test('responds to reduced-motion preference changes during a visit', async ({
   await expect(toggle).toBeEnabled();
   await expect(toggle).toHaveAttribute('data-sky-playing', 'true');
 });
+
+test.describe('native portfolio', () => {
+  test.use({ javaScriptEnabled: false });
+  test('keeps links and the CV usable without inert actions', async ({ page }) => {
+    await page.goto('./');
+    await expect(
+      page.locator('button:enabled:visible,input:enabled:visible'),
+    ).toHaveCount(0);
+    await expect(page.locator('a.project-visual img').first()).toBeVisible();
+    await expect(page.locator('a[href^="mailto:"]').first()).toBeVisible();
+    await expect(page.locator('a[href*=".pdf"]').first()).toBeVisible();
+    await page.locator('.language-selector summary').click();
+    await expect(page.locator('.language-selector a').first()).toBeVisible();
+    await page.goto('./engineering/#railway');
+    await expect(page.locator('button:visible,input:visible')).toHaveCount(0);
+    await expect(page.locator('.story:visible')).toHaveCount(3);
+    await page.locator('#tab-fairy').click();
+    await expect(page).toHaveURL(/#fairy$/);
+  });
+});
+test('a failed entry module leaves native screenshot links and no live actions', async ({
+  page,
+}) => {
+  await page.route('**/*.js', (route) => route.abort());
+  await page.goto('./');
+  await expect(page.locator('button:visible:enabled')).toHaveCount(0);
+  await expect(page.locator('a.project-visual').first()).toBeVisible();
+  await expect(page.locator('.nav a').first()).toBeVisible();
+});
+test('partial initialization exposes only actions with working owners', async ({
+  page,
+}) => {
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.continue();
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace('id="work-title"', '')
+      .replace('class="speed"', '');
+    await route.fulfill({ response, body });
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  await expect(
+    page.locator('[data-open-project]:visible,[data-open-story]:visible'),
+  ).toHaveCount(0);
+  await page.locator('[data-inspect]').first().press('Enter');
+  await expect(page.locator('#project-lightbox')).toBeVisible();
+  await page.goto('./engineering/#railway');
+  await expect(page.locator('button:visible,input:visible')).toHaveCount(0);
+  await expect(page.locator('.story:visible')).toHaveCount(3);
+  await expect(page.locator('.skyway')).toHaveAttribute('role', 'navigation');
+});

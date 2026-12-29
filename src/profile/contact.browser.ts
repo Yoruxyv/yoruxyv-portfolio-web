@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { bindAction, onAbort } from '@/shared/listen';
 import { byId } from '@/shared/by-id';
 function copyWithSelection(value: string, label: string): boolean {
   const previous = document.activeElement;
@@ -44,14 +45,10 @@ export function mountContact(signal: AbortSignal) {
   const email = button?.dataset.copyEmail;
   if (!button || !email || !status) return;
   let timer = 0;
-  signal.addEventListener(
-    'abort',
-    () => {
-      clearTimeout(timer);
-      button.removeAttribute('aria-busy');
-    },
-    { once: true },
-  );
+  onAbort(signal, () => {
+    clearTimeout(timer);
+    button.removeAttribute('aria-busy');
+  });
 
   const update = (copied: boolean) => {
     if (signal.aborted) return;
@@ -68,18 +65,14 @@ export function mountContact(signal: AbortSignal) {
       }, 2600);
   };
 
-  button.addEventListener(
-    'click',
-    () => {
-      if (button.getAttribute('aria-busy') === 'true') return;
-      clearTimeout(timer);
-      button.setAttribute('aria-busy', 'true');
-      copyEmail(email, button.dataset.selectionLabel ?? email, signal)
-        .then(update)
-        .catch(() => {
-          update(false);
-        });
-    },
-    { signal },
-  );
+  bindAction(button, signal, () => {
+    if (button.getAttribute('aria-busy') === 'true') return;
+    clearTimeout(timer);
+    button.setAttribute('aria-busy', 'true');
+    copyEmail(email, button.dataset.selectionLabel ?? email, signal)
+      .then(update)
+      .catch(() => {
+        update(false);
+      });
+  });
 }
