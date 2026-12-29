@@ -62,7 +62,9 @@ test('archive controls and rows in unfiltered and filtered states', async ({
     'location',
   );
   await expect(page.locator('.pr-row:visible')).toHaveCount(37);
-  await expect(page).toHaveScreenshot('archive-all.png');
+  // A page-height change affects both progress bars. Report both comparisons
+  // in one pinned run. A mismatch in either state still fails this test.
+  await expect.soft(page).toHaveScreenshot('archive-all.png');
   await controls.getByRole('button', { name: /^Documentation/ }).click();
   await expect(page.locator('#reset-filter')).toBeVisible();
   await page.mouse.move(0, 0);
