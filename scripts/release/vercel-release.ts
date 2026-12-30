@@ -27,6 +27,17 @@ const snapshotKeys = [
   'activityObservedAt',
 ] as const;
 
+// Apply the same policy to the protected deployment and the verified apex.
+// Restrict document capabilities without constraining asset, WebGL or audio loading.
+export const securityHeaders = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy':
+    "base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+} as const;
+
 // Both public directory routes and direct file URLs must revalidate.
 export const revalidatedPaths = new Set([
   ...sitePages.flatMap(({ path, file, image }) => [path, file, image]),
@@ -47,6 +58,7 @@ const missingRoute = (src: string, file: string) => ({
 const config = (allowIndexing: boolean) => ({
   version: 3,
   routes: [
+    { src: '^/.*$', headers: securityHeaders, continue: true },
     {
       src: '^/.*$',
       ...(allowIndexing
@@ -107,6 +119,13 @@ export function assertFresh(observations: string[], now = Date.now()) {
 }
 
 function fileRecord(directory: string, path: string) {
+  // Source maps and local configuration must never enter a public bundle.
+  assert(
+    !/\.(?:map|pem|key|p12|pfx|env|log|sql|sqlite|bak)$|(?:^|\/)(?:credentials|project|auth)\.json$/i.test(
+      path,
+    ),
+    'Private or development file in release.',
+  );
   const bytes = readFileSync(join(directory, path));
   if (path === cvPath || path === 'static/' + cvPath)
     assert(bytes.toString('latin1', 0, 5) === '%PDF-', 'Invalid CV PDF header.');
