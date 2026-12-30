@@ -78,20 +78,18 @@ function allRequests(avatar: string) {
   ];
 }
 
-function missingResponse(dist: string, url: URL) {
-  const page = missingPages.find(({ path, file, prefix }) =>
+// Keep errors on the same response path as real files so shared deployment
+// headers apply to both. Override only the error document's own properties.
+function missingDocument(url: URL) {
+  return missingPages.find(({ path, file, prefix }) =>
     [path, file, prefix + 'missing/verification/'].includes(url.pathname.slice(1)),
   );
-  if (!page) return undefined;
-  return new Response(readFileSync(join(dist, page.file)), {
-    status: 404,
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'X-Robots-Tag': 'noindex',
-      'Cache-Control': 'no-store',
-    },
-  });
 }
+
+const missingHeaders = {
+  'Content-Type': 'text/html; charset=utf-8',
+  'Cache-Control': 'no-store',
+};
 
 function verificationFixture(
   phase: 'staging' | 'production' = 'production',
@@ -113,12 +111,13 @@ function verificationFixture(
     .mockResolvedValue(undefined);
   const save = vi.fn<VerificationOptions['save']>();
   const respond = (url: URL) => {
-    const missing = missingResponse(dist, url);
-    if (missing) return missing;
+    const missing = missingDocument(url);
     const file =
+      missing?.file ??
       sitePages.find(({ path }) => '/' + path === url.pathname)?.file ??
       url.pathname.slice(1);
     return new Response(readFileSync(join(dist, file)), {
+      status: missing ? 404 : 200,
       headers: {
         'Content-Type':
           file === cvPath
@@ -131,6 +130,7 @@ function verificationFixture(
           : file === cvPath
             ? cvCache
             : 'must-revalidate',
+        ...(missing && missingHeaders),
         'X-Robots-Tag': 'noindex',
       },
     });
@@ -1332,13 +1332,14 @@ it('confines the protection bypass to immutable deployment requests and detects 
     expect(new Headers(init.headers).get('x-vercel-protection-bypass')).toBe(
       url.origin === new URL(productionUrl).origin ? null : 'fixture-bypass',
     );
-    const missing = missingResponse(dist, url);
-    if (missing) return Promise.resolve(missing);
+    const missing = missingDocument(url);
     const path =
+      missing?.file ??
       sitePages.find(({ path: route }) => '/' + route === url.pathname)?.file ??
       url.pathname.slice(1);
     return Promise.resolve(
       new Response(readFileSync(join(dist, path)), {
+        status: missing ? 404 : 200,
         headers: {
           'Content-Type':
             path === cvPath
@@ -1351,6 +1352,7 @@ it('confines the protection bypass to immutable deployment requests and detects 
             : path === cvPath
               ? cvCache
               : 'must-revalidate',
+          ...(missing && missingHeaders),
           'X-Robots-Tag': 'noindex',
         },
       }),
