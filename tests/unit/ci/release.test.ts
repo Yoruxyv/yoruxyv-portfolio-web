@@ -13,6 +13,7 @@ import {
 } from '../../../scripts/ci/browser-runtime';
 
 const step = z.object({
+  name: z.string().optional(),
   id: z.string().optional(),
   run: z.string().optional(),
   if: z.string().optional(),
@@ -114,6 +115,10 @@ it('provisions all three headless browser engines and runs full static quality',
         required: z.object({
           if: z.string(),
           needs: z.array(z.string()),
+          permissions: z.strictObject({
+            actions: z.literal('read'),
+            contents: z.literal('read'),
+          }),
           steps: z.array(step),
         }),
       }),
@@ -140,7 +145,7 @@ it('provisions all three headless browser engines and runs full static quality',
     'fail-fast': false,
     matrix: {
       task: ['chromium', 'compatibility'],
-      part: [1, 2],
+      part: [1, 2, 3, 4],
       include: [{ task: 'lighthouse' }],
     },
   });
@@ -187,15 +192,27 @@ it('provisions all three headless browser engines and runs full static quality',
   expect(run).toBeGreaterThan(audio);
   expect(commands[run]).toContain('chromium) projects=(chromium)');
   expect(commands[run]).toContain('compatibility) projects=(firefox webkit)');
-  expect(commands[run]).toContain('1) filter=--test-list ;;');
-  expect(commands[run]).toContain('2) filter=--test-list-invert ;;');
-  expect(commands[run]).toContain('"$filter" scripts/ci/playwright-files.txt');
+  expect(commands[run]).toContain('filter=--test-list\n');
+  expect(commands[run]).toContain(
+    '1|2|3) list="scripts/ci/playwright/$PORTFOLIO_BROWSER_PART.txt" ;;',
+  );
+  expect(commands[run]).toMatch(/4\)\s+filter=--test-list-invert/);
+  expect(commands[run]).toContain(
+    `awk '1' scripts/ci/playwright/{1,2,3}.txt > "$list"`,
+  );
+  expect(commands[run]).toContain('test -s "$list"');
+  expect(commands[run]).toContain(
+    '"$filter" "$list" --reporter=line,./scripts/ci/playwright-report.ts',
+  );
   expect(browser.steps.find((s) => s.run === commands[run])?.env).toEqual({
     PORTFOLIO_BROWSER_GROUP: '${{ matrix.task }}',
     PORTFOLIO_BROWSER_PART: '${{ matrix.part }}',
     BUILD_SHA: '${{ needs.site.outputs.build_sha }}',
   });
   const suffix = '${{ matrix.task }}-${{ matrix.part }}';
+  expect(
+    browser.steps.find((s) => s.with?.name?.startsWith('playwright-shard-'))?.name,
+  ).toBe('Preserve shard results (attempt ${{ github.run_attempt }})');
   expect(browser.steps.find((s) => s.id === 'playwright')?.run).toBe(commands[run]);
   expect(
     browser.steps.find((s) => s.with?.name?.startsWith('playwright-shard-'))?.if,
@@ -224,6 +241,14 @@ it('provisions all three headless browser engines and runs full static quality',
   expect(required.if).toBe('${{ always() }}');
   expect(required.needs).toEqual(['site', 'security', 'browser', 'external-links']);
   const gate = required.steps.map((step) => step.run).join('\n');
+  const producer = required.steps.find((s) => s.run?.includes('gh api'));
+  expect(producer?.if).toBe("github.run_attempt != '1'");
+  expect(producer?.run).toContain(
+    'runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100',
+  );
+  expect(producer?.run).toContain('> "$RUNNER_TEMP/playwright-jobs.json"');
+  expect(producer?.env).toEqual({ GH_TOKEN: '${{ github.token }}' });
+  expect(required.steps[1]).toEqual(producer);
   expect(gate).toContain('length == 3 and all(.[]; .result == "success")');
   expect(gate).toContain('test "$SCANS" = success');
   expect(gate).toContain('[[ "$LIGHTHOUSE" =~ ^[1-9][0-9]*$ ]]');
