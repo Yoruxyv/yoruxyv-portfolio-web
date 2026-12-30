@@ -100,11 +100,28 @@ async function base() {
   assert(entry.type === 'file' && entry.encoding === 'base64' && entry.size <= 8192);
   return { oid, record: JSON.parse(Buffer.from(entry.content, 'base64')) };
 }
+function checkSupersession(data) {
+  assert.match(data.supersededBy, /^[a-f0-9]{40}$/);
+  assert.notEqual(data.supersededBy, data.revision);
+  assert.match(data.manifestSha256, /^[a-f0-9]{64}$/);
+  assert.equal(data.verification, undefined);
+  if (
+    'deploymentId' in data ||
+    'deploymentUrl' in data ||
+    'stagingVerification' in data
+  ) {
+    assert.match(data.deploymentId, /^dpl_[a-z0-9]+$/i);
+    assert.match(data.deploymentUrl, /^https:\/\/[a-z0-9-]+\.vercel\.app\/$/);
+    const check = data.stagingVerification;
+    assert(Number.isSafeInteger(check?.attempts) && check.attempts > 0);
+    assert.equal(check.deadlineExceeded, false);
+  }
+}
 async function verifiedSource(ctx, api = get, read = readEvidence) {
   const page = await api('actions/artifacts?name=vercel-deployment&per_page=100');
   const list = ordered(page.artifacts, ctx.id);
   // An automatic event may only use its own run. A preview or manual refresh
-  // may pass over confirmed staging-only receipts, never failed promotions.
+  // may pass over confirmed non-publications, never failed promotions.
   if (ctx.run && list[0]?.workflow_run.id !== ctx.run.id) return null;
   // A staging-only rerun can contribute several receipts but only one source.
   const seen = new Set();
@@ -124,7 +141,8 @@ async function verifiedSource(ctx, api = get, read = readEvidence) {
     assert.equal(proof.id, item.id);
     const data = read(proof, repo);
     assert.equal(data.revision, run.head_sha);
-    if (data.state === 'staging-verified') {
+    if (data.state === 'superseded') checkSupersession(data);
+    if (data.state === 'staging-verified' || data.state === 'superseded') {
       if (ctx.run) return null;
       continue;
     }

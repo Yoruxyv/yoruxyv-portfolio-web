@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { cvPath, sitePages, privacyPages, missingPages } from '#portfolio-site';
 import { spawnSync } from 'node:child_process';
-import { renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, renameSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   assertFresh,
@@ -97,7 +97,7 @@ const verificationStates = {
 } as const;
 type VerificationState =
   (typeof verificationStates)[keyof typeof verificationStates][number];
-type ReceiptState = 'promotion-requested' | VerificationState;
+type ReceiptState = 'promotion-requested' | 'superseded' | VerificationState;
 type DeploymentCheck = (signal: AbortSignal) => Promise<void>;
 
 function requestSignal(timeout: number, deadline?: AbortSignal) {
@@ -276,8 +276,33 @@ function assetDiagnostics(path: string, response?: Response): AssetDiagnostics {
   };
 }
 
-// An alias can already point to the new ID while one edge still serves the
-// previous page. Resolve only the recorded rollback ID, never a response header.
+// Resolve only the recorded rollback ID, never a response header.
+function productionIdentity(
+  deployment: Record<string, unknown>,
+  id: string,
+  project: string,
+) {
+  const meta = object(deployment['meta']);
+  const revision = meta['sourceRevision'];
+  const manifest = meta['releaseManifestSha256'];
+  const host = deployment['url'];
+  if (
+    deployment['id'] !== id ||
+    deployment['projectId'] !== project ||
+    deployment['readyState'] !== 'READY' ||
+    deployment['target'] !== 'production' ||
+    typeof revision !== 'string' ||
+    !/^[a-f0-9]{40}$/.test(revision) ||
+    typeof manifest !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(manifest) ||
+    typeof host !== 'string' ||
+    !immutableHost.test(host)
+  )
+    return;
+  return { host, revision, manifest, createdAt: deployment['createdAt'] };
+}
+
+// An alias can already point to the new ID while one edge still serves the previous page.
 async function comparePreviousPage(
   previous: PreviousProduction,
   release: Release,
@@ -288,25 +313,14 @@ async function comparePreviousPage(
   signal: AbortSignal,
 ): Promise<PreviousPage> {
   signal.throwIfAborted();
-  const deployment = await previous.lookup(signal);
-  const meta = object(deployment['meta']);
-  const revision = meta['sourceRevision'];
-  const manifest = meta['releaseManifestSha256'];
-  const host = deployment['url'];
-  if (
-    deployment['id'] !== previous.id ||
-    deployment['projectId'] !== previous.project ||
-    deployment['readyState'] !== 'READY' ||
-    deployment['target'] !== 'production' ||
-    typeof revision !== 'string' ||
-    !/^[a-f0-9]{40}$/.test(revision) ||
-    typeof manifest !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(manifest) ||
-    manifest === release.manifestSha256 ||
-    typeof host !== 'string' ||
-    !immutableHost.test(host)
-  )
+  const identity = productionIdentity(
+    await previous.lookup(signal),
+    previous.id,
+    previous.project,
+  );
+  if (!identity || identity.manifest === release.manifestSha256)
     return 'invalid-identity';
+  const { host, revision } = identity;
   signal.throwIfAborted();
   const headers = new Headers();
   if (previous.bypass) headers.set('x-vercel-protection-bypass', previous.bypass);
@@ -677,8 +691,74 @@ async function api(base: string, path: string, token: string, deadline?: AbortSi
     redirect: 'error',
     signal: requestSignal(20_000, deadline),
   });
-  assert(response.ok, `Release API request failed (HTTP ${response.status}).`);
+  assert(
+    response.status === 200,
+    `Release API request failed (HTTP ${response.status}).`,
+  );
   return object(await response.json());
+}
+
+type Lookup = (path: string) => Promise<Record<string, unknown>>;
+
+async function mainRevision(github: Lookup) {
+  const ref = await github('git/ref/heads/main');
+  const target = object(ref['object']);
+  const sha = target['sha'];
+  assert(
+    ref['ref'] === 'refs/heads/main' &&
+      target['type'] === 'commit' &&
+      typeof sha === 'string' &&
+      /^[a-f0-9]{40}$/.test(sha),
+    'Cannot establish the main revision.',
+  );
+  return sha;
+}
+
+// Compare immutable endpoints. Without pagination GitHub returns the tip
+// last even when the comparison is truncated to 250 commits.
+async function requireDescendant(github: Lookup, base: string, head: string) {
+  const comparison = await github(`compare/${base}...${head}`);
+  const count = comparison['ahead_by'];
+  const commits: unknown = comparison['commits'];
+  assert(
+    comparison['status'] === 'ahead' &&
+      comparison['behind_by'] === 0 &&
+      typeof count === 'number' &&
+      Number.isSafeInteger(count) &&
+      count > 0 &&
+      comparison['total_commits'] === count &&
+      object(comparison['base_commit'])['sha'] === base &&
+      object(comparison['merge_base_commit'])['sha'] === base &&
+      Array.isArray(commits) &&
+      commits.length === Math.min(count, 250) &&
+      object(commits.at(-1))['sha'] === head,
+    'Unverified main history. Check for a rollback or divergent commits.',
+  );
+}
+
+/** Only an observed, proven forward move can retire an unpublished release.
+ * Check the serving revision too, including when a rerun finds main rewound
+ * to its own SHA. The final check only needs the already anchored candidate. */
+export async function successor(github: Lookup, revision: string, serving = revision) {
+  let head = await mainRevision(github);
+  if (serving !== revision && serving !== head)
+    await requireDescendant(github, serving, head);
+  if (head === revision) return;
+  // A second merge during comparison is safe only if that transition also
+  // moves forward. Bound the proof and reject an unstable or rewound ref.
+  let base = revision;
+  for (let i = 0; i < 3; i++) {
+    await requireDescendant(github, base, head);
+    const current = await mainRevision(github);
+    if (current === head) return head;
+    assert(
+      current !== revision && current !== base,
+      'Main changed during ancestry verification.',
+    );
+    base = head;
+    head = current;
+  }
+  assert.fail('Main did not stabilize during ancestry verification.');
 }
 
 async function verifyDomains() {
@@ -721,12 +801,18 @@ export function servingDeployment(alias: Record<string, unknown>, project: strin
   return id;
 }
 
-function cli(args: string[], token: string, project: string, owner: string) {
+function cli(
+  args: string[],
+  token: string,
+  project: string,
+  owner: string,
+  directory: string,
+) {
   const executable = process.env.VERCEL_CLI_PATH;
   assert(executable, 'The pinned Vercel CLI is unavailable.');
   const result = spawnSync(
     process.execPath,
-    [executable, ...args, '--token', token, '--cwd', releaseDirectory],
+    [executable, ...args, '--token', token, '--cwd', directory],
     {
       encoding: 'utf8',
       timeout: 300_000,
@@ -747,7 +833,13 @@ function cli(args: string[], token: string, project: string, owner: string) {
   return result.stdout.trim();
 }
 
-async function publish() {
+/** Verify one artifact and retain the last durable transition on interruption.
+ * Only pre-promotion checks may report supersession. */
+export async function publish(
+  directory = releaseDirectory,
+  receiptFile = receiptPath,
+  runCli = cli,
+) {
   const {
     VERCEL_TOKEN: token,
     VERCEL_PROJECT_ID: project,
@@ -769,7 +861,7 @@ async function publish() {
     'refs/heads/main',
     'The production job requires main.',
   );
-  const release = verifyRelease(releaseDirectory, revision);
+  const release = verifyRelease(directory, revision);
   const scope = owner.startsWith('team_') ? '?teamId=' + encodeURIComponent(owner) : '';
   const vercel = (path: string, deadline?: AbortSignal) =>
     api('https://api.vercel.com', path + scope, token, deadline);
@@ -784,8 +876,72 @@ async function publish() {
     servingAlias === productionAlias ? apex : await vercel(servingAlias),
     project,
   );
+  const github: Lookup = (path) =>
+    api('https://api.github.com', `/repos/${repo}/${path}`, githubToken);
+  let id: string | undefined;
+  const details: {
+    deploymentUrl?: string;
+    stagingVerification?: Verification;
+    verification?: Verification;
+  } = {};
+  const save = (state: ReceiptState, supersededBy?: string) => {
+    const receipt = {
+      revision,
+      manifestSha256: release.manifestSha256,
+      observations: release.observations,
+      allowIndexing: release.allowIndexing,
+      previousProductionId: previous,
+      deploymentId: id,
+      state,
+      supersededBy,
+      ...details,
+    };
+    const temporary = receiptFile + '.tmp';
+    writeFileSync(temporary, JSON.stringify(receipt, null, 2) + '\n');
+    renameSync(temporary, receiptFile);
+  };
+  const confirmOwner = async () => {
+    assert.equal(
+      servingDeployment(await vercel(productionAlias), project),
+      previous,
+      'The production domain moved after verification.',
+    );
+  };
+  const superseded = async (serving = revision) => {
+    const next = await successor(github, revision, serving);
+    if (next) await confirmOwner();
+    assertFresh(release.observations);
+    if (!next) return false;
+    save('superseded', next);
+    const message = `Superseded by ${next} ${id ? 'after staging verification' : 'before staging'}. No promotion requested for ${revision}.`;
+    console.log('::notice title=Release superseded::' + message);
+    if (process.env.GITHUB_STEP_SUMMARY)
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + '\n');
+    return true;
+  };
+  if (promote) {
+    const live = productionIdentity(
+      await vercel('/v13/deployments/' + previous),
+      previous,
+      project,
+    );
+    assert(live, 'Cannot establish the serving production revision.');
+    if (await superseded(live.revision)) return;
+    // Scheduled builds can have different observations at the same commit.
+    // A still-fresh archive from yesterday must not roll back today's data.
+    if (live.revision === revision && live.manifest !== release.manifestSha256) {
+      const created = live.createdAt;
+      assert(
+        typeof created === 'number' &&
+          Number.isSafeInteger(created) &&
+          created > 0 &&
+          release.observations.every((stamp) => Date.parse(stamp) > created),
+        'Cannot prove the same-revision refresh is newer than production.',
+      );
+    }
+  }
   const url = immutableDeploymentUrl(
-    cli(
+    runCli(
       [
         'deploy',
         '--prebuilt',
@@ -800,35 +956,18 @@ async function publish() {
       token,
       project,
       owner,
+      directory,
     ),
   );
-  let id: string | undefined;
-  const checks: { stagingVerification?: Verification; verification?: Verification } =
-    {};
-  const receipt = {
-    revision,
-    manifestSha256: release.manifestSha256,
-    observations: release.observations,
-    allowIndexing: release.allowIndexing,
-    deploymentUrl: url,
-    previousProductionId: previous,
-  };
-  const save = (state: ReceiptState) => {
-    const temporary = receiptPath + '.tmp';
-    writeFileSync(
-      temporary,
-      JSON.stringify({ ...receipt, deploymentId: id, state, ...checks }, null, 2) +
-        '\n',
-    );
-    renameSync(temporary, receiptPath);
-  };
+  const stagedHost = new URL(url).hostname;
+  details.deploymentUrl = url;
   save('staged');
   await verifyDeployment({
     url,
     release,
     bypass: process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
     confirmIdentity: async (signal) => {
-      const staged = await vercel('/v13/deployments/' + new URL(url).hostname, signal);
+      const staged = await vercel('/v13/deployments/' + stagedHost, signal);
       signal.throwIfAborted();
       const found = staged['id'];
       const metadata = object(staged['meta']);
@@ -856,7 +995,7 @@ async function publish() {
       );
     },
     save: (state, result) => {
-      checks.stagingVerification = result;
+      details.stagingVerification = result;
       save(state);
     },
   });
@@ -876,24 +1015,12 @@ async function publish() {
     'test "$VERCEL_ENV" = production',
     'Set the production-only Ignored Build Step in Vercel before promoting.',
   );
-  assert.equal(
-    servingDeployment(await vercel(productionAlias), project),
-    previous,
-    'The production domain moved after verification.',
-  );
-  const main = await api(
-    'https://api.github.com',
-    `/repos/${repo}/git/ref/heads/main`,
-    githubToken,
-  );
-  assert.equal(
-    object(main['object'])['sha'],
-    revision,
-    'Main moved after verification.',
-  );
-  assertFresh(release.observations);
+  await confirmOwner();
+  if (await superseded()) return;
+  // GitHub and Vercel have no joint transaction. From this point on even
+  // a timeout may mean the alias moved. Never reclassify or redeploy here.
   save('promotion-requested');
-  cli(['promote', id, '--yes'], token, project, owner);
+  runCli(['promote', id, '--yes'], token, project, owner, directory);
   save('promoted');
   await verifyDeployment({
     url: productionUrl,
@@ -912,13 +1039,11 @@ async function publish() {
       );
     },
     save: (state, result) => {
-      checks.verification = result;
+      details.verification = result;
       save(state);
     },
   });
-  console.log(
-    `Verified production deployment ${id}. Previous deployment ${receipt.previousProductionId}.`,
-  );
+  console.log(`Verified production deployment ${id}. Previous deployment ${previous}.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
