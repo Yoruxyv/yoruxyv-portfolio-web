@@ -1,0 +1,7 @@
+portfolio/colophon.spec.ts
+portfolio/standalone.spec.ts
+sky/experiences/keepsake.spec.ts
+sky/experiences/nursery-loading.spec.ts
+sky/experiences/visitor.spec.ts
+sky/village/activation.spec.ts
+sky/village/adaptive.spec.ts
