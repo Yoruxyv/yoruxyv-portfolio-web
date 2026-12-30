@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { profile } from '@/profile/editorial';
+import { localizedProfile } from '@/profile/editorial';
 import { githubAccount, githubProfileUrl } from '@/profile/identity';
 import provenance from '@/content/provenance.json';
 import { indexable, indexingAtEdge, releaseBuild } from './indexing';
@@ -15,14 +15,14 @@ const { locale, t } = pageLanguage(Astro.url.pathname, import.meta.env.BASE_URL)
 const home = new URL(locales[locale].path, root);
 const translations = localizedUrls(root);
 const socialImage = socialImageFor(locale);
-const titleText = `${profile.displayName} | ${t('seo.topic')}`;
-const description = t('seo.description');
+const profile = localizedProfile(locale);
+const { title: titleText, description, topic, personFocus } = profile.seo;
 const person =
   locale === 'en'
     ? profile.personDescription
     : t('seo.personDescription', {
         name: profile.displayName,
-        focus: t('seo.personFocus'),
+        focus: personFocus,
       });
 const base = import.meta.env.BASE_URL.replace(/\/$/, '') + '/';
 if (releaseBuild && root.pathname !== base) {
@@ -36,8 +36,8 @@ const image = imageUrl.href;
 const { title, artist } = provenance.artwork;
 const imageAlt =
   locale === 'en'
-    ? `${profile.displayName}: ${t('seo.topic')}, over ${title} by ${artist}.`
-    : t('seo.socialImageAlt', { name: profile.displayName, topic: t('seo.topic') });
+    ? `${profile.displayName}: ${topic}, over ${title} by ${artist}.`
+    : t('seo.socialImageAlt', { name: profile.displayName, topic });
 const websiteId = new URL('#website', root).href;
 const personId = new URL('#person', root).href;
 const pageId = new URL('#profile', home).href;
