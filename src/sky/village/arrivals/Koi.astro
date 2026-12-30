@@ -29,8 +29,8 @@ const ripple = Array.from({ length: 9 });
   </g>
 </svg>
 <svg width="0" height="0" viewBox="-116 -36 232 72" class="ripples" fill="none">
-  {[0, 1].map(() => (
-    <g>
+  {[0, 1].map((wave) => (
+    <g data-finale={wave === 1 || undefined}>
       {ripple.map(() => (
         <ellipse rx="97.1" ry="17.76" />
       ))}

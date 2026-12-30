@@ -280,13 +280,19 @@ export function journey(
   // The loader calls its continuation once while this visit still owns boarding.
   let pending = 2;
   const later = setTimeout;
+  const cancel = clearTimeout;
   let enter: ReturnType<typeof later> | undefined;
   function reveal() {
-    pending--;
-    if (!pending) {
+    if (--pending === 0) {
       classList.add('landing');
-      clearTimeout(end);
-      end = later(done, 370);
+      // A late paint can start the waves after the normal cleanup deadline.
+      // Keep the hard bound for a suppressed animation. Input never waits for it.
+      const finale = layer.querySelector('[data-finale]');
+      if (finale) on(finale, 'animationend', done);
+      else {
+        cancel(end);
+        end = later(done, 370);
+      }
       enter = later(allow, 310);
     }
   }
@@ -308,25 +314,20 @@ export function journey(
     release();
   }
 
-  function done() {
-    finish(false);
-  }
   let end = later(done, 8450);
-  function finish(skip = true) {
+  function done() {
     if (owner.signal.aborted) return;
-    clearTimeout(land);
-    clearTimeout(enter);
-    clearTimeout(end);
+    cancel(land);
+    cancel(enter);
+    cancel(end);
     owner.abort();
     layer.remove();
     allow();
-    if (skip) {
-      classList.remove('landing');
-      delete dialog.dataset.windowFlight;
-    }
   }
   const skipFlight = () => {
-    finish();
+    done();
+    classList.remove('landing');
+    delete dialog.dataset.windowFlight;
   };
   on(signal, 'abort', skipFlight);
   on(motion, 'change', skipFlight);
