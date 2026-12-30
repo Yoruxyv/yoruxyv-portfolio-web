@@ -91,7 +91,6 @@ export function mount({ scene, dialog, opener, signal, still }: Visit) {
   let pages = progress();
   const state = (i: number) => Number(pages[i]);
   const available = (i: number) => i !== 5 || !!state(0);
-  if (!available(bookmark)) bookmark = 0;
   const neighbor = (step: number) =>
     current < 0 ? bookmark : current + step * (available(current + step) ? 1 : 2);
   function leaf(i: number, left = false) {
@@ -152,7 +151,11 @@ export function mount({ scene, dialog, opener, signal, still }: Visit) {
     find(index, 'span').textContent = stars;
   }
   function render() {
+    // The staged destination can disappear while the fold is moving. Resolve
+    // both positions before building leaves, announcing or marking a page read.
     pages = progress();
+    if (!available(current)) current = 0;
+    if (!available(bookmark)) bookmark = 0;
     book.classList.toggle('closed', current < 0);
     book.classList.remove('hinging');
     book.replaceChildren();
@@ -327,12 +330,7 @@ export function mount({ scene, dialog, opener, signal, still }: Visit) {
   };
   on(stage, 'touchcancel', cancel);
   on(window, 'storage', () => {
-    if (!moving) {
-      pages = progress();
-      if (!available(current)) current = 0;
-      if (!available(bookmark)) bookmark = 0;
-      render();
-    }
+    if (!moving) render();
   });
   on(mobile, 'change', () => {
     if (!moving) render();
