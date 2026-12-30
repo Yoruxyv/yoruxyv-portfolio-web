@@ -394,6 +394,7 @@ body {
   }
 }
 
+.story-shelf:not(:has(a, button:not([hidden]))),
 [hidden] {
   display: none !important;
 }

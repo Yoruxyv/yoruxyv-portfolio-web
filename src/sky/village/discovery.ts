@@ -25,7 +25,6 @@ export function mountDiscovery(
     'button[aria-controls]',
   );
   bindVillageWindows(villageWindows, launch, signal);
-  map.hidden = false;
   let timeout = 0;
   let frame = 0;
   on(moon, 'click', () => {
@@ -62,4 +61,5 @@ export function mountDiscovery(
     clearTimeout(timeout);
     cancelAnimationFrame(frame);
   });
+  map.hidden = false;
 }

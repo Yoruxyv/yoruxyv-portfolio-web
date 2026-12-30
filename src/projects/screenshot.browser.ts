@@ -1,12 +1,13 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { listeners, onAbort } from '@/shared/listen';
+import { bindAction, listeners, onAbort } from '@/shared/listen';
 import { byId } from '@/shared/by-id';
 import { pageDialog } from '@/browser/dialogs';
 
 /** Connect screenshot triggers to the shared viewer until page teardown. */
 export function mountLightbox(signal: AbortSignal) {
+  if (!('IntersectionObserver' in window)) return;
   const viewer = pageDialog('project-lightbox', signal);
   const output = byId('lightbox-image');
   const title = byId('lightbox-title');
@@ -38,7 +39,7 @@ export function mountLightbox(signal: AbortSignal) {
   });
   for (const button of buttons) {
     nearby.observe(button);
-    on(button, 'click', () => {
+    bindAction(button, signal, () => {
       reveal(button);
       const source = button.querySelector('img');
       if (!source) return;

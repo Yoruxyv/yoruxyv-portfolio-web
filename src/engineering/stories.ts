@@ -31,14 +31,40 @@ document.addEventListener(
 );
 motion.reduced.addEventListener('change', stop, { signal });
 
-const panels = (
-  [
-    ['painting', painting],
-    ['fairy', fairy],
-    ['railway', railway],
-  ] as const
-).map(([id, mount]) => {
-  const section = required(document, '#' + id, HTMLElement);
-  return { section, ...mount(section, motion, signal) };
-});
-navigation(panels, motion, signal);
+try {
+  const panels = (
+    [
+      ['painting', painting],
+      ['fairy', fairy],
+      ['railway', railway],
+    ] as const
+  ).map(([id, mount]) => {
+    const section = required(document, '#' + id, HTMLElement);
+    return { section, ...mount(section, motion, signal) };
+  });
+  navigation(panels, motion, signal);
+} catch (error) {
+  // Release partially installed panel handlers and restore native fragment navigation.
+  lifetime.abort();
+  stop();
+  document.documentElement.classList.remove('enabled');
+  for (const section of document.querySelectorAll<HTMLElement>(
+    'main section[role="tabpanel"]',
+  )) {
+    section.hidden = false;
+    section.removeAttribute('role');
+    section.setAttribute('aria-labelledby', 'title-' + section.id);
+    section.removeAttribute('tabindex');
+  }
+  for (const tab of document.querySelectorAll<HTMLElement>('.skyway [role="tab"]')) {
+    tab.removeAttribute('role');
+    tab.removeAttribute('aria-selected');
+    tab.removeAttribute('aria-controls');
+    tab.removeAttribute('tabindex');
+  }
+  document.querySelector('.skyway')?.setAttribute('role', 'navigation');
+  document.querySelector('.skip')?.setAttribute('href', '#main');
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('.lang nav a'))
+    link.hash = '';
+  console.warn('Engineering controls unavailable', error);
+}

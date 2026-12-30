@@ -69,6 +69,7 @@ const profile = localizedProfile(locale);
     <button
       class="motion-toggle"
       id="motion-toggle"
+      disabled
       type="button"
       aria-label={t('home.pauseAnimation')}
       title={t('home.pauseMotionTitle')}
@@ -93,6 +94,7 @@ const profile = localizedProfile(locale);
     <button
       class="motion-toggle"
       id="listen"
+      hidden
       type="button"
       data-preference="midnight-frequencies.environment.v1"
       aria-pressed="false"

@@ -38,3 +38,13 @@ export function listeners(signal: AbortSignal) {
     target.addEventListener(type, handler, { ...options, signal });
   };
 }
+
+/** Reveal a progressively enhanced control only after its own action is bound. */
+export function bindAction(
+  button: HTMLElement,
+  signal: AbortSignal,
+  action: (event: MouseEvent) => void,
+) {
+  button.addEventListener('click', action, { signal });
+  button.hidden = false;
+}

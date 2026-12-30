@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { listeners } from '@/shared/listen';
+import { bindAction, listeners } from '@/shared/listen';
 import { byId } from '@/shared/by-id';
 import { pageDialog } from '@/browser/dialogs';
 
@@ -118,7 +118,7 @@ export function mountEvidence(signal: AbortSignal) {
     const key = openProject ? `project-${openProject}` : `story-${openStory ?? ''}`;
     const template = byId('evidence-' + key);
     if (!(template instanceof HTMLTemplateElement)) continue;
-    on(button, 'click', () => {
+    bindAction(button, signal, () => {
       title.textContent = template.dataset.title ?? '';
       kicker.textContent = template.dataset.kicker ?? '';
       content.replaceChildren(template.content.cloneNode(true));

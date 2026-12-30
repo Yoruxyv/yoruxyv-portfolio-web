@@ -80,7 +80,7 @@ const archiveDate = date(snapshot.observedAt);
     </div>
     <div class="story-grid">
       {stories.map((story) => (
-        <button class="story-card" type="button" data-open-story={story.id}>
+        <button class="story-card" hidden type="button" data-open-story={story.id}>
           <span class="story-kind">{copy(story.kind)}</span>
           <strong>{copy(story.title)}</strong>
           <span class="story-teaser">{copy(story.teaser)}</span>
@@ -110,7 +110,7 @@ const archiveDate = date(snapshot.observedAt);
       aria-label={t('contributions.filtersLabel')}
     >
       {filters.map(([key, label]) => (
-        <button type="button" data-category={key} aria-pressed={key === 'all'}>
+        <button hidden type="button" data-category={key} aria-pressed={key === 'all'}>
           {label}
           <span class="filter-count">{number(counts[key])}</span>
         </button>
