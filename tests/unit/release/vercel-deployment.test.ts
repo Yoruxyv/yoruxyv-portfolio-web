@@ -129,7 +129,9 @@ function verificationFixture(
             ? 'application/pdf'
             : file.endsWith('.jpg')
               ? 'image/jpeg'
-              : 'text/plain',
+              : file.endsWith('.html')
+                ? 'text/html'
+                : 'text/plain',
         'Cache-Control': [avatar, asset].includes(url.pathname)
           ? 'immutable'
           : file === cvPath
@@ -267,7 +269,9 @@ const project = 'prj_portfolio';
 // Synthetic pages reproduce the incident lengths. The scheduled refresh changed
 // the manifest on the same revision, while the earlier push changed the revision.
 function propagationFixture(path = '/engineering/', oldSize = 1200, newSize = 1200) {
-  const checks = verificationFixture('production', { [path]: newSize });
+  const missing = missingDocument(new URL(path, productionUrl));
+  const key = missing ? '/' + missing.path : path;
+  const checks = verificationFixture('production', { [key]: newSize });
   const sourceRevision = path === '/' ? revision : 'b'.repeat(40);
   const oldPage = Buffer.from(
     `<a href="https://github.com/Yoruxyv/yoruxyv-portfolio-web/tree/${sourceRevision}">Previous</a>`.padEnd(
@@ -288,8 +292,11 @@ function propagationFixture(path = '/engineering/', oldSize = 1200, newSize = 12
   const previous = { id: previousId, project, lookup, bypass: 'fixture-secret' };
   const cached = (body = oldPage) =>
     new Response(body, {
+      status: missing ? 404 : 200,
       headers: {
-        'cache-control': 'public, max-age=0, must-revalidate',
+        ...securityHeaders,
+        'content-type': 'text/html',
+        'cache-control': missing ? 'no-store' : 'public, max-age=0, must-revalidate',
         'x-vercel-cache': 'HIT',
         'x-robots-tag': 'noindex',
       },
@@ -300,6 +307,105 @@ function propagationFixture(path = '/engineering/', oldSize = 1200, newSize = 12
   const run = () => checks.verification(request, previous);
   return { ...checks, run, cached, oldPage, deployment, lookup, request, previous };
 }
+
+// Run 52703722943 served the prior 17,932-byte zh error page on a MISS.
+// Keep synthetic source links and bodies so no hosted artifact is needed.
+it.each([
+  ['/zh/lost/', 'MISS'],
+  ['/lost/index.html', 'HIT'],
+  ['/id/missing/verification/', 'MISS'],
+  ['/zh/engineering/', 'MISS'],
+  ['/id/privacy/', 'MISS'],
+  ['/', 'MISS'],
+])('rechecks %s after a verified previous document on %s', async (path, cache) => {
+  vi.useFakeTimers({ now: 0 });
+  const { run, request, respond, save, lookup, oldPage, cached, avatar } =
+    propagationFixture(path, 17_932, 17_932);
+  let stale = true;
+  request.mockImplementation((url) => {
+    if (url.pathname !== path || !stale) return Promise.resolve(respond(url));
+    const response = cached();
+    response.headers.set('x-vercel-cache', cache);
+    if (url.hostname === previousHost) stale = false;
+    return Promise.resolve(response);
+  });
+  await Promise.all([run(), vi.advanceTimersByTimeAsync(2_000)]);
+  expect(lookup).toHaveBeenCalledOnce();
+  expect(
+    request.mock.calls
+      .filter(([url]) => url.hostname === previousHost)
+      .map(([url]) => url.pathname),
+  ).toEqual([path]);
+  const routes = allRequests(avatar);
+  expect(request.mock.calls.slice(-routes.length).map(([url]) => url.pathname)).toEqual(
+    routes,
+  );
+  expect(save.mock.lastCall?.[0]).toBe('production-verified');
+  expect(save.mock.lastCall?.[1]).toMatchObject({
+    attempts: 2,
+    failures: [
+      {
+        path,
+        status: path.includes('lost') || path.includes('missing') ? 404 : 200,
+        vercelCache: cache,
+        mismatch: {
+          previousPage: 'matched',
+          actualBytes: oldPage.length,
+          actualSha256: sha256(oldPage),
+          expectedBytes: 17_932,
+        },
+      },
+    ],
+  });
+});
+
+it.each([
+  'Content-Security-Policy',
+  'X-Content-Type-Options',
+  'content-type',
+  'cache-control',
+  'x-robots-tag',
+])('rejects a previous error document with missing %s before lookup', async (name) => {
+  const { run, request, respond, cached, lookup, save } =
+    propagationFixture('/zh/lost/');
+  request.mockImplementation((url) => {
+    if (url.pathname !== '/zh/lost/') return Promise.resolve(respond(url));
+    const response = cached();
+    response.headers.delete(name);
+    return Promise.resolve(response);
+  });
+  await expect(run()).rejects.toThrow();
+  expect(lookup).not.toHaveBeenCalled();
+  expect(save.mock.lastCall?.[1].attempts).toBe(1);
+});
+
+it.each(['corrupt', 'soft 404', 'protected policy', 'protected status'])(
+  'rejects %s even on the same error route with matching lengths',
+  async (fault) => {
+    const path = '/zh/lost/';
+    const { run, request, respond, cached, oldPage, save } = propagationFixture(
+      path,
+      17_932,
+      17_932,
+    );
+    request.mockImplementation((url) => {
+      if (url.pathname !== path) return Promise.resolve(respond(url));
+      const protectedRead = url.hostname === previousHost;
+      const bytes = Buffer.from(oldPage);
+      if (!protectedRead && fault === 'corrupt') bytes[bytes.length - 1] = 0;
+      const response = cached(bytes);
+      response.headers.set('x-vercel-cache', 'MISS');
+      if (protectedRead && fault === 'protected policy')
+        response.headers.delete('cache-control');
+      if (fault === (protectedRead ? 'protected status' : 'soft 404'))
+        return Promise.resolve(new Response(bytes, { headers: response.headers }));
+      return Promise.resolve(response);
+    });
+    await expect(run()).rejects.toThrow();
+    expect(save.mock.lastCall?.[0]).toBe('production-verification-failed');
+    expect(save.mock.lastCall?.[1].attempts).toBe(1);
+  },
+);
 
 it.each([
   ['50246127828', '/id/', 205_825, 205_825],
@@ -359,6 +465,33 @@ it.each([
   },
 );
 
+it('preserves both previous responses when one batch recovers', async () => {
+  vi.useFakeTimers();
+  const { run, request, respond, save, cached, confirmAlias } =
+    propagationFixture('/lost/index.html');
+  request.mockImplementation((url) =>
+    Promise.resolve(
+      confirmAlias.mock.calls.length === 1 &&
+        ['/lost/index.html', '/missing/verification/'].includes(url.pathname)
+        ? cached()
+        : respond(url),
+    ),
+  );
+  await Promise.all([run(), vi.advanceTimersByTimeAsync(2000)]);
+  expect(save.mock.lastCall?.[1]).toMatchObject({
+    attempts: 2,
+    failures: [
+      {
+        path: '/lost/index.html',
+        mismatch: { previousPage: 'matched' },
+        concurrent: [
+          { path: '/missing/verification/', mismatch: { previousPage: 'matched' } },
+        ],
+      },
+    ],
+  });
+});
+
 it('never accepts a persistent previous page, including on the last pass', async () => {
   vi.useFakeTimers({ now: 0 });
   const { run, save, lookup, confirmAlias } = propagationFixture();
@@ -398,7 +531,8 @@ it('rejects a cache HIT with the previous length but an unknown digest immediate
 });
 
 it.each([
-  ['x-vercel-cache', 'MISS', 'Deployed bytes differ'],
+  ['content-type', 'text/plain', 'must be HTML'],
+  ['x-content-type-options', 'invalid', 'Unexpected X-Content-Type-Options'],
   ['cache-control', 'not-must-revalidate', 'must revalidate'],
   ['x-robots-tag', 'index', 'unexpected indexing policy'],
 ])('does not investigate a page with unexpected %s', async (key, value, message) => {
@@ -409,6 +543,53 @@ it.each([
   await expect(run()).rejects.toThrow(message);
   expect(request).toHaveBeenCalledOnce();
   expect(lookup).not.toHaveBeenCalled();
+});
+
+it('never retries unknown equal-length HTML on a MISS', async () => {
+  const { run, request, cached, oldPage, save } = propagationFixture();
+  const corrupt = Buffer.from(oldPage);
+  corrupt[corrupt.length - 1] = 0;
+  const response = cached(corrupt);
+  response.headers.set('x-vercel-cache', 'MISS');
+  request.mockResolvedValueOnce(response);
+  await expect(run()).rejects.toThrow('Deployed bytes differ');
+  expect(save.mock.lastCall?.[1]).toMatchObject({
+    attempts: 1,
+    failures: [
+      {
+        mismatch: { previousPage: 'different' },
+        retryInMs: null,
+      },
+    ],
+  });
+});
+
+it('cancels a pending recheck without starting another pass', async () => {
+  vi.useFakeTimers();
+  const { release, request, previous, save, confirmAlias } =
+    propagationFixture('/zh/lost/');
+  const controller = new AbortController();
+  const result = verifyDeployment({
+    url: productionUrl,
+    release,
+    request,
+    previous,
+    confirmAlias,
+    save,
+    signal: controller.signal,
+  });
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(save.mock.lastCall?.[0]).toBe('promoted');
+  controller.abort();
+  await expect(result).rejects.toThrow('Verification cancelled');
+  await vi.advanceTimersByTimeAsync(45_000);
+  expect(confirmAlias).toHaveBeenCalledOnce();
+  expect(save.mock.lastCall?.[0]).toBe('production-verification-failed');
+  expect(save.mock.lastCall?.[1]).toMatchObject({
+    attempts: 1,
+    deadlineExceeded: false,
+    failures: [{ path: '/zh/lost/' }],
+  });
 });
 
 it('keeps cached HTML mismatches terminal on staging', async () => {
@@ -590,6 +771,9 @@ it('recovers from an asset 404 with a fresh, complete apex pass', async () => {
           attempt: 1,
           phase: 'assets',
           path: avatar,
+          reason: `The deployment did not serve ${avatar}.`,
+          elapsedMs: 0,
+          retryInMs: 2000,
           status: 404,
           timestamp: now.toISOString(),
           vercelId: 'sin1::edge-12345',
@@ -773,6 +957,9 @@ it('recovers a staging stylesheet 404 on the same immutable URL and verifies eve
           attempt: 1,
           phase: 'assets',
           path: stylesheet,
+          reason: `The deployment did not serve ${stylesheet}.`,
+          elapsedMs: 0,
+          retryInMs: 2000,
           status: 404,
           timestamp: new Date(0).toISOString(),
           vercelId: 'iad1::edge-12345',
@@ -932,7 +1119,9 @@ function fixture(sizes: Record<string, number> = {}) {
   const missingSha256 = Object.fromEntries(
     missingPages.map(({ file, path, locale }) => {
       const html = Buffer.from(
-        `<html lang="${locale}"><meta name="robots" content="noindex"><a href="${repo}/tree/${revision}">Source</a><a href="${repo}/blob/${revision}/docs/licensing.md">License</a>`,
+        `<html lang="${locale}"><meta name="robots" content="noindex"><a href="${repo}/tree/${revision}">Source</a><a href="${repo}/blob/${revision}/docs/licensing.md">License</a>`.padEnd(
+          sizes['/' + path] ?? 0,
+        ),
       );
       mkdirSync(join(dist, path), { recursive: true });
       writeFileSync(join(dist, file), html);
@@ -1365,7 +1554,9 @@ it('confines the protection bypass to immutable deployment requests and detects 
               ? 'application/pdf'
               : path.endsWith('.jpg')
                 ? 'image/jpeg'
-                : 'text/plain',
+                : path.endsWith('.html')
+                  ? 'text/html'
+                  : 'text/plain',
           'Cache-Control': path.startsWith('profile/')
             ? 'immutable'
             : path === cvPath

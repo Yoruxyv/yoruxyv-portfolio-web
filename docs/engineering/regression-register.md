@@ -107,6 +107,10 @@ Both jobs passed staging and the initial production alias check. Each then saw H
 
 Follow [release recovery](../operations/verification-and-release.md#recovery) before considering another publication.
 
+### Deployment propagation
+
+[Run 52703722943](https://github.com/Yoruxyv/yoruxyv-portfolio-web/actions/runs/52703722943) passed staging and returned the previous Chinese 404 on the apex. Both bodies had the same length. [Deployment tests](../../tests/unit/release/vercel-deployment.test.ts) exercise directory URLs, direct error files and nested misses with the previous deployment’s exact bytes. Retain the equal-length corruption, simultaneous failures, policy checks, alias drift and cancellation cases. A verified previous response only permits another complete pass. The [recovery guide](../operations/verification-and-release.md#recovery) describes the independent checks.
+
 ### Maintaining the controls
 
 - Use a deterministic clock for application timers and actual browser events for modal ownership. For a viewer regression, open A, call its native close method and activate B in one task, then await A's close. Check the new content and focus before dismissing B normally. Never clear the content in the test.
