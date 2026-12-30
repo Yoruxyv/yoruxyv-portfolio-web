@@ -25,7 +25,9 @@ flowchart LR
 
 [Afterglow](../../src/sky/village/Afterglow.astro) selects the illustration for each window. The popover clones only the selected drawing. Its stylesheet supplies deferred paths and joins the running flight clock. At 1,070 ms the bloom begins to take the shape of the illustration. Each finished light removes itself. The drawing can continue while the loader waits for a verified scene.
 
-Begin the 310 ms reveal when preparation and arrival are both ready. Check the flight clock at 1,360 ms and allow up to 64 ms of alignment. Remove the popover 370 ms after landing. The loader still owns the eight-second deadline, localized status and Retry. A final guard at 8,450 ms bounds the popover lifetime. Cancellation, resize, page exit, visibility, motion preference changes and non-Escape keyboard input release the flight. Escape uses the dialog close path. See the [arrival measurements](../engineering/cinematic-arrivals.md) and check [activation, focus and discovery](../../tests/e2e/sky/village) under delayed delivery.
+The loader clears the status after a verified mount. During boarding the dialog ignores pointer input, even when Close has focus. Escape uses the dialog close path. Start the reveal once the mount and the 1,360 ms flight checkpoint are both ready, with up to 64 ms for clock alignment. The scene stays inert through the 310 ms fade. Check the visit again before enabling interaction.
+
+Ordinary artwork clears 370 ms after landing starts. Moonkeeper keeps the last ripple until its animation ends, bounded by the original 8,450 ms flight guard. Neither artwork cleanup nor sound playback delays input. The loader independently owns the eight-second load deadline, localized status and Retry. Cancellation, resize, page exit, visibility, motion preference changes and non-Escape keyboard input can release the flight. See the [arrival measurements](../engineering/cinematic-arrivals.md) and check [activation, focus and discovery](../../tests/e2e/sky/village) under delayed delivery.
 
 ## One dialog, many visits
 
