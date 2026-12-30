@@ -84,6 +84,10 @@ Each row records a disposition, the property at risk and the check that exercise
 | 8270716, #77                   | Native close delivery must precede assertions about timed teardown.                                | Extend. Village awaits close before advancing the fade clock. Nursery-loading separately checks retry, late response, fade interruption and artwork transfer. Unit experience checks exactly-once release during async mounting. | Synthetic clocks control application timers only.                     |
 | E11-C                          | Each deferred request needs the selected owner, generation and matching route.                     | Extend. Performance-report varies switch, close, locale, generation and path. Browser performance checks emitted traffic.                                                                                                        | Authorization depends on an accurate independent ownership inventory. |
 
+### Playwright dependency timeouts
+
+In run [52550506313](https://github.com/Yoruxyv/yoruxyv-portfolio-web/actions/runs/52550506313/job/162592254410), both compatibility shards stopped before the browser tests. A child-process timeout bypassed the mirror retry. Keep the Ubuntu process group deadline, package-state checks and source restoration together. The browser-runtime tests cover timeout recovery, terminal failures, cancellation, bounded attempts and an actual Linux timeout. Browser-apt tests cover restoration. The release workflow tests keep report uploads mandatory whenever Playwright runs. Recheck the process tree and package tools when changing the Ubuntu image or Playwright launcher.
+
 ## Failure triage and maintenance
 
 The E11 review found 90 failed workflow summaries across Quality (49), PR labels (22), the historical deployment workflow (15) and external links (4). These are workflow results, not 90 separate defects. The following representative job logs establish the distinctions that matter when another check fails.
