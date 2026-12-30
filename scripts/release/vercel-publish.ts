@@ -29,6 +29,8 @@ const fingerprintedAsset =
   /^\/(?:_astro\/[\w.-]+\.[\w-]{8}\.[a-z\d]+|profile\/[a-f\d]{64}\.webp)$/;
 
 type PreviousPage = 'matched' | 'different' | 'invalid-identity' | 'unavailable';
+type DocumentKind = 'page' | 'missing';
+const sourceLink = 'href="https://github.com/Yoruxyv/yoruxyv-portfolio-web/tree/';
 type AssetDiagnostics = {
   path: string;
   status: number | null;
@@ -54,9 +56,13 @@ function canRetryAsset(asset?: AssetDiagnostics) {
 class AssetVerificationError extends Error {
   readonly diagnostics: AssetDiagnostics;
 
-  constructor(message: string, diagnostics: AssetDiagnostics) {
+  readonly document: DocumentKind | undefined;
+  concurrent?: AssetDiagnostics[];
+
+  constructor(message: string, diagnostics: AssetDiagnostics, document?: DocumentKind) {
     super(message);
     this.diagnostics = diagnostics;
+    this.document = document;
   }
 }
 
@@ -72,6 +78,10 @@ type PreviousProduction = {
 type VerificationFailure = {
   attempt: number;
   phase: 'identity' | 'alias' | 'assets';
+  elapsedMs: number;
+  reason: string;
+  retryInMs: number | null;
+  concurrent?: AssetDiagnostics[];
   timestamp: string;
 } & Partial<AssetDiagnostics>;
 
@@ -136,34 +146,58 @@ function cacheDirectives(headers: Headers) {
   return directives;
 }
 
-async function verifyAssetResponse(
+function checkSecurity(path: string, headers: Headers) {
+  for (const [name, value] of Object.entries(securityHeaders))
+    assert(headers.get(name) === value, `Unexpected ${name} on /${path}.`);
+}
+
+// Both the observed page and the rollback proof must obey the document
+// contract. A matching stale body cannot excuse a simultaneous policy failure.
+function checkResponse(
   path: string,
-  file: Release['files'][number],
   response: Response,
+  kind: DocumentKind | undefined,
   expectedNoindex: boolean,
-  missing: boolean,
 ) {
-  if (missing) {
-    assert.equal(response.status, 404, `Expected HTTP 404 for /${path}.`);
-    assert(
-      /^text\/html(?:\s*;|$)/i.test(response.headers.get('content-type') ?? ''),
-      'The missing page must be HTML.',
-    );
-    assert(
-      cacheDirectives(response.headers).includes('no-store'),
-      'The missing page must not be cached.',
-    );
-  } else {
-    assert.equal(response.status, 200, `The deployment did not serve /${path}.`);
-  }
+  const missing = kind === 'missing';
+  assert(
+    response.status === (missing ? 404 : 200),
+    missing
+      ? `Expected HTTP 404 for /${path}.`
+      : `The deployment did not serve /${path}.`,
+  );
   const noindex = /\bnoindex\b/i.test(response.headers.get('x-robots-tag') ?? '');
   assert.equal(
     noindex,
     missing || expectedNoindex,
     `The deployment returned an unexpected indexing policy for /${path}.`,
   );
+  if (!kind) return;
+  assert(
+    /^text\/html(?:\s*;|$)/i.test(response.headers.get('content-type') ?? ''),
+    'The document must be HTML.',
+  );
+  assert(
+    cacheDirectives(response.headers).includes(
+      missing ? 'no-store' : 'must-revalidate',
+    ),
+    missing
+      ? 'The missing page must not be cached.'
+      : 'Unversioned release files must revalidate.',
+  );
+  checkSecurity(path, response.headers);
+}
+
+async function verifyAssetResponse(
+  path: string,
+  file: Release['files'][number],
+  response: Response,
+  expectedNoindex: boolean,
+  document: DocumentKind | undefined,
+) {
+  checkResponse(path, response, document, expectedNoindex);
   const cache = cacheDirectives(response.headers);
-  if (revalidatedPaths.has(path))
+  if (!document && revalidatedPaths.has(path))
     assert(
       cache.includes('must-revalidate'),
       'Unversioned release files must revalidate.',
@@ -187,6 +221,9 @@ async function verifyAssetResponse(
       actualBytes: bytes.length,
       expectedSha256: file.sha256,
       actualSha256: digest,
+      // Only a negative filter. Never derive the rollback identity from this body.
+      candidate:
+        document && Buffer.from(bytes).includes(sourceLink) ? document : undefined,
     };
   }
   if (sitePages.some(({ image }) => image === path))
@@ -221,11 +258,7 @@ async function verifyAssetResponse(
       type === 'text/javascript' || type === 'application/javascript',
       'The module must have a JavaScript MIME type.',
     );
-  // A stale digest is handled separately. Only a byte-matched response can
-  // attest the new policy and a policy mismatch must never enter a retry.
-  for (const [name, value] of Object.entries(securityHeaders)) {
-    assert(response.headers.get(name) === value, `Unexpected ${name} on /${path}.`);
-  }
+  if (!document) checkSecurity(path, response.headers);
   return undefined;
 }
 
@@ -249,6 +282,7 @@ async function comparePreviousPage(
   previous: PreviousProduction,
   release: Release,
   path: string,
+  kind: DocumentKind,
   mismatch: NonNullable<AssetDiagnostics['mismatch']>,
   request: DeploymentRequest,
   signal: AbortSignal,
@@ -281,21 +315,14 @@ async function comparePreviousPage(
     redirect: 'error',
     signal: requestSignal(15_000, signal),
   });
-  if (
-    response.status !== 200 ||
-    !cacheDirectives(response.headers).includes('must-revalidate') ||
-    !/\bnoindex\b/i.test(response.headers.get('x-robots-tag') ?? '')
-  ) {
+  try {
+    checkResponse(path.slice(1), response, kind, true);
+  } catch {
     await response.body?.cancel();
     return 'unavailable';
   }
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (
-    !bytes.includes(
-      `href="https://github.com/Yoruxyv/yoruxyv-portfolio-web/tree/${revision}"`,
-    )
-  )
-    return 'invalid-identity';
+  if (!bytes.includes(sourceLink + revision + '"')) return 'invalid-identity';
   return bytes.length === mismatch.actualBytes &&
     sha256(bytes) === mismatch.actualSha256
     ? 'matched'
@@ -304,7 +331,7 @@ async function comparePreviousPage(
 
 // Drain the batch first. A known terminal failure takes precedence over any
 // propagation evidence, even when a different response arrives earlier.
-async function checkBatchFailures(
+async function classifyBatch(
   failures: AssetVerificationError[],
   previous: PreviousProduction | undefined,
   release: Release,
@@ -315,30 +342,65 @@ async function checkBatchFailures(
   if (!first) return;
   const errors = failures.filter(({ diagnostics }) => !canRetryAsset(diagnostics));
   const failure = errors[0] ?? first;
-  if (!previous || !deadline || !errors.length) throw failure;
-  const terminal = errors.find(
-    ({ diagnostics: asset }) =>
-      !asset.mismatch ||
-      asset.vercelCache !== 'HIT' ||
-      !sitePages.some(({ path }) => '/' + path === asset.path),
-  );
-  if (terminal) throw terminal;
+  if (!previous || !deadline || !errors.length) return failure;
+  // Cache status describes a CDN lookup, not which deployment handled it.
+  const terminal = errors.find((error) => !error.document);
+  if (terminal) return terminal;
   for (const error of errors) {
     const { path, mismatch } = error.diagnostics;
-    if (!mismatch) throw error;
+    if (!mismatch || !error.document) return error;
     // A failed comparison preserves the original integrity failure. Provider
     // errors, protected URLs and response bodies must stay out of diagnostics.
     mismatch.previousPage = await comparePreviousPage(
       previous,
       release,
       path,
+      error.document,
       mismatch,
       request,
       deadline,
     ).catch(() => 'unavailable' as const);
-    if (mismatch.previousPage !== 'matched') throw error;
+    if (mismatch.previousPage !== 'matched') return error;
   }
-  throw failure;
+  return failure;
+}
+
+function verificationTargets(release: Release) {
+  // Keep the document out of the initial access probe and require it on every pass.
+  const cv = verifiedCv(release.files, release.cvSha256);
+  // Keep the existing access probe and verification batches together. Check
+  // standalone notices and the CV on every pass after the interactive routes.
+  const notices = new Set(privacyPages.map(({ file }) => 'static/' + file));
+  const documents = new Set(missingPages.map(({ file }) => 'static/' + file));
+  const assets = release.files.filter(
+    (file) =>
+      file.path.startsWith('static/') &&
+      file !== cv &&
+      !notices.has(file.path) &&
+      !documents.has(file.path),
+  );
+  assets.push(...release.files.filter((file) => notices.has(file.path)), cv);
+  const targets = assets.map<{
+    file: Release['files'][number];
+    path: string;
+    url: string;
+    document: DocumentKind | undefined;
+  }>((file) => {
+    const path = file.path.slice('static/'.length);
+    const page = sitePages.find((item) => item.file === path);
+    const document: DocumentKind | undefined = page ? 'page' : undefined;
+    return { file, path, url: page?.path ?? path, document };
+  });
+  // Check both the language selector and a real filesystem miss, on the
+  // protected deployment before promotion and again on the apex afterwards.
+  for (const page of missingPages) {
+    const file = release.files.find((item) => item.path === 'static/' + page.file);
+    assert(file, 'Missing error document in release.');
+    for (const url of [page.path, page.file, page.prefix + 'missing/verification/']) {
+      targets.push({ file, path: url, url, document: 'missing' });
+    }
+  }
+  return targets;
 }
 
 /**
@@ -363,39 +425,12 @@ export async function smokeDeployment(
   const headers = new Headers();
   if (bypass && origin !== productionUrl)
     headers.set('x-vercel-protection-bypass', bypass);
-  // Keep the document out of the initial access probe and require it on every pass.
-  const cv = verifiedCv(release.files, release.cvSha256);
-  // Keep the existing access probe and verification batches together. Check
-  // standalone notices and the CV on every pass after the interactive routes.
-  const notices = new Set(privacyPages.map(({ file }) => 'static/' + file));
-  const documents = new Set(missingPages.map(({ file }) => 'static/' + file));
-  const assets = release.files.filter(
-    (file) =>
-      file.path.startsWith('static/') &&
-      file !== cv &&
-      !notices.has(file.path) &&
-      !documents.has(file.path),
-  );
-  assets.push(...release.files.filter((file) => notices.has(file.path)), cv);
-  const targets = assets.map((file) => {
-    const path = file.path.slice('static/'.length);
-    const page = sitePages.find((item) => item.file === path);
-    return { file, path, url: page?.path ?? path, missing: false };
-  });
-  // Check both the language selector and a real filesystem miss, on the
-  // protected deployment before promotion and again on the apex afterwards.
-  for (const page of missingPages) {
-    const file = release.files.find((item) => item.path === 'static/' + page.file);
-    assert(file, 'Missing error document in release.');
-    for (const url of [page.path, page.file, page.prefix + 'missing/verification/']) {
-      targets.push({ file, path: url, url, missing: true });
-    }
-  }
+  const targets = verificationTargets(release);
   const verify = async ({
     file,
     path,
     url: route,
-    missing,
+    document,
   }: (typeof targets)[number]) => {
     const target = new URL(route, origin);
     let response: Response | undefined;
@@ -406,14 +441,15 @@ export async function smokeDeployment(
         redirect: 'error',
         signal: requestSignal(15_000, deadline),
       });
-      const mismatch = await verifyAssetResponse(
+      const result = await verifyAssetResponse(
         path,
         file,
         response,
         expectedNoindex,
-        missing,
+        document,
       );
-      if (!mismatch) return undefined;
+      if (!result) return undefined;
+      const { candidate, ...mismatch } = result;
       const diagnostics = assetDiagnostics(target.pathname, response);
       diagnostics.mismatch = mismatch;
       const difference =
@@ -421,6 +457,7 @@ export async function smokeDeployment(
       return new AssetVerificationError(
         `Deployed ${difference} for /${path}.`,
         diagnostics,
+        candidate,
       );
     } catch (error) {
       if (response && !response.bodyUsed)
@@ -441,15 +478,100 @@ export async function smokeDeployment(
     const failures = (await Promise.all(batch.map(verify))).filter(
       (failure) => failure !== undefined,
     );
-    await checkBatchFailures(
+    const failure = await classifyBatch(
       failures,
       origin === productionUrl ? previous : undefined,
       release,
       request,
       deadline,
     );
+    if (failure) {
+      if (failures.length > 1)
+        failure.concurrent = failures
+          .filter((other) => other !== failure)
+          .map((other) => other.diagnostics);
+      throw failure;
+    }
     start += batch.length;
   }
+}
+
+function verificationFailure(
+  error: unknown,
+  phase: VerificationFailure['phase'],
+  attempt: number,
+  elapsedMs: number,
+) {
+  const assetError = error instanceof AssetVerificationError ? error : undefined;
+  const asset = assetError?.diagnostics;
+  const retry = canRetryAsset(asset) ? retryDelays[attempt] : undefined;
+  const failure: VerificationFailure = {
+    attempt,
+    elapsedMs,
+    reason: assetError?.message ?? phase + ' check failed',
+    retryInMs:
+      retry !== undefined && elapsedMs + retry < verificationDeadline ? retry : null,
+    phase,
+    timestamp: new Date().toISOString(),
+    ...asset,
+    ...(assetError?.concurrent && { concurrent: assetError.concurrent }),
+  };
+  return { failure, retry };
+}
+
+function verificationClock(name: string, cancellation?: AbortSignal) {
+  const started = performance.now();
+  const expiresAt = started + verificationDeadline;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const message = `${name} verification could not complete within 45 seconds.`;
+  const deadline = Promise.withResolvers<never>();
+  const cancel = () => {
+    controller.abort();
+    deadline.reject(
+      new Error(cancellation?.aborted ? 'Verification cancelled.' : message),
+    );
+  };
+  const timer = setTimeout(cancel, verificationDeadline);
+  cancellation?.addEventListener('abort', cancel, { once: true });
+  let exceeded = false;
+  const expired = (delay = 0) =>
+    performance.now() + delay >= expiresAt ||
+    (signal.aborted && !cancellation?.aborted);
+  const check = (delay = 0) => {
+    assert(!cancellation?.aborted, 'Verification cancelled.');
+    exceeded ||= expired(delay);
+    assert(!exceeded, message);
+  };
+  async function wait(delay: number) {
+    check(delay);
+
+    let backoff: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          backoff = setTimeout(resolve, delay);
+        }),
+        deadline.promise,
+      ]);
+    } finally {
+      clearTimeout(backoff);
+    }
+    check();
+  }
+  return {
+    signal,
+    check,
+    wait,
+    deadline: deadline.promise,
+    elapsed: () => Math.round(performance.now() - started),
+    exceeded: () => exceeded || expired(),
+    close() {
+      cancellation?.removeEventListener('abort', cancel);
+      clearTimeout(timer);
+      controller.abort();
+    },
+  };
 }
 
 /**
@@ -469,6 +591,7 @@ export async function verifyDeployment({
   save,
   request,
   previous,
+  signal: cancellation,
 }: {
   url: string;
   release: Release;
@@ -478,41 +601,26 @@ export async function verifyDeployment({
   save: (state: VerificationState, verification: Verification) => void;
   request?: DeploymentRequest | undefined;
   previous?: PreviousProduction | undefined;
+  signal?: AbortSignal;
 }) {
   const production = url === productionUrl;
   const name = production ? 'Production' : 'Staging';
   const [pending, verified, failed] =
     verificationStates[production ? 'production' : 'staging'];
-  const deadlineMessage = `${name} verification could not complete within 45 seconds.`;
-  const controller = new AbortController();
-  const { signal } = controller;
-  const expiresAt = performance.now() + verificationDeadline;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new Error(deadlineMessage));
-    }, verificationDeadline);
-  });
-  const expired = () => signal.aborted || performance.now() >= expiresAt;
+  const clock = verificationClock(name, cancellation);
+  const { signal, check: checkDeadline, deadline } = clock;
   const failures: VerificationFailure[] = [];
   let attempts = 0;
-  let deadlineExceeded = false;
-  const checkDeadline = (delay = 0) => {
-    deadlineExceeded = expired() || delay >= expiresAt - performance.now();
-    assert(!deadlineExceeded, deadlineMessage);
-  };
   const record = (state: VerificationState) => {
-    save(state, { attempts, failures: [...failures], deadlineExceeded });
+    save(state, {
+      attempts,
+      failures: [...failures],
+      deadlineExceeded: clock.exceeded(),
+    });
   };
   try {
     for (const delay of retryDelays) {
-      checkDeadline(delay);
-      if (delay)
-        await Promise.race([
-          new Promise<void>((resolve) => setTimeout(resolve, delay)),
-          deadline,
-        ]);
+      if (delay) await clock.wait(delay);
       checkDeadline();
       attempts++;
       let phase: VerificationFailure['phase'] = 'identity';
@@ -534,32 +642,32 @@ export async function verifyDeployment({
       try {
         await Promise.race([verifyPass(), deadline]);
       } catch (error) {
-        const asset =
-          error instanceof AssetVerificationError ? error.diagnostics : undefined;
-        const failure = {
-          attempt: attempts,
+        const { failure, retry } = verificationFailure(
+          error,
           phase,
-          timestamp: new Date().toISOString(),
-          ...asset,
-        };
+          attempts,
+          clock.elapsed(),
+        );
         failures.push(failure);
         console.warn(`${name} verification failure`, JSON.stringify(failure));
         checkDeadline();
-        if (attempts === retryDelays.length || !canRetryAsset(asset)) throw error;
+        if (retry === undefined) throw error;
+        checkDeadline(retry);
         record(pending);
         continue;
       }
+      checkDeadline();
       record(verified);
+      if (attempts > 1)
+        console.log(`${name} verification recovered after ${attempts} passes.`);
       return;
     }
   } catch (error) {
-    deadlineExceeded ||= expired();
     record(failed);
-    assert(!deadlineExceeded, deadlineMessage);
+    checkDeadline();
     throw error;
   } finally {
-    controller.abort();
-    clearTimeout(timer);
+    clock.close();
   }
 }
 
