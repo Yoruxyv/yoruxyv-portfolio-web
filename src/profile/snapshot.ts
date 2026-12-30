@@ -6,7 +6,7 @@ import { githubAccount } from './identity';
 
 export const avatarByteLimit = 48_000;
 export const githubLogin = z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i);
-export const githubSlug = z.string().regex(/^[a-z0-9-]+\/(?!\.{1,2}$)[\w.-]+$/i);
+export const githubSlug = z.string().regex(/^[a-zA-Z0-9-]+\/(?!\.{1,2}$)[\w.-]+$/);
 const ref = z.string().min(1).max(255);
 const dimension = z.number().int().min(64).max(460);
 
