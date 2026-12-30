@@ -12,8 +12,12 @@ import type {
 export const browserShards = [
   'chromium-1',
   'chromium-2',
+  'chromium-3',
+  'chromium-4',
   'compatibility-1',
   'compatibility-2',
+  'compatibility-3',
+  'compatibility-4',
 ] as const;
 
 /** Unfiltered discovery sets neither variable. Never infer a missing shard part. */
@@ -54,6 +58,7 @@ export default class InventoryReporter implements Reporter {
         shard,
         status: result.status,
         tests,
+        run: process.env.GITHUB_RUN_ID,
         attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
         revision: process.env.PORTFOLIO_SOURCE_REVISION,
         build: process.env.BUILD_SHA,

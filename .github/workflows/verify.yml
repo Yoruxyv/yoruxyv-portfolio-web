@@ -172,7 +172,7 @@ jobs:
       fail-fast: false
       matrix:
         task: [chromium, compatibility]
-        part: [1, 2]
+        part: [1, 2, 3, 4]
         include:
           - task: lighthouse
     env:
@@ -246,15 +246,21 @@ jobs:
             compatibility) projects=(firefox webkit) ;;
             *) exit 1 ;;
           esac
-          # Keep each spec together. New files automatically run in the second half.
+          # Keep each spec together. The complement includes new files.
+          filter=--test-list
           case "$PORTFOLIO_BROWSER_PART" in
-            1) filter=--test-list ;;
-            2) filter=--test-list-invert ;;
+            1|2|3) list="scripts/ci/playwright/$PORTFOLIO_BROWSER_PART.txt" ;;
+            4)
+              filter=--test-list-invert
+              list="$RUNNER_TEMP/assigned.txt"
+              awk '1' scripts/ci/playwright/{1,2,3}.txt > "$list"
+              ;;
             *) exit 1 ;;
           esac
+          test -s "$list"
           /usr/bin/time -v npm run test:e2e -- --workers=2 --forbid-only --project "${projects[@]}" \
-            "$filter" scripts/ci/playwright-files.txt --reporter=line,./scripts/ci/playwright-report.ts
-      - name: Preserve shard results
+            "$filter" "$list" --reporter=line,./scripts/ci/playwright-report.ts
+      - name: Preserve shard results (attempt ${{ github.run_attempt }})
         if: "!cancelled() && matrix.task != 'lighthouse' && steps.playwright.outcome != 'skipped'"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -304,6 +310,9 @@ jobs:
     name: Required verification
     if: ${{ always() }}
     needs: [site, security, browser, external-links]
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
@@ -326,6 +335,15 @@ jobs:
           else
             test "$LINKS" = skipped
           fi
+      # A partial rerun copies previous jobs, including their original step names.
+      # Read only Actions metadata before checking out or executing any PR code.
+      - name: Identify the successful uploads on a rerun
+        if: github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            > "$RUNNER_TEMP/playwright-jobs.json"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
