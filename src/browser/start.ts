@@ -39,7 +39,8 @@ function mountPage() {
       import('@/sky/audio/soundscape')
         .then((audio) => audio.toggle(signal, !press))
         .catch(() => {
-          /* Optional device or module unavailable. */
+          // A failed module import remains failed for the document's lifetime.
+          listen.hidden = true;
         });
     };
     bindAction(listen, signal, loadSound);

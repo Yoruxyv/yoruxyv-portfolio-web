@@ -476,6 +476,17 @@ test('a failed entry module leaves native screenshot links and no live actions',
   await expect(page.locator('a.project-visual').first()).toBeVisible();
   await expect(page.locator('.nav a').first()).toBeVisible();
 });
+test('a missing audio module retires just the sound action', async ({ page }) => {
+  await page.route('**/soundscape.*.js', (route) => route.abort());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  const sound = page.locator('#listen');
+  await expect(sound).toBeVisible();
+  await sound.press('Enter');
+  await expect(sound).toBeHidden();
+  await expect(page.locator('#credits')).toBeEnabled();
+  await expect(page.locator('a[href*=".pdf"]').first()).toBeVisible();
+});
 test('partial initialization exposes only actions with working owners', async ({
   page,
 }) => {

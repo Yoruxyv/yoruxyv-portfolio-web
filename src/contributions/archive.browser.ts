@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { bindAction } from '@/shared/listen';
+import { bindAction, listeners } from '@/shared/listen';
 import { byId } from '@/shared/by-id';
 function fill(template: string | undefined, values: Record<string, string>) {
   return (
@@ -25,11 +25,9 @@ export function mountArchive(signal: AbortSignal) {
   )
     return;
 
-  const buttons = [
-    ...root.querySelectorAll<HTMLButtonElement>('button[data-category]'),
-  ];
-  const rows = [...root.querySelectorAll<HTMLElement>('.pr-row')];
-  const groups = [...root.querySelectorAll<HTMLElement>('.repo-group')];
+  const buttons = root.querySelectorAll<HTMLButtonElement>('button[data-category]');
+  const rows = root.querySelectorAll<HTMLElement>('.pr-row');
+  const groups = root.querySelectorAll<HTMLElement>('.repo-group');
 
   const labels = root.dataset;
   const formatter = new Intl.NumberFormat(document.documentElement.lang);
@@ -69,12 +67,8 @@ export function mountArchive(signal: AbortSignal) {
     bindAction(button, signal, () => {
       filter(button.dataset.category ?? 'all');
     });
-  reset.addEventListener(
-    'click',
-    () => {
-      filter('all');
-      buttons[0]?.focus();
-    },
-    { signal },
-  );
+  listeners(signal)(reset, 'click', () => {
+    filter('all');
+    buttons[0]?.focus();
+  });
 }
