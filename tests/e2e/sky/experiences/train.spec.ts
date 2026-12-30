@@ -569,3 +569,111 @@ test('failed rail, changing weather, interruption and shared mute stay isolated 
   await page.locator('.wind-field button').first().press('Enter');
   expect(audio).not.toContain('wind-audio');
 });
+
+test.describe('Train backing stores', () => {
+  test.use({ viewport: { width: 800, height: 1440 }, deviceScaleFactor: 2 });
+
+  for (const reducedMotion of ['reduce', 'no-preference'] as const)
+    test(`Train tracks replaced backgrounds through a captured stroke (${reducedMotion})`, async ({
+      page,
+    }) => {
+      await returningTab(page);
+      await page.emulateMedia({ reducedMotion });
+      await page.goto('./');
+      const glass = await board(page);
+      await page.locator('.train-sound').click();
+      const hero = page.locator('#living-painting');
+      const size = () => glass.evaluate((canvas: HTMLCanvasElement) => canvas.width);
+      const total = () =>
+        page
+          .locator('#living-painting, #portfolio-night-canvas, #train-dialog canvas')
+          .evaluateAll((nodes) =>
+            nodes.reduce(
+              (sum, node) =>
+                sum +
+                (node instanceof HTMLCanvasElement ? node.width * node.height : 0),
+              0,
+            ),
+          );
+      await page
+        .locator('#portfolio-night-canvas')
+        .evaluate((node: HTMLCanvasElement) => {
+          node.width = 894;
+          node.height = 2683;
+        });
+      const small = (node: HTMLCanvasElement) => {
+        node.width = 640;
+        node.height = 511;
+      };
+      const grow = (node: HTMLCanvasElement) => {
+        node.width = 1035;
+        node.height = 826;
+      };
+      await hero.evaluate(small);
+      const original = await size();
+      const bounds = await glass.boundingBox();
+      if (!bounds) throw Error('Missing glass');
+      await glass.evaluate((node) => {
+        node.addEventListener('gotpointercapture', (event) => {
+          if (event instanceof PointerEvent)
+            node.setAttribute('data-pointer', String(event.pointerId));
+        });
+      });
+      const move = (x: number, y: number) =>
+        page.mouse.move(bounds.x + x * bounds.width, bounds.y + y * bounds.height);
+      await move(0.24, 0.22);
+      await page.mouse.down();
+      await move(0.55, 0.45);
+      await hero.evaluate((node) => {
+        const next = document.createElement('canvas');
+        next.id = node.id;
+        next.width = 1035;
+        next.height = 826;
+        node.replaceWith(next);
+      });
+      await expect.poll(total).toBeLessThanOrEqual(4_000_000);
+      const constrained = await size();
+      expect(constrained).toBeLessThan(original);
+      await hero.evaluate(small);
+      await expect.poll(size).toBe(original);
+      await hero.evaluate(grow);
+      await expect.poll(size).toBe(constrained);
+      const writes = await glass.evaluate(async (node) => {
+        const changes = new MutationObserver(() => {
+          count++;
+        });
+        let count = 0;
+        changes.observe(node, { attributeFilter: ['width', 'height'] });
+        const canvas = document.querySelector<HTMLCanvasElement>('#living-painting');
+        if (!canvas) throw Error('Missing painting');
+        canvas.setAttribute('width', String(canvas.width));
+        await new Promise(requestAnimationFrame);
+        changes.disconnect();
+        return count;
+      });
+      expect(writes).toBe(0);
+      expect(await glass.boundingBox()).toEqual(bounds);
+      expect(
+        await glass.evaluate((node) =>
+          node.hasPointerCapture(Number(node.getAttribute('data-pointer'))),
+        ),
+      ).toBe(true);
+      await move(0.76, 0.78);
+      await page.mouse.up();
+      await expect(page.locator('.train-ticket')).toContainText('Sunny');
+      await page.setViewportSize({ width: 801, height: 1440 });
+      await expect.poll(size).toBeGreaterThan(constrained);
+      await expect.poll(total).toBeLessThanOrEqual(6_000_000);
+      await expect(page.locator('.train-ticket')).toContainText('Sunny');
+      const prior = await glass.elementHandle();
+      await page.locator('#train-dialog > [data-dismiss]').click();
+      await expect(glass).toHaveCount(0);
+      await hero.evaluate(small);
+      expect(
+        await prior.evaluate((node) => node instanceof HTMLCanvasElement && node.width),
+      ).toBe(1);
+      await board(page);
+      await expect(page.locator('.train-ticket')).toBeDisabled();
+      await expect.poll(total).toBeLessThanOrEqual(6_000_000);
+    });
+});
