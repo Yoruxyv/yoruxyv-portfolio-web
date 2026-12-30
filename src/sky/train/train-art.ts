@@ -89,27 +89,26 @@ export function finish<T>(steps: Generator<void | Promise<void>, T>) {
 // A late encoder writes into its own array even if the window has changed size.
 let saved: { key: string; sheets: (Blob | null | undefined)[] } | undefined;
 
-const backgrounds = () => [
-  ...document.querySelectorAll<HTMLCanvasElement>(
+export function measure(W: number, H: number, used = 216 * 216) {
+  for (const canvas of document.querySelectorAll<HTMLCanvasElement>(
     '#portfolio-night-canvas, #living-painting',
-  ),
-];
-export function measure(
-  W: number,
-  H: number,
-  canvases = backgrounds(),
-  seal = 216 * 216,
-) {
-  const used = canvases.reduce(
-    (sum, canvas) => sum + canvas.width * canvas.height,
-    seal,
-  );
+  ))
+    used += canvas.width * canvas.height;
   const limit = innerWidth <= 800 ? 4_000_000 : 6_000_000;
   const pixels = clamp(limit - used, 1, 2_000_000);
   const D = min(2, devicePixelRatio, Math.sqrt(pixels / (W * H)));
   return { W, H, D, U: min(H / 650, W / 645) };
 }
-export { backgrounds };
+// All coordinates are in CSS pixels. Never carry a sheet into a new scale.
+type MotionState = [
+  time: number,
+  age: number,
+  blend: number,
+  length: number,
+  trail: Point[],
+  flight: Point[],
+  prior: Pick<Transition, 'id' | 'line'> | undefined,
+];
 
 interface Layer {
   g: Brush;
@@ -293,6 +292,7 @@ export type Carriage =
  * @param opening - Visit signal for opening only. Await each yielded decode and
  * check cancellation before resuming. A failed decode falls back to painting.
  * @param paced - Split selected first opens into separate graphics submissions.
+ * @param state - Preserve motion and input across a backing-only rescale.
  * @returns The generator completes with drawing and gesture controls. Call
  * snapshot before shrinking the canvases to allow reuse in this document.
  */
@@ -303,6 +303,7 @@ export function* carriage(
   surfaces: HTMLCanvasElement[],
   opening?: AbortSignal,
   paced = false,
+  state?: MotionState,
 ) {
   yield;
   const { W, H, D, U } = view;
@@ -414,13 +415,11 @@ export function* carriage(
   }
   const mask = sheet();
   mask.scale(D, D);
-  let t = 0,
-    age = 0,
-    blend = 0,
-    length = 0,
-    trail: Point[] = [],
-    flight: Point[] = [],
-    dirty = false;
+  let [t, age, blend, length, trail, flight] = state ?? [0, 0, 0, 0, [], []];
+  const crossing = state?.[6];
+  if (crossing) prev = { ...crossing, art: skyArt(crossing.id) };
+  if (trail[0]) preview = skyArt(zone(trail[0], H));
+  let dirty = !!trail.length;
   const short = min(W, H);
   const peep = short * 0.089;
   const diagonal = hypot(W, H);
@@ -596,6 +595,15 @@ export function* carriage(
     mark(g: Brush) {
       stamp(g, page, scene);
     },
+    motionState: (): MotionState => [
+      t,
+      age,
+      blend,
+      length,
+      trail,
+      flight,
+      prev && { id: prev.id, line: prev.line },
+    ],
     started: () => trail.length > 0,
     revealed: () => !prev,
     finish() {
