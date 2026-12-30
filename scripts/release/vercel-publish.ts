@@ -12,6 +12,7 @@ import {
   productionUrl,
   releaseDirectory,
   revalidatedPaths,
+  securityHeaders,
   sha256,
   verifiedCv,
   verifyRelease,
@@ -206,6 +207,25 @@ async function verifyAssetResponse(
   }
   if (path.startsWith('_astro/') || path.startsWith('profile/'))
     assert(cache.includes('immutable'), 'Fingerprinted assets must be immutable.');
+  // With nosniff, a byte-perfect module or stylesheet with the wrong MIME
+  // type will still be blocked by the browser.
+  const type = response.headers
+    .get('content-type')
+    ?.split(';')[0]
+    ?.trim()
+    .toLowerCase();
+  if (path.endsWith('.css'))
+    assert(type === 'text/css', 'The stylesheet must be text/css.');
+  if (path.endsWith('.js') || path.endsWith('.mjs'))
+    assert(
+      type === 'text/javascript' || type === 'application/javascript',
+      'The module must have a JavaScript MIME type.',
+    );
+  // A stale digest is handled separately. Only a byte-matched response can
+  // attest the new policy and a policy mismatch must never enter a retry.
+  for (const [name, value] of Object.entries(securityHeaders)) {
+    assert(response.headers.get(name) === value, `Unexpected ${name} on /${path}.`);
+  }
   return undefined;
 }
 

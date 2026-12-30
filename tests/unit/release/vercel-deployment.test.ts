@@ -31,6 +31,7 @@ import {
 } from '../../../scripts/release/vercel-publish';
 import {
   packageRelease,
+  securityHeaders,
   productionUrl,
   sha256,
   vercelOutput,
@@ -94,11 +95,15 @@ const missingHeaders = {
 function verificationFixture(
   phase: 'staging' | 'production' = 'production',
   sizes?: Record<string, number>,
+  asset = stylesheet,
 ) {
   const { dist, directory, evidence } = fixture(sizes);
   if (phase === 'staging') {
     mkdirSync(join(dist, '_astro'));
-    writeFileSync(join(dist, stylesheet.slice(1)), 'a{color:navy}');
+    writeFileSync(
+      join(dist, asset.slice(1)),
+      asset === stylesheet ? 'a{color:navy}' : 'export {}',
+    );
   }
   packageRelease(dist, directory, revision, evidence);
   const release = verifyRelease(directory, revision);
@@ -125,13 +130,18 @@ function verificationFixture(
             : file.endsWith('.jpg')
               ? 'image/jpeg'
               : 'text/plain',
-        'Cache-Control': [avatar, stylesheet].includes(url.pathname)
+        'Cache-Control': [avatar, asset].includes(url.pathname)
           ? 'immutable'
           : file === cvPath
             ? cvCache
             : 'must-revalidate',
         ...(missing && missingHeaders),
         'X-Robots-Tag': 'noindex',
+        ...securityHeaders,
+        ...(url.pathname === asset && {
+          'Content-Type':
+            asset === stylesheet ? 'text/css' : 'text/javascript; charset=utf-8',
+        }),
       },
     });
   };
@@ -1060,6 +1070,15 @@ it('routes all localized HTML through revalidation and leaves fingerprints immut
       expect(cache(key)).toEqual(['public, max-age=0, must-revalidate']);
     expect(cache(file.replace('.html', 'Xhtml'))).toEqual([]);
   }
+  for (const path of [
+    '',
+    'id/engineering/',
+    cvPath,
+    '_astro/test.js',
+    'missing/path',
+  ]) {
+    expect(matching(path).map((rule) => rule.headers)).toContainEqual(securityHeaders);
+  }
   expect(cache(cvPath)).toEqual(['public, max-age=0, must-revalidate']);
   expect(cache(stylesheet.slice(1))).toEqual(['public, max-age=31536000, immutable']);
 });
@@ -1354,6 +1373,7 @@ it('confines the protection bypass to immutable deployment requests and detects 
               : 'must-revalidate',
           ...(missing && missingHeaders),
           'X-Robots-Tag': 'noindex',
+          ...securityHeaders,
         },
       }),
     );
@@ -1437,3 +1457,49 @@ it('records the deployment behind the serving alias for rollback', () => {
     servingDeployment({ ...alias, redirect: 'www.yoruxyv.dev' }, 'prj_portfolio'),
   ).toThrow('no verifiable deployment');
 });
+
+it.each([
+  [stylesheet, /text\/css/],
+  ['/_astro/feature.js', /JavaScript MIME/],
+] as const)(
+  'checks nosniff compatibility of %s before promotion',
+  async (asset, error) => {
+    const { respond, release } = verificationFixture('staging', undefined, asset);
+    await smokeDeployment(stagingUrl, release, undefined, (url) =>
+      Promise.resolve(respond(url)),
+    );
+    await expect(
+      smokeDeployment(stagingUrl, release, undefined, (url) => {
+        const response = respond(url);
+        if (url.pathname === asset) response.headers.set('content-type', 'text/plain');
+        return Promise.resolve(response);
+      }),
+    ).rejects.toThrow(error);
+  },
+);
+
+it.each(Object.keys(securityHeaders))(
+  'rejects missing %s on matching content',
+  async (header) => {
+    const { respond, verification, save } = verificationFixture();
+    await expect(
+      verification((url) => {
+        const response = respond(url);
+        if (url.pathname === '/') response.headers.delete(header);
+        return Promise.resolve(response);
+      }),
+    ).rejects.toThrow('Unexpected ' + header);
+    expect(save.mock.lastCall?.[1].attempts).toBe(1);
+  },
+);
+it.each(['app.js.map', 'cert.pem', 'local.env', 'credentials.json', 'debug.log'])(
+  'keeps %s out of the release',
+  (file) => {
+    const { dist, directory, evidence } = fixture();
+    writeFileSync(join(dist, file), 'fixture');
+    expect(() => packageRelease(dist, directory, revision, evidence)).toThrow(
+      'Private or development file',
+    );
+    expect(existsSync(directory)).toBe(false);
+  },
+);
