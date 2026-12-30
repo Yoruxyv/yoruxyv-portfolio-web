@@ -163,15 +163,20 @@ function reveal(
     layers.push(a);
     a.pause();
     a.currentTime = 0;
+    return a;
   };
   const fade = (node: Element | undefined, a: number, b: number, from = 0, to = 1) => {
     const frames = Array.from({ length: 16 }, (_, i) => {
       const u = i / 15;
       return { offset: a + (b - a) * u, opacity: from + (to - from) * ease(0, 1, u) };
     });
-    track(node, [{ offset: 0, opacity: from }, ...frames, { offset: 1, opacity: to }]);
+    return track(node, [
+      { offset: 0, opacity: from },
+      ...frames,
+      { offset: 1, opacity: to },
+    ]);
   };
-  fade(sky, 0.272, 0.857, 1, 0);
+  const skyFade = fade(sky, 0.272, 0.857, 1, 0);
   fade(veil, 0.687, 0.973, 1, 0);
   for (const { name, on } of windowCues(windows))
     fade(buttons.get(name), on, on + 0.069);
@@ -203,7 +208,12 @@ function reveal(
   function offset(t: number) {
     return dy * (ease(0.513, 0.77, t) - ease(0.854, 1, t));
   }
-  return offset;
+  return { offset, skyFade };
+}
+
+function play(layer: Animation, first: number) {
+  layer.play();
+  layer.startTime = first;
 }
 
 // Split the first covered paints of the hero actions, map and sticky header.
@@ -260,7 +270,8 @@ function begin({ portal, shadow, signal, finish, limit, remember }: Entrance) {
   });
   shadow.append(veil, sky, fire);
   portal.style.background = 'transparent';
-  const offset = reveal(layers, sky, veil, layout);
+  const { offset, skyFade } = reveal(layers, sky, veil, layout);
+  let held = skyFade;
   const offer = attach(portal, signal);
   function tick(time: number) {
     if (signal.aborted) return;
@@ -276,10 +287,12 @@ function begin({ portal, shadow, signal, finish, limit, remember }: Entrance) {
         }
         first = time;
         performance.mark('first-light-start');
-        for (const a of layers) {
-          a.play();
-          a.startTime = time;
-        }
+        for (const layer of layers) if (layer !== held) play(layer, first);
+      } else if (held && portal.hasAttribute('data-header')) {
+        // Native opacity can advance while the stage misses every covered cue.
+        // Rejoin the original clock on the tick after the last gate opened.
+        play(held, first);
+        held = undefined;
       }
       const t = (time - first) / duration;
       uncover(portal, t);
