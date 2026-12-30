@@ -83,6 +83,38 @@ function conditionalSkip([project, file, title, ...nested]: string[]) {
   }
 }
 
+// Playwright can report a successful run even if every test was skipped.
+function requireParticipation({ shard, tests }: z.infer<typeof report>) {
+  const projects = shard.startsWith('chromium-') ? ['chromium'] : ['firefox', 'webkit'];
+  const passed = new Set(
+    tests.filter((test) => test.status === 'passed').map((test) => test.title[0]),
+  );
+  const missing = projects.filter((project) => !passed.has(project));
+  if (missing.length)
+    throw new Error(`No passing tests for ${missing.join(', ')} on ${shard}`);
+  const skipped = tests.find(
+    (test) => test.status === 'skipped' && !conditionalSkip(test.title),
+  );
+  if (skipped)
+    throw new Error('Unexpected Playwright skip: ' + skipped.title.join(' › '));
+}
+
+function reconcileShard(
+  part: z.infer<typeof report>,
+  remaining: Map<string, string[]>,
+) {
+  for (const test of part.tests) {
+    requireAssignment(part.shard, test.title);
+    const title = remaining.get(test.id);
+    if (!title) throw new Error('Duplicate or unknown test');
+    if (JSON.stringify(title) !== JSON.stringify(test.title))
+      throw new Error('Mismatched test identity');
+    remaining.delete(test.id);
+  }
+  requireParticipation(part);
+  return part.tests.map((test) => ({ ...test, shard: part.shard }));
+}
+
 /**
  * Match unfiltered discovery to every part of each group from the same revision.
  * @returns Results annotated with the reporting shard, including recorded skips.
@@ -95,28 +127,9 @@ export function mergePlaywright(discovery: unknown, reports: unknown[]) {
   if (remaining.size !== expected.length) throw new Error('Duplicate discovered test');
   const shards = new Set(report.shape.shard.options);
   const tests = reports.flatMap((input) => {
-    const { shard, tests } = report.parse(input);
-    if (!shards.delete(shard)) throw new Error('Unexpected Playwright shard');
-    // Playwright can report a successful run even if every test was skipped.
-    const unverified = new Set(
-      shard.startsWith('chromium-') ? ['chromium'] : ['firefox', 'webkit'],
-    );
-    for (const test of tests) {
-      requireAssignment(shard, test.title);
-      const title = remaining.get(test.id);
-      if (!title) throw new Error('Duplicate or unknown test');
-      if (JSON.stringify(title) !== JSON.stringify(test.title))
-        throw new Error('Mismatched test identity');
-      remaining.delete(test.id);
-      if (test.status === 'passed') unverified.delete(test.title[0] ?? '');
-    }
-    if (unverified.size)
-      throw new Error(`No passing tests for ${[...unverified].join(', ')} on ${shard}`);
-    for (const test of tests) {
-      if (test.status === 'skipped' && !conditionalSkip(test.title))
-        throw new Error('Unexpected Playwright skip: ' + test.title.join(' › '));
-    }
-    return tests.map((test) => ({ ...test, shard }));
+    const part = report.parse(input);
+    if (!shards.delete(part.shard)) throw new Error('Unexpected Playwright shard');
+    return reconcileShard(part, remaining);
   });
   if (shards.size) throw new Error('Missing Playwright shard');
   if (remaining.size) throw new Error('Missing Playwright results');
