@@ -29,7 +29,14 @@ export type Player = ((
 
 export let cue: Player | undefined;
 export const listen = byId('listen');
-export const preference = {
+// A failed write leaves a document choice ahead of readable but stale storage.
+// A successful local save or a remote mute reconciles it. External enable
+// never starts a device. Keep writes in the two independently lazy players.
+export const preference: {
+  name: string;
+  fallback: boolean;
+  pending?: boolean | undefined;
+} = {
   name: listen?.dataset.preference ?? '',
   fallback: true,
 };

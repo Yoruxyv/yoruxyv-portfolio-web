@@ -156,13 +156,13 @@ export const modules = new Map<string, string>([
 export const templates = {
   authored: {
     'index.html': 'fb3328d51f5a97bbcc58a5b0c12d715d3a5e2e77b05b8ba988ddf3884155b9a9',
-    'id/index.html': 'e517f44004c682c0fd19c2bb305acbdb39b0bae0381e0084a6c3b6b44acd0765',
-    'zh/index.html': '252e6febccd62490f057f14f1e8d7d690aa2920d509916726a079819a3e649f7',
+    'id/index.html': 'e6314a8fdfbffb25777e4172ffacb1885441c5d9e6da225c9cdc7f4b15f18168',
+    'zh/index.html': '1b6ef71ea968a412c7bc3201f9e001ba3bf833bbd83e556e76c259b1055f27ed',
   },
   fixture: {
     'index.html': 'a12f361021b74b7fa9f7a94c488ebed6b5ac5e3a770023fd0b596bb792aeffe6',
-    'id/index.html': '340fb3fa344e11c148b38cb0876efe61a99dee1199d6fe328553615739186a8b',
-    'zh/index.html': '0be3b836e21c656dd0eda89052d362c90b2a2237549d410fd14537e1e9b9e29d',
+    'id/index.html': '02f26bd781f746239202174c0e3954078f06dc372544fd6d1c14074acb714f77',
+    'zh/index.html': '9de41a67665eebc02edeefaae0085ed1180e821afd02c7882a79d3470b2453d4',
   },
 };
 

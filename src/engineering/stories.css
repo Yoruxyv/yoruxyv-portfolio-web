@@ -436,7 +436,6 @@ h2 em:lang(zh) {
   min-height: 44px;
   gap: 8px;
   padding: 0 4px;
-  align-items: center;
   justify-content: center;
   flex: none;
 }
@@ -520,7 +519,6 @@ input[type='range']::-moz-range-thumb {
   max-width: 90%;
 }
 .compare {
-  align-items: center;
   gap: 17px;
   flex-wrap: wrap;
   margin-top: 1.3rem;
@@ -560,7 +558,6 @@ input[type='range']::-moz-range-thumb {
   color: #101933;
 }
 .comparison {
-  align-items: center;
   gap: 13px;
   white-space: nowrap;
 }
@@ -800,7 +797,6 @@ footer a {
   }
   .copy {
     order: 2;
-    margin-top: 22px;
     max-width: none;
     font-size: 0.965rem;
     line-height: 1.67;
@@ -836,7 +832,6 @@ footer a {
     font-size: 1.15rem;
   }
   .insight {
-    font-size: 0.9rem;
     margin-top: 10px;
   }
   .compare,
@@ -987,9 +982,6 @@ html:not(.enabled) :is(.control, .mode, .turn-page) {
   }
   .scene {
     width: min(100%, max(435px, calc(133svh - 372px)));
-  }
-  .story {
-    margin-block: clamp(16px, 3svh, 38px);
   }
   .art {
     padding-top: 3px;

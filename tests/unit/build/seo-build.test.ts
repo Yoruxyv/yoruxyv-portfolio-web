@@ -11,6 +11,7 @@ import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import sharp from 'sharp';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { nodes } from '../../../scripts/build/check-links';
+import profileContent from '@/content/profile.json';
 import projectContent from '@/content/projects.json';
 import { loadSnapshot } from '@/contributions/load';
 import { repositoryUrl } from '@/contributions/model';
@@ -110,7 +111,6 @@ async function compile(
 }
 
 async function fallbackFixtureConfig() {
-  const projectsFile = join(output, 'projects.json');
   const projects = projectContent.projects.map((project) =>
     project.card && project.id === projectWithFallback?.id
       ? {
@@ -119,7 +119,12 @@ async function fallbackFixtureConfig() {
         }
       : project,
   );
-  await writeFile(projectsFile, JSON.stringify({ ...projectContent, projects }));
+  return fixtureConfig('projects', { ...projectContent, projects });
+}
+
+async function fixtureConfig(name: 'projects' | 'profile', data: unknown) {
+  const file = join(output, name + '.json');
+  await writeFile(file, JSON.stringify(data));
   const configFile = join(output, 'astro.preview.config.mjs');
   await writeFile(
     configFile,
@@ -127,7 +132,7 @@ async function fallbackFixtureConfig() {
 export default {
   ...config,
   vite: {
-    resolve: { alias: [{ find: '@/content/projects.json', replacement: ${JSON.stringify(projectsFile.replaceAll('\\', '/'))} }] },
+    resolve: { alias: [{ find: '@/content/${name}.json', replacement: ${JSON.stringify(file.replaceAll('\\', '/'))} }] },
   },
 };\n`,
   );
@@ -741,3 +746,41 @@ it('normalizes the canonical homepage trailing slash without altering the host o
     'https://portfolio.example/company/',
   );
 });
+
+it('publishes proposed profile SEO fields on every locale without replacing route copy', async () => {
+  const seo = {
+    topic: 'Editorial Topic',
+    description: 'Editorial description.',
+    personFocus: 'tests the metadata boundary.',
+  };
+  await compile('profile-preview', {
+    mode: 'production',
+    base: previewBase,
+    canonical: productionUrl,
+    config: await fixtureConfig('profile', { ...profileContent, seo }),
+  });
+  const title = profile.displayName + ' | ' + seo.topic;
+  for (const { file } of localizedPages) {
+    const html = await readOutput('profile-preview', file);
+    expect(html).toContain(`<title>${title}</title>`);
+    for (const item of [
+      'name="description"',
+      'property="og:description"',
+      'name="twitter:description"',
+    ])
+      expect(html).toContain(`<meta ${item} content="${seo.description}">`);
+    for (const item of ['property="og:title"', 'name="twitter:title"'])
+      expect(html).toContain(`<meta ${item} content="${title}">`);
+    expect(html).toMatch(/property="og:image:alt" content="[^"]*Editorial Topic/);
+    const graph = html.match(
+      /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+    )?.[1];
+    expect(graph).toContain(seo.personFocus);
+    expect(graph).toContain(seo.description);
+  }
+  for (const { file } of [...engineeringPages, ...privacyPages]) {
+    const html = await readOutput('profile-preview', file);
+    expect(html).toContain(seo.topic);
+    expect(html).not.toContain(seo.description);
+  }
+}, 40_000);

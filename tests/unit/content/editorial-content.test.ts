@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { expect, it } from 'vitest';
+import { story } from '../../fixtures/editorial';
 import profileSource from '@/content/profile.json';
 import storySource from '@/content/stories.json';
 import { parseContributionStories } from '@/contributions/stories';
@@ -13,7 +14,8 @@ import {
 
 it('derives public profile facts from one editable record', () => {
   const authored = structuredClone(profileSource);
-  authored.name.given = 'Sample';
+  authored.name = { given: 'Sample', family: 'Valerie' };
+  authored.education.institution = 'Universitas Mikroskil';
   authored.role = 'Software engineer';
   authored.location = 'Bandung';
   authored.education.program = 'Computing';
@@ -53,7 +55,7 @@ it('rejects an invalid social link and reports its source field', () => {
   );
 });
 
-it('derives the PR destinations and keeps pinned source and displayed date', () => {
+it('keeps the approved production story destinations and dates', () => {
   const { stories, subtitle } = parseContributionStories(storySource);
   expect(subtitle).toBe(storySource.subtitle);
   expect(stories.map(({ url }) => url)).toEqual([
@@ -72,16 +74,31 @@ it('derives the PR destinations and keeps pinned source and displayed date', () 
 });
 
 it('rejects a duplicate story ID and unpinned source', () => {
-  const [original] = storySource.stories;
-  if (!original) throw new Error('Missing a contribution story fixture.');
+  const original = story;
+  const draft = { subtitle: 'Samples' };
   expect(() =>
-    parseContributionStories({ ...storySource, stories: [original, original] }),
-  ).toThrow(/stories\.json · preserve-exception-expressions · id/);
+    parseContributionStories({ ...draft, stories: [original, original] }),
+  ).toThrow(/stories\.json · demo · id/);
   const unpinned = {
     ...original,
     beforeSource: 'https://github.com/example/repository/blob/main/demo.md',
   };
-  expect(() =>
-    parseContributionStories({ ...storySource, stories: [unpinned] }),
-  ).toThrow(/stories\.0\.beforeSource.*pinned to a full commit SHA/);
+  expect(() => parseContributionStories({ ...draft, stories: [unpinned] })).toThrow(
+    /stories\.0\.beforeSource.*pinned to a full commit SHA/,
+  );
+});
+
+it('preserves draft order and formats independent pull destinations', () => {
+  const records = [{ ...story, id: 'another', number: 95 }, story];
+  const { stories } = parseContributionStories({
+    subtitle: 'Samples',
+    stories: records,
+  });
+  expect(stories.map((item) => item.number)).toEqual([95, 42]);
+  expect(stories[1]).toMatchObject({
+    date: '2 Jan 2026',
+    url: 'https://github.com/Example/Repository/pull/42',
+    diffUrl: 'https://github.com/Example/Repository/pull/42/files',
+    beforeSource: story.beforeSource,
+  });
 });

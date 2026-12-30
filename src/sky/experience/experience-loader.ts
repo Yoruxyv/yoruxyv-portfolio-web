@@ -4,6 +4,7 @@
 // Cinematic arrivals, 28 December 2026.
 import { listeners, onAbort } from '@/shared/listen';
 import { focusInPlace } from '@/browser/dialogs';
+import type { SceneName } from '@/sky/build/scene-content';
 import type { Setup, Package } from './experience';
 import type { LaunchStar } from '@/sky/painting/painting';
 import { journey } from './journey';
@@ -20,14 +21,16 @@ const prepared = new WeakMap<
   HTMLDialogElement,
   Awaited<ReturnType<typeof loadTrain>> | null
 >();
-const scenes: Record<string, () => Promise<Module>> = {
+type Loader = () => Promise<Module>;
+// Runtime IDs can be unknown. Every build-owned scene must still have a loader.
+const scenes: Record<string, Loader> = {
   'atlas-dialog': () => import('@/sky/atlas/atlas'),
   'nursery-dialog': () => import('@/sky/nursery/nursery'),
   'visitor-dialog': () => import('@/sky/visitor/visitor'),
   'train-dialog': loadTrain,
   'wind-dialog': () => import('@/sky/wind/wind'),
   'moonkeeper-dialog': () => import('@/sky/moonkeeper/moonkeeper'),
-};
+} satisfies Record<`${SceneName}-dialog`, Loader>;
 
 /**
  * Check the Train program before its literal import. A pending or rejected

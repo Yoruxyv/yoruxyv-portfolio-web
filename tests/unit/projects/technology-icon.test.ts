@@ -3,11 +3,8 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { siDart, siFlutter } from 'simple-icons';
 import { expect, it } from 'vitest';
-import { projectSelections } from '@/projects/definition';
 import { resolveTechnologyIcon } from '@/projects/technology-icon';
 import { approvedTechnologies } from '../../fixtures/approved-technologies';
-
-const curated = new Set(projectSelections.highlighted.flatMap(({ card }) => card.tech));
 
 it('resolves all seven approved technology marks', () => {
   for (const label of approvedTechnologies) {
@@ -15,8 +12,7 @@ it('resolves all seven approved technology marks', () => {
   }
 });
 
-it('automatically resolves a library mark for a technology absent from the project data', () => {
-  expect(curated.has('PostgreSQL')).toBe(false);
+it('resolves a library mark without a curated alias', () => {
   expect(resolveTechnologyIcon('PostgreSQL')?.slug).toBe('postgresql');
 });
 

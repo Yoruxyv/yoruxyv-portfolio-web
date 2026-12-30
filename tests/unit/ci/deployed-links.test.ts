@@ -6,6 +6,7 @@ import { expect, it, vi } from 'vitest';
 import {
   artifact,
   deploymentEvidence,
+  publicationInput,
   readEvidence,
 } from '../../../scripts/ci/deployment-receipt';
 import { deployedInventory } from '../../../scripts/links/production';
@@ -116,6 +117,87 @@ sys.stdout.buffer.write(buf.getvalue())`,
   await expect(
     deploymentEvidence(run, () => ({ artifacts, total_count: 3 })),
   ).rejects.toThrow();
+});
+
+it('pins one build and refuses to replay uncertain or completed promotions on partial reruns', () => {
+  const run = { id: 15, head_sha: revision, run_attempt: 2 };
+  const build = {
+    name: 'portfolio-production-release',
+    id: 47,
+    size_in_bytes: 500,
+    expired: false,
+    digest: 'sha256:' + 'a'.repeat(64),
+  };
+  const proof = {
+    ...build,
+    id: 48,
+    name: 'vercel-deployment',
+    created_at: '2026-12-30T05:59:01Z',
+  };
+  const job = {
+    name: 'Stage and publish verified Vercel release',
+    head_sha: revision,
+    run_id: 15,
+    run_attempt: 1,
+    conclusion: 'failure',
+    started_at: '2026-12-30T05:58:31Z',
+    completed_at: '2026-12-30T05:59:02Z',
+    steps: [
+      { name: 'Stage, smoke-test, and promote if enabled', conclusion: 'failure' },
+    ],
+  };
+  const select = (
+    artifacts: unknown[],
+    state: unknown = 'staging-verification-failed',
+    previous = job,
+  ) =>
+    publicationInput(
+      run,
+      (path) => {
+        if (path === 'actions/runs/15/artifacts?per_page=100')
+          return { artifacts, total_count: artifacts.length };
+        expect(path).toBe('actions/runs/15/jobs?filter=all&per_page=100');
+        return { jobs: [previous], total_count: 1 };
+      },
+      (file) => {
+        expect(file.id).toBe(proof.id);
+        return { revision, state };
+      },
+    );
+  expect(select([build, proof])).toBe(build.id);
+  expect(select([build], undefined, { ...job, conclusion: 'skipped' })).toBe(build.id);
+  for (const state of [
+    'promotion-requested',
+    'promoted',
+    'production-verification-failed',
+    'production-verified',
+    'unknown',
+    ['staged'],
+  ])
+    expect(() => select([build, proof], state)).toThrow('Reconcile');
+  for (const items of [
+    [build],
+    [proof],
+    [build, build, proof],
+    [build, proof, proof],
+    [{ ...build, expired: true }, proof],
+    [{ ...build, digest: null }, proof],
+    [build, { ...proof, created_at: '2026-12-29T05:59:00Z' }],
+  ])
+    expect(() => select(items)).toThrow();
+  expect(() =>
+    select([build, proof], undefined, { ...job, head_sha: 'b'.repeat(40) }),
+  ).toThrow();
+  for (const previous of [
+    { ...job, conclusion: 'cancelled' },
+    { ...job, steps: [] },
+    { ...job, steps: [...job.steps, ...job.steps] },
+    { ...job, run_attempt: 2 },
+  ])
+    expect(() => select([build], undefined, previous)).toThrow();
+  expect(() =>
+    deployedInventory(home, inventory, { ...receipt, state: 'superseded' }, now),
+  ).toThrow();
 });
 
 it('uses the fixed apex and exact served bytes, rejecting error pages and missing source identity', async () => {

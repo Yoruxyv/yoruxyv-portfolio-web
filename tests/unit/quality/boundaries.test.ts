@@ -221,3 +221,15 @@ it('keeps nested cycles and Astro frontmatter phase violations visible', async (
     'Circular authored imports: src/sky/night/night.ts → src/sky/night/visitors/planet.ts → src/sky/night/night.ts',
   ]);
 });
+
+it('keeps project validation portable without exposing editor or media code to acquisition', async () => {
+  const errors = await fixture({
+    'scripts/github/client.ts': "import '../../src/projects/definition';",
+    'src/projects/definition.ts': "import './project-schema';",
+    'src/projects/project-schema.ts': "import '../content/editorial-schema';",
+    'src/content/editorial-schema.ts': "import 'node:fs';",
+  });
+  expect(errors).toContain(
+    'Non-portable contract dependency: src/content/editorial-schema.ts → node:fs',
+  );
+});

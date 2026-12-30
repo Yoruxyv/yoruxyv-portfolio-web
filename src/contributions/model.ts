@@ -12,11 +12,6 @@ export const excludedOwners = [author, 'PanganKita-Labs'].map((owner) =>
 export const externalMergedPullQuery = `author:${author} is:pr is:merged ${excludedOwners.map((owner) => `-user:${owner}`).join(' ')}`;
 export const minimumStars = 101;
 export const categories = ['code', 'documentation', 'localization'] as const;
-export const categoryNames = {
-  code: 'Code',
-  documentation: 'Documentation',
-  localization: 'Localization',
-} satisfies Record<Category, string>;
 export type Category = (typeof categories)[number];
 
 export const identifier = z.string().min(1);

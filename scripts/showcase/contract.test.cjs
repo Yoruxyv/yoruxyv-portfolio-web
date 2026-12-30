@@ -80,6 +80,12 @@ const archive = {
   expired: false,
 };
 const files = [receipt, archive];
+const superseded = {
+  revision,
+  manifestSha256: 'c'.repeat(64),
+  state: 'superseded',
+  supersededBy: 'b'.repeat(40),
+};
 
 test('accept owner review only, reject untrusted completions and dispatches', () => {
   assert.equal(context(event, env).mode, 'auto');
@@ -147,6 +153,42 @@ test('bind receipt and release to one trusted workflow run and skip staging', as
     await assert.rejects(verifiedSource(ctx, api([receipt], bad), () => proof));
   }
 });
+test('a superseded run cannot publish or borrow another run’s production proof', async () => {
+  const ctx = context(event, env);
+  const older = {
+    ...receipt,
+    id: 100,
+    created_at: '2025-12-31T23:00:00Z',
+    workflow_run: { ...receipt.workflow_run, id: 79 },
+  };
+  const lookup = (url) =>
+    url.includes('runs/79')
+      ? api([], [older, archive], { ...run, id: 79 })(url)
+      : api([older, receipt])(url);
+  const read = (item) => (item.id === older.id ? proof : superseded);
+  assert.equal(await verifiedSource(ctx, lookup, read), null);
+  const staged = {
+    ...superseded,
+    deploymentId: 'dpl_stage',
+    deploymentUrl: 'https://fixture.vercel.app/',
+    stagingVerification: { attempts: 1, deadlineExceeded: false },
+  };
+  assert.equal(await verifiedSource(ctx, lookup, () => staged), null);
+  const manual = await verifiedSource({ mode: 'preview', id: 10 }, lookup, read);
+  assert.equal(manual.run, 79);
+  assert.equal(manual.fence, receipt.id);
+  for (const bad of [
+    { supersededBy: revision },
+    { supersededBy: 'invalid' },
+    { manifestSha256: null },
+    { verification: proof.verification },
+    { deploymentId: 'dpl_stage' },
+    { ...staged, stagingVerification: { attempts: 1, deadlineExceeded: true } },
+  ])
+    await assert.rejects(
+      verifiedSource(ctx, lookup, () => ({ ...superseded, ...bad })),
+    );
+});
 test('use the successful deployment job even when the failed receipt has the larger ID', async () => {
   const retry = { ...run, run_attempt: 2 };
   const ctx = context({ ...event, workflow_run: retry }, env);
@@ -183,6 +225,7 @@ test('use the successful deployment job even when the failed receipt has the lar
     assert.equal(selected.archive, archive.id);
   }
   // A failed or missing current receipt must never revive an earlier success.
+  assert.equal(await locate([failed, success], job, () => superseded), null);
   await assert.rejects(
     locate([failed, success], job, (item) =>
       item.id === success.id
@@ -228,6 +271,7 @@ test('receipt digest, deployment identity, deadline and HTML digest are mandator
     { deploymentId: 'bad' },
     { revision: 'c'.repeat(40) },
     { state: 'staged' },
+    { state: 'superseded' },
     { verification: { attempts: 1, deadlineExceeded: true } },
   ]) {
     assert.throws(() => releaseIdentity({ ...data, ...change }, manifest, revision));

@@ -14,7 +14,7 @@
           "headline": { "type": "string", "minLength": 1, "pattern": "\\S" },
           "repository": {
             "type": "string",
-            "pattern": "^[a-z0-9-]+\\/(?!\\.{1,2}$)[\\w.-]+$"
+            "pattern": "^[a-zA-Z0-9-]+\\/(?!\\.{1,2}$)[\\w.-]+$"
           },
           "number": {
             "type": "integer",

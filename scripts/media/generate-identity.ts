@@ -4,9 +4,8 @@
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import provenance from '@/content/provenance.json';
-import { profile } from '@/profile/editorial';
+import { localizedProfile, profile } from '@/profile/editorial';
 import { localizedPages, socialImage } from '@/seo/site';
-import { translate } from '@/i18n/index';
 
 const root = new URL('../../', import.meta.url);
 const path = (file: string) => fileURLToPath(new URL(file, root));
@@ -78,7 +77,7 @@ const shade = Buffer.from(`
 const title = await centeredText(profile.displayName, 84, '#f1eee4', 'Bold', 242);
 for (const { locale, image } of localizedPages) {
   const subtitle = await centeredText(
-    translate(locale, 'seo.topic'),
+    localizedProfile(locale).seo.topic,
     29,
     '#ecdeb2',
     'SemiBold',
