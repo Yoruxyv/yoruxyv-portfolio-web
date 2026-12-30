@@ -13,6 +13,7 @@ import {
 } from '../../../scripts/ci/browser-runtime';
 
 const step = z.object({
+  id: z.string().optional(),
   run: z.string().optional(),
   if: z.string().optional(),
   env: z.record(z.string(), z.string()).optional(),
@@ -21,6 +22,7 @@ const step = z.object({
       name: z.string().optional(),
       path: z.string().optional(),
       pattern: z.string().optional(),
+      'if-no-files-found': z.string().optional(),
     })
     .optional(),
 });
@@ -157,7 +159,7 @@ it('provisions all three headless browser engines and runs full static quality',
   });
   const commands = browser.steps.flatMap(({ run }) => run ?? []);
   const install = commands.indexOf('npm ci');
-  const provision = commands.indexOf('node scripts/ci/browser-runtime.ts');
+  const provision = commands.indexOf('exec node scripts/ci/browser-runtime.ts');
 
   expect(site['runs-on']).toBe('ubuntu-24.04');
   expect(dependencyArgs).toEqual(['install-deps', 'chromium', 'firefox', 'webkit']);
@@ -174,7 +176,7 @@ it('provisions all three headless browser engines and runs full static quality',
     browser.steps
       .filter(({ env }) => env?.['PORTFOLIO_ISOLATE_MICROSOFT_APT'] === '1')
       .map(({ run }) => run),
-  ).toEqual(['node scripts/ci/browser-runtime.ts']);
+  ).toEqual(['exec node scripts/ci/browser-runtime.ts']);
   const audio = commands.findIndex((run) => run.includes('--load=module-null-sink'));
   expect(audio).toBeGreaterThan(provision);
   const run = commands.findIndex((command) =>
@@ -194,14 +196,28 @@ it('provisions all three headless browser engines and runs full static quality',
     BUILD_SHA: '${{ needs.site.outputs.build_sha }}',
   });
   const suffix = '${{ matrix.task }}-${{ matrix.part }}';
+  expect(browser.steps.find((s) => s.id === 'playwright')?.run).toBe(commands[run]);
+  expect(
+    browser.steps.find((s) => s.with?.name?.startsWith('playwright-shard-'))?.if,
+  ).toBe(
+    "!cancelled() && matrix.task != 'lighthouse' && steps.playwright.outcome != 'skipped'",
+  );
+  const summary = browser.steps.find(
+    (s) => s.env?.['RESULT'] === '${{ steps.playwright.outcome }}',
+  );
+  expect(summary?.if).toBe("failure() && matrix.task != 'lighthouse'");
+  expect(summary?.run).toContain('before Playwright started');
+  expect(summary?.run).toContain('Playwright ran and failed');
   const uploads = browser.steps.map((s) => s.with);
   expect(uploads).toContainEqual({
     name: 'playwright-shard-' + suffix + '-attempt-${{ github.run_attempt }}',
     path: 'playwright-' + suffix + '.json',
+    'if-no-files-found': 'error',
   });
   expect(uploads).toContainEqual({
     name: 'playwright-diagnostics-' + suffix + '-attempt-${{ github.run_attempt }}',
     path: 'test-results/',
+    'if-no-files-found': 'warn',
   });
   expect(commands).toContain('npm run lighthouse:check');
   expect(commands.join('\n')).toMatch(/sha256sum --check\s+tar -xf/);
