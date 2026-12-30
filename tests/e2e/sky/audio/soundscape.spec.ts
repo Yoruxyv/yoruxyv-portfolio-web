@@ -450,3 +450,53 @@ test('the sky responds six times across eight discoveries, only after the last f
     if (count === 5) await page.keyboard.press('ArrowRight');
   }
 });
+
+test('a failed mute outlives stale storage until a successful choice, with external mute still respected', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  await settledPage(page);
+  await arm(page);
+  const read = () => page.evaluate((key) => localStorage.getItem(key), preference);
+  expect(await read()).toBe('on');
+  await page.evaluate((key) => {
+    const original = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem');
+    if (!original) throw Error('Missing storage API');
+    const write = Storage.prototype.setItem.bind(localStorage);
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key) throw new DOMException('Read only', 'QuotaExceededError');
+      write(name, value);
+    };
+    window.addEventListener(
+      'writable',
+      () => {
+        Object.defineProperty(Storage.prototype, 'setItem', original);
+      },
+      { once: true },
+    );
+  }, preference);
+  await page.locator(speaker).click();
+  await expect(page.locator(speaker)).toHaveAttribute('aria-pressed', 'false');
+  expect(await read()).toBe('on');
+  await open(page, 'train');
+  await expect(page.locator('.train-sound')).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Escape');
+  await open(page, 'wind');
+  const wind = page.locator('.wind-sound');
+  await expect(wind).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('html')).toHaveAttribute('data-devices', '1');
+  await page.evaluate(() => window.dispatchEvent(new Event('writable')));
+  await wind.click();
+  await expect(wind).toHaveAttribute('aria-pressed', 'true');
+  const other = await page.context().newPage();
+  await other.goto('./privacy/');
+  await other.evaluate((key) => {
+    localStorage.setItem(key, 'off');
+  }, preference);
+  await expect(wind).toHaveAttribute('aria-pressed', 'false');
+  await other.close();
+  await page.keyboard.press('Escape');
+  await open(page, 'train');
+  await expect(page.locator('.train-sound')).toHaveAttribute('aria-pressed', 'false');
+});

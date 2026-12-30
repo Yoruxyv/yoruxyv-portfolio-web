@@ -465,3 +465,70 @@ test('closing mid-turn does not read the destination', async ({ page }) => {
   await exit(page);
   expect((await state(page))?.[1]).toBe('1');
 });
+
+test('a second tab can reset Nebula while the leaf is turning', async ({ page }) => {
+  await returningTab(page);
+  await page.goto('./');
+  const other = await page.context().newPage();
+  await other.goto('./privacy/');
+  await page.bringToFront();
+  const book = page.locator('.fa-book');
+  const spoken = page.locator('.fa-spoken');
+  const entries = page.locator('.fa-list [data-icon]');
+  await page.evaluate((k) => {
+    localStorage.setItem(k, '2000010000000000');
+  }, key);
+  await enter(page);
+  await page.locator('.fa-open').press('Enter');
+  await expect(book.locator('.fa-number')).toHaveText('I');
+  const first = await spoken.textContent();
+  await page.locator('.fa-index').press('Enter');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await entries.nth(5).evaluate((entry: HTMLButtonElement) => {
+    entry.click();
+    const fold = document.querySelector('.fa-turn')?.getAnimations()[0];
+    if (!fold) throw Error('Missing page turn');
+    fold.pause();
+  });
+  expect(await state(page)).toBe('2000010000000000');
+  await page.evaluate((k) => {
+    window.addEventListener('storage', (event) => {
+      if (event.key === k && event.newValue === null)
+        document.documentElement.dataset.erased = 'true';
+    });
+  }, key);
+  await other.evaluate((k) => {
+    localStorage.removeItem(k);
+  }, key);
+  await expect(page.locator('html')).toHaveAttribute('data-erased', 'true');
+  await page.locator('.fa-turn').evaluate((node) => {
+    node.getAnimations()[0]?.finish();
+  });
+  await expect(page.locator('.fa-turn')).toHaveCount(0);
+  await expect(book.locator('.fa-number')).toHaveText('I');
+  await expect(entries.nth(5)).toHaveAttribute('hidden', '');
+  await expect(spoken).toContainText('Undiscovered');
+  expect(await spoken.textContent()).not.toEqual(first);
+  expect(await state(page)).toBeNull();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await exit(page);
+  await expect(page.locator(tower)).toBeFocused();
+  // Restore availability before reopening. A stale bookmark would return to VI.
+  await other.evaluate((k) => {
+    localStorage.setItem(k, '2000010000000000');
+  }, key);
+  await enter(page);
+  await page.locator('.fa-open').press('Enter');
+  await expect(book.locator('.fa-number')).toHaveText('I');
+  expect(await state(page)).toBe('2000010000000000');
+  await page.locator('.fa-index').press('Enter');
+  await entries.nth(5).press('Enter');
+  await expect(book.locator('.fa-number')).toHaveText('VI');
+  await expect.poll(() => state(page)).toBe('2000020000000000');
+  await other.evaluate((k) => {
+    localStorage.removeItem(k);
+  }, key);
+  await expect(book.locator('.fa-number')).toHaveText('I');
+  expect(await state(page)).toBeNull();
+  await other.close();
+});

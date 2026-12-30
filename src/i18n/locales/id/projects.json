@@ -26,6 +26,8 @@
   "overviewTab": "Ikhtisar",
   "experimentTab": "Jelajahi hasil uji",
   "sourcesTab": "Sumber",
+  "benchmarkSourcesSummary": "Penjelajah ini menggunakan data tolok ukur lintas perangkat yang tersimpan di repositori. Tautan berikut menunjukkan eksperimen dan versi persis data pendukungnya.",
+  "projectSourcesSummary": "Sumber untuk ringkasan proyek dan cakupannya saat ini.",
   "informationLabel": "Informasi tentang {name}",
   "benchmarkEvidence": "Dicatat pada {date}. Kode eksperimen {code}; rekaman bukti {evidence}.",
   "benchmarkIntro": "Pilih komputer dan konfigurasi, lalu periksa apa yang benar-benar terjadi.",

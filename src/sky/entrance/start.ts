@@ -19,7 +19,9 @@ export function delivered(entries: PerformanceEntry[], origin: string) {
     if (
       !(row instanceof PerformanceResourceTiming) ||
       !row.name.startsWith(origin + '/') ||
-      !row.transferSize ||
+      // Resource Timing reports 0 for local hits and 300 for validation.
+      !Number.isFinite(row.transferSize) ||
+      row.transferSize <= 300 ||
       !Number.isFinite(row.encodedBodySize) ||
       row.encodedBodySize < 7000
     )
