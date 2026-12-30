@@ -6,6 +6,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
+import { missingPages } from '#portfolio-site';
+import { localeFromPath } from '#portfolio-locales';
 import { siteBase } from './site-base';
 
 const mime: Record<string, string> = {
@@ -44,8 +46,9 @@ export async function startServer(
   const prefix = siteBase(base);
   const server = createServer((request, response) => {
     async function send() {
+      let path = prefix;
       try {
-        const path = decodeURIComponent(
+        path = decodeURIComponent(
           new URL(request.url ?? '/', 'http://localhost').pathname,
         );
         if (!path.startsWith(prefix) || path.includes('\\') || path.includes('\0')) {
@@ -64,6 +67,10 @@ export async function startServer(
           file = resolve(file, 'index.html');
           content = await readFile(file);
         }
+        if (missingPages.some((page) => file === resolve(dir, page.file))) {
+          missing(content);
+          return;
+        }
         const contentType = mime[extname(file)] ?? 'application/octet-stream';
         const canCompress = /^(?:text\/|application\/javascript)/.test(contentType);
         const acceptsGzip = request.headers['accept-encoding']
@@ -78,8 +85,22 @@ export async function startServer(
           response.end(gzipSync(content));
         } else response.end(content);
       } catch {
-        response.writeHead(404).end();
+        const locale = localeFromPath(path, prefix);
+        const page = missingPages.find((item) => item.locale === locale);
+        const body = page
+          ? await readFile(resolve(dir, page.file)).catch(() => undefined)
+          : undefined;
+        missing(body);
       }
+    }
+    function missing(body?: Buffer) {
+      response
+        .writeHead(404, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex',
+        })
+        .end(body);
     }
     send().catch(() => response.destroy());
   });

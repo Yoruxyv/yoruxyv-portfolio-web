@@ -18,6 +18,7 @@ import {
   cvPath,
   pageGroups,
   localizedPages,
+  missingPages,
   localizedUrls,
   sitePages,
 } from '@/seo/site';
@@ -69,8 +70,26 @@ function allRequests(avatar: string) {
     '/privacy/',
     '/zh/privacy/',
     '/' + cvPath,
+    ...['/', '/id/', '/zh/'].flatMap((home) => [
+      home + 'lost/',
+      home + 'lost/index.html',
+      home + 'missing/verification/',
+    ]),
   ];
 }
+
+// Keep errors on the same response path as real files so shared deployment
+// headers apply to both. Override only the error document's own properties.
+function missingDocument(url: URL) {
+  return missingPages.find(({ path, file, prefix }) =>
+    [path, file, prefix + 'missing/verification/'].includes(url.pathname.slice(1)),
+  );
+}
+
+const missingHeaders = {
+  'Content-Type': 'text/html; charset=utf-8',
+  'Cache-Control': 'no-store',
+};
 
 function verificationFixture(
   phase: 'staging' | 'production' = 'production',
@@ -92,10 +111,13 @@ function verificationFixture(
     .mockResolvedValue(undefined);
   const save = vi.fn<VerificationOptions['save']>();
   const respond = (url: URL) => {
+    const missing = missingDocument(url);
     const file =
+      missing?.file ??
       sitePages.find(({ path }) => '/' + path === url.pathname)?.file ??
       url.pathname.slice(1);
     return new Response(readFileSync(join(dist, file)), {
+      status: missing ? 404 : 200,
       headers: {
         'Content-Type':
           file === cvPath
@@ -108,6 +130,7 @@ function verificationFixture(
           : file === cvPath
             ? cvCache
             : 'must-revalidate',
+        ...(missing && missingHeaders),
         'X-Robots-Tag': 'noindex',
       },
     });
@@ -896,6 +919,16 @@ function fixture(sizes: Record<string, number> = {}) {
       return [file, sha256(html)];
     }),
   );
+  const missingSha256 = Object.fromEntries(
+    missingPages.map(({ file, path, locale }) => {
+      const html = Buffer.from(
+        `<html lang="${locale}"><meta name="robots" content="noindex"><a href="${repo}/tree/${revision}">Source</a><a href="${repo}/blob/${revision}/docs/licensing.md">License</a>`,
+      );
+      mkdirSync(join(dist, path), { recursive: true });
+      writeFileSync(join(dist, file), html);
+      return [file, sha256(html)];
+    }),
+  );
   const avatar = Buffer.from('avatar');
   const avatarSha256 = sha256(avatar);
   writeFileSync(join(dist, 'robots.txt'), 'robots.txt');
@@ -921,9 +954,50 @@ function fixture(sizes: Record<string, number> = {}) {
       avatarSha256,
       cvSha256: sha256(pdf),
       pageSha256,
+      missingSha256,
     },
   };
 }
+
+it('rejects a missing or changed 404 document even when normal pages are intact', () => {
+  const { dist, directory, evidence } = fixture();
+  writeFileSync(join(dist, 'zh/lost/index.html'), 'different');
+  expect(() => packageRelease(dist, directory, revision, evidence)).toThrow(
+    'Unverified 404 document',
+  );
+});
+
+it.each(['soft 404', 'wrong language', 'cache', 'type', 'robots', 'missing cache'])(
+  'fails a %s response on a nested miss before promotion',
+  async (fault) => {
+    const { release, respond } = verificationFixture('staging');
+    const request = async (url: URL) => {
+      const response = respond(url);
+      if (url.pathname !== '/id/missing/verification/') return response;
+      if (fault === 'wrong language') return respond(new URL('/zh/lost/', url));
+      if (fault === 'cache') response.headers.set('cache-control', 'immutable');
+      if (fault === 'type') response.headers.set('content-type', 'text/plain');
+      if (fault === 'robots') response.headers.delete('x-robots-tag');
+      if (fault === 'missing cache') response.headers.delete('cache-control');
+      return new Response(await response.arrayBuffer(), {
+        headers: response.headers,
+        status: fault === 'soft 404' ? 200 : 404,
+      });
+    };
+    await expect(
+      smokeDeployment(stagingUrl, release, undefined, request),
+    ).rejects.toThrow(
+      {
+        'soft 404': /Expected HTTP 404/,
+        'wrong language': /differs|differ/,
+        cache: /cached/,
+        type: /must be HTML/,
+        robots: /indexing policy/,
+        'missing cache': /cached/,
+      }[fault],
+    );
+  },
+);
 
 it('routes all localized HTML through revalidation and leaves fingerprints immutable', () => {
   const { dist, directory, evidence } = fixture();
@@ -934,6 +1008,8 @@ it('routes all localized HTML through revalidation and leaves fingerprints immut
         z.object({
           src: z.string().optional(),
           dest: z.string().optional(),
+          handle: z.string().optional(),
+          status: z.number().optional(),
           headers: z.record(z.string(), z.string()).optional(),
         }),
       ),
@@ -941,8 +1017,41 @@ it('routes all localized HTML through revalidation and leaves fingerprints immut
     .parse(
       JSON.parse(readFileSync(join(directory, vercelOutput, 'config.json'), 'utf8')),
     );
+  const boundary = routes.findIndex((rule) => rule.handle === 'filesystem');
+  expect(boundary).toBeGreaterThan(0);
   const matching = (path: string) =>
-    routes.filter((rule) => rule.src && new RegExp(rule.src).test('/' + path));
+    routes
+      .slice(0, boundary)
+      .filter((rule) => rule.src && new RegExp(rule.src).test('/' + path));
+  const afterMiss = (path: string) =>
+    routes
+      .slice(boundary + 1)
+      .find((rule) => rule.src && new RegExp(rule.src).test('/' + path));
+  for (const { path, file, prefix } of missingPages) {
+    const response = {
+      dest: '/' + file,
+      status: 404,
+      headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+    };
+    for (const alias of [path, path.slice(0, -1), file]) {
+      expect(matching(alias).filter((rule) => rule.dest)).toEqual([
+        expect.objectContaining(response),
+      ]);
+    }
+    for (const miss of ['deep/missing', 'unavailable.jpg', 'not-a-route/']) {
+      expect(matching(prefix + miss).some((rule) => rule.dest)).toBe(false);
+      expect(afterMiss(prefix + miss)).toMatchObject(response);
+    }
+  }
+  expect(afterMiss('identity/example')?.dest).toBe('/lost/index.html');
+  for (const asset of [
+    cvPath,
+    stylesheet.slice(1),
+    'favicon.svg',
+    'media/starry-night-768.avif',
+  ]) {
+    expect(matching(asset).some((rule) => rule.dest || rule.status)).toBe(false);
+  }
   const cache = (path: string) =>
     matching(path).flatMap(({ headers }) => headers?.['Cache-Control'] ?? []);
   for (const { file, path } of sitePages) {
@@ -1223,11 +1332,14 @@ it('confines the protection bypass to immutable deployment requests and detects 
     expect(new Headers(init.headers).get('x-vercel-protection-bypass')).toBe(
       url.origin === new URL(productionUrl).origin ? null : 'fixture-bypass',
     );
+    const missing = missingDocument(url);
     const path =
+      missing?.file ??
       sitePages.find(({ path: route }) => '/' + route === url.pathname)?.file ??
       url.pathname.slice(1);
     return Promise.resolve(
       new Response(readFileSync(join(dist, path)), {
+        status: missing ? 404 : 200,
         headers: {
           'Content-Type':
             path === cvPath
@@ -1240,6 +1352,7 @@ it('confines the protection bypass to immutable deployment requests and detects 
             : path === cvPath
               ? cvCache
               : 'must-revalidate',
+          ...(missing && missingHeaders),
           'X-Robots-Tag': 'noindex',
         },
       }),
