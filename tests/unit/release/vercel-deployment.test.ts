@@ -25,8 +25,10 @@ import {
 import { z } from 'zod';
 import {
   immutableDeploymentUrl,
+  publish,
   servingDeployment,
   smokeDeployment,
+  successor,
   verifyDeployment,
 } from '../../../scripts/release/vercel-publish';
 import {
@@ -46,6 +48,8 @@ const workspaces: string[] = [];
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   for (const path of workspaces.splice(0))
     rmSync(path, { recursive: true, force: true });
 });
@@ -165,6 +169,7 @@ function verificationFixture(
   return {
     avatar,
     dist,
+    directory,
     confirmAlias,
     confirmIdentity,
     save,
@@ -173,6 +178,383 @@ function verificationFixture(
     release,
   };
 }
+
+const nextRevision = 'b'.repeat(40);
+
+function mainRef(sha: string) {
+  return { ref: 'refs/heads/main', object: { type: 'commit', sha } };
+}
+
+function ahead(base: string, ...commits: string[]) {
+  return {
+    status: 'ahead',
+    ahead_by: commits.length,
+    behind_by: 0,
+    total_commits: commits.length,
+    base_commit: { sha: base },
+    merge_base_commit: { sha: base },
+    commits: commits.map((sha) => ({ sha })),
+  };
+}
+
+it('allows only the last of several rapid main merges to proceed', async () => {
+  const revisions = [revision, nextRevision, 'c'.repeat(40), 'd'.repeat(40)];
+  const latest = 'd'.repeat(40);
+  const github = (path: string) => {
+    if (path === 'git/ref/heads/main') return Promise.resolve(mainRef(latest));
+    const index = revisions.findIndex((base) => path === `compare/${base}...${latest}`);
+    expect(index).toBeGreaterThanOrEqual(0);
+    return Promise.resolve(
+      ahead(revisions[index] ?? '', ...revisions.slice(index + 1)),
+    );
+  };
+  for (const candidate of revisions.slice(0, 3))
+    expect(await successor(github, candidate)).toBe(latest);
+  expect(await successor(github, latest, revision)).toBeUndefined();
+  const rapid = vi
+    .fn()
+    .mockResolvedValueOnce(mainRef(nextRevision))
+    .mockResolvedValueOnce(ahead(revision, nextRevision))
+    .mockResolvedValueOnce(mainRef(latest))
+    .mockResolvedValueOnce(ahead(nextRevision, latest))
+    .mockResolvedValueOnce(mainRef(latest));
+  expect(await successor(rapid, revision)).toBe(latest);
+  expect(rapid).toHaveBeenNthCalledWith(4, `compare/${nextRevision}...${latest}`);
+});
+
+it('rejects rollbacks, divergent or incomplete comparisons and movement during proof', async () => {
+  const valid = ahead(revision, nextRevision);
+  for (const change of [
+    { status: 'behind' },
+    { status: 'diverged' },
+    { behind_by: 1 },
+    { ahead_by: 0 },
+    { ahead_by: '1' },
+    { total_commits: 2 },
+    { commits: [] },
+    { commits: [{ sha: revision }] },
+    { base_commit: { sha: nextRevision } },
+    { merge_base_commit: { sha: nextRevision } },
+  ]) {
+    await expect(
+      successor(
+        (path) =>
+          Promise.resolve(
+            path.startsWith('git/') ? mainRef(nextRevision) : { ...valid, ...change },
+          ),
+        revision,
+      ),
+    ).rejects.toThrow();
+  }
+  const moved = vi
+    .fn()
+    .mockResolvedValueOnce(mainRef(nextRevision))
+    .mockResolvedValueOnce(valid)
+    .mockResolvedValueOnce(mainRef(revision));
+  await expect(successor(moved, revision)).rejects.toThrow('changed during');
+  // A rerun at a rewound main must not overwrite the newer live deployment.
+  await expect(
+    successor(
+      (path) =>
+        Promise.resolve(
+          path.startsWith('git/') ? mainRef(revision) : { status: 'behind' },
+        ),
+      revision,
+      nextRevision,
+    ),
+  ).rejects.toThrow('history');
+});
+
+// Exercise the real manifest, both smoke passes, CLI ordering and durable
+// receipt writes. These substitutes never send a request or spawn Vercel.
+function publicationFixture() {
+  const { directory, release, respond } = verificationFixture('staging');
+  const receipt = join(directory, '..', 'attempt.json');
+  const summary = join(directory, '..', 'summary.md');
+  for (const [name, value] of Object.entries({
+    GITHUB_TOKEN: 'fixture',
+    GITHUB_REPOSITORY: 'owner/project',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_SHA: revision,
+    GITHUB_STEP_SUMMARY: summary,
+    VERCEL_PROJECT_ID: 'prj_fixture',
+    VERCEL_ORG_ID: 'team_fixture',
+    VERCEL_TOKEN: 'fixture',
+    PROMOTE_PRODUCTION: 'true',
+  }))
+    vi.stubEnv(name, value);
+  vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  const original = 'dpl_previous';
+  const staged = 'dpl_stage';
+  const deployment = {
+    projectId: 'prj_fixture',
+    readyState: 'READY',
+    target: 'production',
+    meta: { sourceRevision: revision, releaseManifestSha256: release.manifestSha256 },
+  };
+  const onRequest: (url: URL) => Response | undefined = () => undefined;
+  const onCli: (command: string) => void = () => undefined;
+  const state = {
+    main: revision,
+    alias: original,
+    promoted: false,
+    stage: { ...deployment, id: staged },
+    live: {
+      ...deployment,
+      meta: { ...deployment.meta },
+      id: original,
+      url: 'previous.vercel.app',
+      createdAt: Date.now() - 3600000,
+    },
+    onRequest,
+    onCli,
+  };
+  const history: string[] = [];
+  const read = () =>
+    z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(receipt, 'utf8')));
+  const command = (args: string[]) => {
+    const action = args[0] ?? '';
+    history.push(action);
+    if (action === 'promote') {
+      expect(read()['state']).toBe('promotion-requested');
+      expect(args).toEqual(['promote', staged, '--yes']);
+    } else expect(args).toContain('--skip-domain');
+    state.onCli(action);
+    if (action === 'promote') {
+      state.promoted = true;
+      state.alias = staged;
+    }
+    return stagingUrl;
+  };
+  const respondApi = (url: URL) => {
+    if (url.pathname.startsWith('/v4/aliases/'))
+      return { projectId: 'prj_fixture', deploymentId: state.alias };
+    if (url.pathname === '/v13/deployments/' + original) return state.live;
+    if (url.pathname === '/v13/deployments/' + new URL(stagingUrl).hostname)
+      return state.stage;
+    if (url.pathname === '/v9/projects/prj_fixture')
+      return {
+        autoAssignCustomDomains: false,
+        commandForIgnoringBuildStep: 'test "$VERCEL_ENV" = production',
+      };
+    throw Error('Unexpected Vercel endpoint');
+  };
+  const request = (url: URL) => {
+    const injected = state.onRequest(url);
+    if (injected) return injected;
+    if (url.hostname === 'api.github.com') {
+      if (url.pathname === '/repos/owner/project/git/ref/heads/main')
+        return Response.json(mainRef(state.main));
+      if (
+        url.pathname ===
+        '/repos/owner/project/compare/' + revision + '...' + nextRevision
+      )
+        return Response.json(ahead(revision, nextRevision));
+      throw Error('Unexpected GitHub endpoint');
+    }
+    if (url.hostname === 'api.vercel.com') return Response.json(respondApi(url));
+    if (url.hostname === 'www.yoruxyv.dev')
+      return Response.redirect(productionUrl + url.pathname.slice(1), 308);
+    if (url.origin === new URL(productionUrl).origin && !state.promoted)
+      return new Response();
+    return respond(url);
+  };
+  vi.stubGlobal('fetch', (url: string | URL) => Promise.resolve(request(new URL(url))));
+  return {
+    state,
+    history,
+    read,
+    receipt,
+    summary,
+    directory,
+    publish: () => publish(directory, receipt, command),
+  };
+}
+
+it.each(['before staging', 'during staging', 'during smoke', 'after verification'])(
+  'records a proven successor %s without promoting',
+  async (when) => {
+    const f = publicationFixture();
+    const early = when === 'before staging';
+    if (early) f.state.main = nextRevision;
+    f.state.onCli = () => {
+      if (when === 'during staging') f.state.main = nextRevision;
+    };
+    f.state.onRequest = (url) => {
+      if (
+        (when === 'during smoke' && url.href === stagingUrl) ||
+        (when === 'after verification' && url.pathname.startsWith('/v9/'))
+      )
+        f.state.main = nextRevision;
+      return undefined;
+    };
+    await f.publish();
+    const receipt = f.read();
+    expect(f.history).toEqual(early ? [] : ['deploy']);
+    expect(receipt).toMatchObject({
+      state: 'superseded',
+      revision,
+      supersededBy: nextRevision,
+      previousProductionId: 'dpl_previous',
+    });
+    expect(receipt['verification']).toBeUndefined();
+    if (early) {
+      expect(receipt['deploymentId']).toBeUndefined();
+      expect(receipt['deploymentUrl']).toBeUndefined();
+      expect(receipt['stagingVerification']).toBeUndefined();
+    } else
+      expect(receipt).toMatchObject({
+        deploymentId: 'dpl_stage',
+        stagingVerification: { attempts: 1, deadlineExceeded: false },
+      });
+    expect(readFileSync(f.summary, 'utf8')).toContain('No promotion requested');
+  },
+);
+
+it.each(['stable', 'during promotion', 'during production smoke'])(
+  'finishes production checks with main movement %s',
+  async (when) => {
+    const f = publicationFixture();
+    f.state.onCli = (action) => {
+      if (action === 'promote' && when === 'during promotion')
+        f.state.main = nextRevision;
+    };
+    f.state.onRequest = (url) => {
+      if (
+        f.state.promoted &&
+        when === 'during production smoke' &&
+        url.href === productionUrl
+      )
+        f.state.main = nextRevision;
+      return undefined;
+    };
+    await f.publish();
+    expect(f.history).toEqual(['deploy', 'promote']);
+    expect(f.read()).toMatchObject({
+      state: 'production-verified',
+      deploymentId: 'dpl_stage',
+      previousProductionId: 'dpl_previous',
+      verification: { attempts: 1, deadlineExceeded: false },
+    });
+    expect(f.read()['supersededBy']).toBeUndefined();
+  },
+);
+
+it('rejects an older same-revision snapshot, but permits a new scheduled refresh', async () => {
+  const f = publicationFixture();
+  f.state.live.meta.releaseManifestSha256 = 'f'.repeat(64);
+  const created = f.state.live.createdAt;
+  f.state.live.createdAt = Date.now();
+  await expect(f.publish()).rejects.toThrow('same-revision');
+  expect(f.history).toEqual([]);
+  f.state.live.createdAt = created;
+  await f.publish();
+  expect(f.read()['state']).toBe('production-verified');
+});
+
+it('keeps an explicitly staged release outside the promotion policy', async () => {
+  const f = publicationFixture();
+  vi.stubEnv('PROMOTE_PRODUCTION', 'false');
+  f.state.main = nextRevision;
+  await f.publish();
+  expect(f.history).toEqual(['deploy']);
+  expect(f.read()['state']).toBe('staging-verified');
+});
+
+it('fails closed on unavailable, unauthenticated, malformed or ambiguous main evidence', async () => {
+  const f = publicationFixture();
+  for (const response of [
+    new Response(null, { status: 401 }),
+    new Response(null, { status: 503 }),
+    new Response('invalid JSON'),
+    Response.json(null),
+    Response.json({}),
+    Response.json(mainRef('abc')),
+    Response.json({ ...mainRef(nextRevision), ref: 'refs/heads/test' }),
+    Response.json({
+      ref: 'refs/heads/main',
+      object: { type: 'tag', sha: nextRevision },
+    }),
+    Response.json(mainRef(nextRevision), { status: 202 }),
+  ]) {
+    f.state.onRequest = (url) =>
+      url.hostname === 'api.github.com' ? response : undefined;
+    await expect(f.publish()).rejects.toThrow();
+  }
+  f.state.main = nextRevision;
+  f.state.onRequest = (url) =>
+    url.pathname.includes('/compare/')
+      ? new Response(null, { status: 403 })
+      : undefined;
+  await expect(f.publish()).rejects.toThrow('403');
+  expect(f.history).toEqual([]);
+  expect(existsSync(f.receipt)).toBe(false);
+});
+
+it.each(['alias', 'ownership', 'smoke', 'header', 'build', 'expired', 'history'])(
+  'a newer revision cannot excuse a staged %s failure',
+  async (failure) => {
+    const f = publicationFixture();
+    f.state.onCli = () => {
+      f.state.main = nextRevision;
+      if (failure === 'alias') f.state.alias = 'dpl_changed';
+      if (failure === 'ownership') f.state.stage.projectId = 'prj_other';
+      if (failure === 'build') f.state.stage.meta.sourceRevision = nextRevision;
+      if (failure === 'expired')
+        vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 27 * 3600000);
+    };
+    f.state.onRequest = (url) => {
+      if (failure === 'history' && url.pathname.includes('/compare/'))
+        return Response.json({ status: 'diverged' });
+      if (url.href === stagingUrl && failure === 'smoke')
+        return new Response('bad', { status: 500 });
+      if (url.href === stagingUrl && failure === 'header')
+        return new Response('bad', { headers: { 'Content-Type': 'text/html' } });
+      return undefined;
+    };
+    await expect(f.publish()).rejects.toThrow();
+    expect(f.history).toEqual(['deploy']);
+    expect(f.read()['state']).toBe(
+      ['expired', 'history'].includes(failure)
+        ? 'staging-verified'
+        : 'staging-verification-failed',
+    );
+  },
+);
+
+it.each(['CLI rejected', 'outcome unknown', 'production verification'])(
+  'retains recovery evidence after promotion when %s',
+  async (failure) => {
+    const f = publicationFixture();
+    f.state.onCli = (action) => {
+      if (action !== 'promote') return;
+      f.state.main = nextRevision;
+      if (failure === 'outcome unknown') f.state.alias = 'dpl_stage';
+      if (failure !== 'production verification') throw Error(failure);
+    };
+    f.state.onRequest = (url) =>
+      f.state.promoted && url.href === productionUrl
+        ? new Response(null, { status: 500 })
+        : undefined;
+    await expect(f.publish()).rejects.toThrow();
+    expect(f.history).toEqual(['deploy', 'promote']);
+    expect(f.read()).toMatchObject({
+      state:
+        failure === 'production verification'
+          ? 'production-verification-failed'
+          : 'promotion-requested',
+      previousProductionId: 'dpl_previous',
+    });
+  },
+);
+
+it('validates the release before allowing an early exit', async () => {
+  const f = publicationFixture();
+  f.state.main = nextRevision;
+  writeFileSync(join(f.directory, 'manifest.json'), '{}');
+  await expect(f.publish()).rejects.toThrow('indexing policy');
+  expect(f.history).toEqual([]);
+});
 
 it('accepts whole Cache-Control flags with mixed case, spaces and horizontal tabs', async () => {
   const { respond, verification } = verificationFixture();
@@ -1604,7 +1986,17 @@ it('keeps the main and PR entry points on one verification pipeline and gates pr
       jobs: z.object({
         vercel: z.object({
           needs: z.string(),
-          environment: z.string(),
+          environment: z.strictObject({ name: z.string(), deployment: z.boolean() }),
+          permissions: z.strictObject({
+            contents: z.literal('read'),
+            actions: z.literal('read'),
+          }),
+          steps: z.array(
+            z.object({
+              run: z.string().optional(),
+              with: z.record(z.string(), z.unknown()).optional(),
+            }),
+          ),
           if: z.string(),
         }),
       }),
@@ -1612,7 +2004,20 @@ it('keeps the main and PR entry points on one verification pipeline and gates pr
     .parse(parse(readFileSync('.github/workflows/quality.yml', 'utf8')));
   expect(workflow.on.push.branches).toEqual(['main']);
   expect(workflow.jobs.vercel.needs).toBe('verification');
-  expect(workflow.jobs.vercel.environment).toBe('vercel-production');
+  expect(workflow.jobs.vercel.environment).toEqual({
+    name: 'vercel-production',
+    deployment: false,
+  });
+  const steps = workflow.jobs.vercel.steps;
+  const index = steps.findIndex(
+    (step) => step.run === 'node scripts/ci/deployment-receipt.ts',
+  );
+  expect(index).toBeGreaterThan(0);
+  expect(steps[index + 1]?.with).toMatchObject({
+    'artifact-ids': '${{ steps.input.outputs.archive }}',
+    'digest-mismatch': 'error',
+    path: '.quality/production-release/',
+  });
   expect(workflow.jobs.vercel.if).toContain("vars.VERCEL_PUBLISH_ENABLED == 'true'");
   expect(workflow.jobs.vercel.if).toContain("needs.verification.result == 'success'");
 });
