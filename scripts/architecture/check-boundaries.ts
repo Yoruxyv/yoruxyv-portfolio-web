@@ -47,9 +47,17 @@ const portable = new Map<string, Set<string>>([
   [
     'src/projects/definition.ts',
     new Set([
-      'zod',
       'src/content/projects.json',
       'src/content/provenance.json',
+      'src/projects/project-schema.ts',
+    ]),
+  ],
+  ['src/content/editorial-schema.ts', new Set(['zod'])],
+  [
+    'src/projects/project-schema.ts',
+    new Set([
+      'zod',
+      'src/content/editorial-schema.ts',
       'src/evidence/tachyron/record.json',
       'src/profile/snapshot.ts',
     ]),
@@ -262,7 +270,17 @@ function enforceOwnership(graph: Graph, errors: Set<string>) {
   checkPolicy(graph, errors, frontmatterEntries, (edge) =>
     isBrowserModule(edge.to) ? 'Browser dependency in Astro frontmatter' : undefined,
   );
-  checkPolicy(graph, errors, acquisitionEntries, (edge) =>
+  checkPolicy(graph, errors, acquisitionEntries, (edge, from) =>
+    // Only the saved definition can reach the pure project parser, and only
+    // the parser can reach the common leaf predicates through acquisition.
+    !(
+      from === 'src/projects/definition.ts' &&
+      edge.to === 'src/projects/project-schema.ts'
+    ) &&
+    !(
+      from === 'src/projects/project-schema.ts' &&
+      edge.to === 'src/content/editorial-schema.ts'
+    ) &&
     acquisitionForbidden.some((rule) => rule.test(edge.to))
       ? 'UI or content dependency in GitHub acquisition'
       : undefined,
