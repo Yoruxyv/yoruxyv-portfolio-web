@@ -34,16 +34,17 @@ function mountPage() {
   const on = listeners(signal);
   const reduced = matchMedia(reducedMotionQuery);
 
-  if (listen && preference.name) {
+  const soundButton = listen;
+  if (soundButton && preference.name) {
     const loadSound = (press?: Event) => {
       import('@/sky/audio/soundscape')
         .then((audio) => audio.toggle(signal, !press))
         .catch(() => {
           // A failed module import remains failed for the document's lifetime.
-          listen.hidden = true;
+          soundButton.hidden = true;
         });
     };
-    bindAction(listen, signal, loadSound);
+    bindAction(soundButton, signal, loadSound);
     try {
       if (localStorage.getItem(preference.name) === 'on') loadSound();
     } catch {
