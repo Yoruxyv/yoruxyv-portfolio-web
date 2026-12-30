@@ -22,8 +22,20 @@ test('each language ships the ordered village shells and their window controls',
       'train-dialog',
       'atlas-dialog',
     ]);
-    for (const id of ids)
+    for (const id of ids) {
       await expect(page.locator(`[aria-controls="${id}"]`)).toHaveCount(1);
+      const dialog = page.locator('#' + id);
+      const status = id.replace(/-dialog$/, '-progress');
+      await expect(dialog).toHaveAttribute('aria-describedby', status);
+      // The loader reads these two direct children by position.
+      const children = dialog.locator(':scope > *');
+      await expect(children.nth(1)).toHaveAttribute('id', status);
+      await expect(children.nth(1)).toHaveRole('status');
+      await expect(children.nth(1)).toHaveAttribute('data-loading', /\S/);
+      await expect(children.nth(1)).toHaveAttribute('data-error', /\S/);
+      await expect(children.nth(2)).toHaveAttribute('data-retry', '');
+      await expect(children.nth(2)).toHaveText(/\S/);
+    }
   }
 });
 
@@ -696,3 +708,35 @@ test('a decoded bitmap belongs only to the visit that requested it', async ({
     await pending.dispose();
   }
 });
+
+for (const name of ['nursery', 'visitor', 'moonkeeper', 'wind', 'train', 'atlas']) {
+  test(
+    name + ' recovers its own deferred scene through the shell',
+    async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('./');
+      const dialog = page.locator('#' + name + '-dialog');
+      const opener = page.locator(`[aria-controls="${name}-dialog"]`);
+      const progress = dialog.getByRole('status');
+      const retry = dialog.locator('[data-retry]');
+      const fragment = '**/' + name + '.*.txt';
+      await page.route(fragment, (route) => route.abort());
+      await opener.press('Enter');
+      await expect(retry).toBeFocused();
+      await expect(progress).toHaveText(
+        (await progress.getAttribute('data-error')) ?? '',
+      );
+      await page.unroute(fragment);
+      await retry.press('Enter');
+      await expect(dialog.locator(`:scope > [data-${name}]:last-child`)).toBeVisible();
+      await expect(dialog.locator(':scope > :last-child')).toHaveJSProperty(
+        'inert',
+        false,
+      );
+      await expect(dialog.locator('#' + name + '-progress')).toBeEmpty();
+      await expect(retry).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(opener).toBeFocused();
+    },
+  );
+}

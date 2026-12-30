@@ -137,7 +137,7 @@ it('requires independent fast same-origin responses and ignores warm and unrelat
     startTime = 10;
     duration = 50;
     encodedBodySize = 13000;
-    transferSize = 13100;
+    transferSize = 13300;
     requestStart = 10;
     responseEnd = 40;
     constructor(public name: string) {
@@ -157,9 +157,20 @@ it('requires independent fast same-origin responses and ignores warm and unrelat
   expect(
     delivered([page, new Entry(origin + '/_astro/train.abcdefgh.js')], origin),
   ).toBe(false);
-  css.transferSize = 0;
+  const script = new Entry(origin + '/_astro/stage.Abcd1234.js');
+  for (const size of [0, 300, NaN, Infinity]) {
+    // Even after a 304, encodedBodySize can still describe the entire body.
+    css.transferSize = size;
+    expect(delivered([page, css], origin)).toBe(false);
+    expect(delivered([css, page, script], origin)).toBe(true);
+    expect(delivered([css, page, new Entry(css.name)], origin)).toBe(true);
+  }
+  css.transferSize = 13300;
+  css.requestStart = 0;
   expect(delivered([page, css], origin)).toBe(false);
-  css.transferSize = 13100;
+  css.requestStart = 10;
+  css.responseEnd = 110;
+  expect(delivered([page, css], origin)).toBe(false);
   css.responseEnd = 131;
   expect(delivered([page, css], origin)).toBe(false);
 });

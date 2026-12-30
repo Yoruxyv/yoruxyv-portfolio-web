@@ -26,6 +26,8 @@
   "overviewTab": "Overview",
   "experimentTab": "Run explorer",
   "sourcesTab": "Sources",
+  "benchmarkSourcesSummary": "The explorer uses the committed cross-device benchmark records. The links below identify the experiment and the exact version of its evidence.",
+  "projectSourcesSummary": "Source material for the project overview and its current scope.",
   "informationLabel": "{name} information",
   "benchmarkEvidence": "Recorded {date}. Experiment code {code}; evidence snapshot {evidence}.",
   "benchmarkIntro": "Choose a machine and a configuration. Inspect what actually happened.",
