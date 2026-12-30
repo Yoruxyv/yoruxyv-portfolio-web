@@ -4,6 +4,7 @@
 import { returningTab, settledPage } from '../../entrance';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { expectPaintedContrast } from './contrast';
 import { expectVillageFocus } from '../village/village-window';
 
 // Mark both responsive variants of the desk and the new belfry.
@@ -268,3 +269,24 @@ test('a late poster frame cannot restart or update a disposed page', async ({
   );
   await expect(page.locator('#motion-toggle')).toBeEnabled();
 });
+
+for (const [width, path, animated] of [
+  [801, 'id/', false],
+  [900, 'zh/', false],
+  [1101, '', false],
+  [1280, '', true],
+] as const) {
+  test(`painted text contrast at ${width}px`, async ({ page }) => {
+    await returningTab(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: animated ? 'no-preference' : 'reduce' });
+    await page.goto('./' + path + '#top');
+    await settledPage(page);
+    if (animated)
+      await expect(page.locator('#living-painting')).toHaveAttribute(
+        'data-motion',
+        'running',
+      );
+    await expectPaintedContrast(page);
+  });
+}
