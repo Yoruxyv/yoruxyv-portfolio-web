@@ -321,7 +321,6 @@
   width: 84%;
   font-size: var(--size);
   letter-spacing: -0.041em;
-  line-height: 0.99;
 }
 .fa-title i {
   display: block;
@@ -335,7 +334,6 @@
 .fa-text {
   top: 62.5%;
   width: 78%;
-  font-size: 4.35cqw;
   line-height: 1.39;
   text-wrap: balance;
 }
