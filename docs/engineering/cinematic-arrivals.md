@@ -18,14 +18,14 @@ Keyboard, reduced motion and forced colors bypass the long effect. Successful po
 
 [Afterglow](../../src/sky/village/Afterglow.astro) selects a small, inert SVG composition by scene. [LightInks](../../src/sky/village/LightInks.astro) defines the shared light, gradients and reusable marks once. Only the selected clone animates. The destination stylesheet carries its remaining curves and motion. Copying the quoted path strings to the SVG `d` attribute works in WebKit as well as Chromium and Firefox. The loader applies them to the current popover only. A late stylesheet joins the running clock via `--ink-lag`. Until the drawing is complete the two ember groups carry the light. A cancelled first visit can reuse a finished stylesheet without inheriting the previous offset.
 
-| Destination          | Drawing                                                             | Handoff                                                                                 |
-| -------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Midnight Visitor     | [Moth](../../src/sky/village/arrivals/Moth.astro)                   | The moth shrinks toward the kitten's target as the interactive moth appears.            |
-| Midnight Frequencies | [Headlight](../../src/sky/village/arrivals/Headlight.astro)         | The lit carriage and reflection move through the glass.                                 |
-| Moonkeeper           | [Koi](../../src/sky/village/arrivals/Koi.astro)                     | The tail keeps swimming until the fish dives into two expanding rings.                  |
-| Star Nursery         | [Star](../../src/sky/village/arrivals/Star.astro)                   | Dust gathers, the star contracts and its light spreads into the sky.                    |
-| What the Wind Kept   | [Petals](../../src/sky/village/arrivals/Petals.astro)               | Seven petals turn at different rates and scatter across the painted chimes.             |
-| Celestial Atlas      | [Constellation](../../src/sky/village/arrivals/Constellation.astro) | The traced bird settles on the miniature pages. The reader still opens the actual book. |
+| Destination           | Drawing                                                             | Handoff                                                                                 |
+| --------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Midnight Visitor      | [Moth](../../src/sky/village/arrivals/Moth.astro)                   | The moth shrinks toward the kitten's target as the interactive moth appears.            |
+| The Sea Between Stops | [Headlight](../../src/sky/village/arrivals/Headlight.astro)         | The lit carriage and reflection move through the glass.                                 |
+| Moonkeeper            | [Koi](../../src/sky/village/arrivals/Koi.astro)                     | The tail keeps swimming until the fish dives into two expanding rings.                  |
+| Star Nursery          | [Star](../../src/sky/village/arrivals/Star.astro)                   | Dust gathers, the star contracts and its light spreads into the sky.                    |
+| What the Wind Kept    | [Petals](../../src/sky/village/arrivals/Petals.astro)               | Seven petals turn at different rates and scatter across the painted chimes.             |
+| Celestial Atlas       | [Constellation](../../src/sky/village/arrivals/Constellation.astro) | The traced bird settles on the miniature pages. The reader still opens the actual book. |
 
 When editing a drawing, keep every deferred path paired with its selector in the destination stylesheet. The [adaptive checks](../../tests/e2e/sky/village/adaptive.spec.ts) hold the stylesheet and fragment separately, check path lengths while the destination is still pending and exercise cancellation with a cached stylesheet. The gallery has no preview controls or diagnostic flags in the site build.
 

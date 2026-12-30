@@ -161,7 +161,9 @@ _Where the River Keeps the Sky_ 渐渐过渡到 _Two Windows Away_，接着 _The
 ## 互动背后的工程实现
 
 - Astro 构建英语、印度尼西亚语和简体中文的静态页面。每个场景都有自己的标记、样式和 TypeScript。打开列车车窗时，无需下载其余场景。[功能边界](docs/architecture/boundaries.md)
-- [工程幕后](docs/engineering/behind-the-engineering.md)通过画作、精灵的飞行和两次自动测试讲述工程实践。交互代码仅在独立页面中加载。访客可以在“关于我”中直接查看或下载经审核的 [PDF 简历](docs/cv.md)。只需替换一个 PDF 文件即可更新三个语言版本。
+- [工程幕后](docs/engineering/behind-the-engineering.md)通过画作、精灵的飞行和两次自动测试讲述工程实践。交互代码仅在独立页面中加载。三个语言版本的“关于我”都可以查看或下载同一份[英文简历](docs/cv.md)。
+- 页脚的“隐私说明”介绍了浏览器会保存哪些数据。如果找不到页面，一幅星座图会引导你回到当前语言的首页。[多语言页面和 404 检查](docs/operations/verification-and-release.md#independent-documents)
+- [README 预览](docs/operations/readme-showcase.md)由经过验证的生产版本生成。上方的动画长 4 秒，帧率为 60 fps。启用“减少动态效果”时会显示静态图。其余图片和动画记录了早先访问网站时的样子。
 - 加载器会先验证每个场景的标记和纹理，再使用它们。关闭场景会取消尚未完成的请求，释放绘图资源，并把焦点送回刚才打开的那扇窗。再次打开时，网站可以复用已验证的文件。[渲染与生命周期](docs/architecture/sky.md)
 - [First Light](docs/engineering/first-light.md) 用 3.64 秒唤醒村庄。按 Escape 可直接进入主页。若浏览器允许使用本地存储，网站会在播放后的七天内跳过开场动画。再次访问不会延长这段时间。启用“减少动态效果”后也会跳过开场动画。即使跳过开场动画，符合条件的桌面浏览器仍可利用空闲时间提前绘制部分场景。
 - 在符合条件的竖屏触控设备上，如果 Midnight Visitor 在精灵起飞后不久就加载完毕，浏览器会分批绘制房间和小猫。[竖屏触控渲染](docs/engineering/portrait-openings.md)介绍了各阶段的绘制时机和 Star Nursery 的原始矢量图回退机制。
@@ -175,7 +177,7 @@ _Where the River Keeps the Sky_ 渐渐过渡到 _Two Windows Away_，接着 _The
 我是 [Hans Valerie](https://github.com/Yoruxyv)，一名在印度尼西亚的开发者。我喜欢讲讲自己当时想弄明白什么，又是怎样动手验证的。
 
 - [Tachyron](https://github.com/Yoruxyv/tachyron) 探索工作单元（worker）的数量如何影响图像处理。[基准测试记录](https://github.com/Yoruxyv/tachyron/blob/4179664eda4681d7ee42cc8ba163b73aafaac71c/docs/evidence/cross-device-benchmark/README.md)
-- [Semantix](https://github.com/Yoruxyv/semantix) 是我编写的 Python 库，用来为相似的提示词复用缓存中的响应。
+- [Semantix](https://github.com/Yoruxyv/semantix) 是我编写的 Python 库，用来为相似的提示词复用缓存中的响应。目前已暂停开发。
 - [RepoDitor](https://github.com/Yoruxyv/RepoDitor) 是 Windows 上的 R.E.P.O. 本地存档编辑器，提供验证和备份功能。
 - [PanganKita](https://github.com/PanganKita-Labs/android) 是我参与团队开发的 Flutter 原型，帮助印度尼西亚的用户寻找附近的剩余食物。
 

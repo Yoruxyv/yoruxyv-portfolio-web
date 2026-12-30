@@ -161,7 +161,9 @@ Open the Colophon beside the license in the footer for a few notes on how I gave
 ## The engineering behind the experience
 
 - Astro builds static pages in English, Indonesian and Simplified Chinese. Each scene has its own markup, styles and TypeScript. You can open the train window without downloading the other scenes. [Feature boundaries](docs/architecture/boundaries.md)
-- [Behind the Engineering](docs/engineering/behind-the-engineering.md) follows the painting, the fairy and two test runs. Its interactive code loads on its own page. About links to the [reviewed static CV](docs/cv.md) for native viewing and download. Replace the PDF to update all three languages.
+- [Behind the Engineering](docs/engineering/behind-the-engineering.md) follows the painting, the fairy and two test runs. Its interactive code loads on its own page. In all three languages, About links to the same [English CV](docs/cv.md) for viewing and download.
+- The Privacy link in the footer explains what stays in your browser. If a page is missing, a constellation guides you home in your language. [Localized pages and 404 checks](docs/operations/verification-and-release.md#independent-documents)
+- The [README showcase](docs/operations/readme-showcase.md) turns a verified production build into the four-second, 60 fps preview above and a still for reduced motion. The rest of the gallery preserves earlier visits.
 - The loader verifies each scene’s markup and textures before using them. Closing the scene cancels pending requests, frees drawing resources and returns focus to the window you opened. The site can reuse the verified files if you come back. [Rendering and lifecycle](docs/architecture/sky.md)
 - [First Light](docs/engineering/first-light.md) wakes the village over 3.64 seconds. Press Escape to enter immediately. The site remembers playback for seven days when local storage is available. Returning visits leave that date unchanged. Reduced motion skips the entrance. Eligible desktops can prepare artwork during idle moments even when the entrance is skipped.
 - On eligible portrait touch screens, Midnight Visitor draws the room and kitten in smaller groups if the scene loads early in the fairy’s flight. [Portrait touch rendering](docs/engineering/portrait-openings.md) covers these timings and Star Nursery’s artwork fallback.
@@ -175,7 +177,7 @@ Open the Colophon beside the license in the footer for a few notes on how I gave
 I’m [Hans Valerie](https://github.com/Yoruxyv), a developer in Indonesia. I like to show what I was trying to figure out and how I tested it.
 
 - [Tachyron](https://github.com/Yoruxyv/tachyron) explores how worker counts affect image processing. [Benchmark evidence](https://github.com/Yoruxyv/tachyron/blob/4179664eda4681d7ee42cc8ba163b73aafaac71c/docs/evidence/cross-device-benchmark/README.md)
-- [Semantix](https://github.com/Yoruxyv/semantix) is my Python library for reusing cached responses to similar prompts.
+- [Semantix](https://github.com/Yoruxyv/semantix) is my Python library for reusing cached responses to similar prompts. Development is paused.
 - [RepoDitor](https://github.com/Yoruxyv/RepoDitor) is a Windows editor for local R.E.P.O. saves, with validation and backups.
 - [PanganKita](https://github.com/PanganKita-Labs/android) is a Flutter team prototype I worked on for finding surplus food nearby in Indonesia.
 
