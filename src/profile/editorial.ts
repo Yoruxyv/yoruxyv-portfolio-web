@@ -95,8 +95,6 @@ export function parseProfileContent(input: unknown, locale: Locale = 'en') {
     displayName,
     seo: { ...content.seo, title: `${displayName} | ${content.seo.topic}` },
     educationIntro: `I’m ${education.article} ${credential} ${studying ? 'at' : 'of'} ${education.institution}, ${location}.`,
-    educationNote: `${education.program} · ${education.institution}`,
-    studyLabel: studying ? 'Studying' : 'Education',
     profileLocation: `${location} · ${credential}`,
     heroEyebrow: `${role} · ${location}`,
     personDescription: `${displayName} is ${education.article} ${credential} and open-source contributor who ${content.seo.personFocus}`,
