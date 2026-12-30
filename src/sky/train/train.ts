@@ -6,13 +6,7 @@ import { bindDialog } from '@/browser/dialogs';
 import { listeners, onAbort } from '@/shared/listen';
 import type { Visit } from '@/sky/experience/experience';
 export { prepare } from './train-art';
-import {
-  carriage,
-  finish,
-  type Carriage,
-  backgrounds as findBackgrounds,
-  measure,
-} from './train-art';
+import { carriage, finish, type Carriage, measure } from './train-art';
 import { remember, progress, write } from '@/sky/core/memories';
 import { clamp, type Stop, type View } from './train-paint';
 
@@ -167,10 +161,10 @@ export async function mount({ signal, scene, dialog, still, control }: Visit) {
     releasePointer();
     art?.cancel();
   }
-  function cancel() {
+  function cancel(keepStroke = false) {
     cancelAnimationFrame(frame);
     frame = last = 0;
-    release();
+    if (!keepStroke) release();
   }
   function sync(value: boolean) {
     hidden = value;
@@ -183,7 +177,6 @@ export async function mount({ signal, scene, dialog, still, control }: Visit) {
   }
   // Paused backgrounds keep their backing stores. Allow the glass to use
   // only the pixels left after those surfaces and the ticket seal.
-  const backgrounds = findBackgrounds();
   const backing = new MutationObserver(resize);
   const surfaces: HTMLCanvasElement[] = [];
   function discard() {
@@ -199,12 +192,23 @@ export async function mount({ signal, scene, dialog, still, control }: Visit) {
     const W = glass.clientWidth,
       H = glass.clientHeight;
     if (!W || !H) return;
-    const view = measure(W, H, backgrounds, seal.width * seal.height);
-    const { D } = view;
-    if (art?.view.W === W && art.view.H === H && art.view.D === D) return;
-    cancel();
+    const view = measure(W, H, seal.width * seal.height);
+    // Scale alone doesn't invalidate CSS-space input or the current crossing.
+    const current = art;
+    const sameLayout = current?.view.W === W && current.view.H === H;
+    if (sameLayout && current.view.D === view.D) return;
+    const motionState = sameLayout ? current.motionState() : undefined;
+    cancel(sameLayout);
     discard();
-    art = yield* carriage(c, view, active, surfaces, opening, !!opening && paced);
+    art = yield* carriage(
+      c,
+      view,
+      active,
+      surfaces,
+      opening,
+      !!opening && paced,
+      motionState,
+    );
     draw();
   }
   on(motion, 'click', () => {
@@ -335,7 +339,14 @@ export async function mount({ signal, scene, dialog, still, control }: Visit) {
   scene.inert = true;
   await paintOpening(build(signal), dialog, signal, paced);
   scene.inert = false;
-  for (const canvas of backgrounds)
-    backing.observe(canvas, { attributeFilter: ['width', 'height'] });
+  // WebGL fallback replaces the hero canvas. Keep the glass outside this observer.
+  for (const surface of document.querySelectorAll(
+    '#portfolio-night-canvas, .painting-surface',
+  ))
+    backing.observe(surface, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['width', 'height'],
+    });
   return { sync, cancel, resize, surface: scene };
 }
