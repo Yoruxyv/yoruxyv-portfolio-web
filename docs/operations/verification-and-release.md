@@ -1,5 +1,15 @@
 # Verification and release
 
+## Versioned releases
+
+The portfolio is a private Astro application. Use one version for the application and its source release. Choose a major version for incompatible changes to supported public behavior or data, a minor version for compatible features and a patch for fixes. The original `0.1.0` package value survived the first stable release. The published `v1.0.0` tag remains the historical baseline.
+
+1. In a preparation PR, set `package.json` and both root versions in `package-lock.json` to `X.Y.Z`. Keep `private: true` and inspect the diff for dependency churn. Move the verified changes in the [changelog](../../CHANGELOG.md) under that version and leave Unreleased empty. Until the tag exists, use the last audited main commit for working comparison links. Leave the publication date open.
+2. After maintainer merge, record the PR’s full merge SHA and confirm it on `origin/main`. Check the merged versions and diff against the reviewed scope. Require successful push Quality checks for that SHA, the successful publication attempt’s `production-verified` receipt, matching revision and manifest digest, and matching source on the apex. Check the [README showcase](readme-showcase.md) separately, including any verified unchanged-input skip. Stop on a mismatch or intervening changes and reconcile the intended revision.
+3. Obtain separate maintainer approval for tagging and publication. Confirm `vX.Y.Z` is absent locally and remotely. Create an annotated tag on the verified SHA, verify the peeled commit, push only that tag and verify the remote target. Publish **A Living Starry Night vX.Y.Z** from the existing tag with the reviewed notes and previous-to-current tag comparison. Verify the release and links. Record the actual publication date and switch both changelog comparisons to the tag in a follow-up PR.
+
+The [Quality workflow](../../.github/workflows/quality.yml) handles production on eligible main runs. No repository workflow listens for tag pushes or GitHub releases. Neither step requires npm publication or a manual deployment. Recheck triggers before each release.
+
 ## Local verification
 
 Choose the smallest check that exercises the edit. Run the broader checks once the relevant contracts have settled.

@@ -6,7 +6,9 @@ ESLint covers that gap for dynamic `import()` and direct `import.meta.glob()` ca
 
 ## Composition and lifetimes
 
-Each locale has two static documents. [Engineering](../../src/engineering/Engineering.astro) owns its controls and motion. Its browser entry is isolated from the homepage and the sky controllers. Only build code selects the language, evidence and image metadata. The depth generator and the exploded view share [the same contours](../../src/shared/painting-contours.ts).
+The [route inventory](../../src/seo/site.ts) lists Home, Engineering and Privacy in each language for canonical links and the sitemap. Each language also has a separate 404 document outside the sitemap. Privacy and the error page share a [static frame](../../src/components/ReadingFrame.astro) and run without client scripts.
+
+[Engineering](../../src/engineering/Engineering.astro) owns its controls and motion. Its browser entry is isolated from the homepage and the sky controllers. Only build code selects the language, evidence and image metadata. The depth generator and the exploded view share [the same contours](../../src/shared/painting-contours.ts).
 
 The homepage routes delegate to [Portfolio](../../src/components/Portfolio.astro). Its Astro frontmatter reads snapshots and metadata. Its script loads [browser startup](../../src/browser/start.ts), which owns the page abort signal and coordinates the two renderers. A persisted page suspends its existing controllers. A real teardown releases them.
 
