@@ -208,6 +208,56 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
   );
 }
 
+test('a late Moonkeeper paint keeps both ripples through the handoff', async ({
+  page,
+}) => {
+  await returningTab(page);
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(60_000));
+  await page.goto('./');
+  // Separate the JS cleanup deadline from the compositor clock. A slow first
+  // paint must neither discard the waves nor delay access to the scene.
+  const pause = await page.addStyleTag({
+    content:
+      '#moonkeeper-dialog.landing .ripples g { animation-play-state: paused !important }',
+  });
+  const dialog = page.locator('#moonkeeper-dialog');
+  await clickVillageWindow(page.locator('[aria-controls="moonkeeper-dialog"]'));
+  await expect(dialog.locator('[data-moonkeeper]')).toHaveCount(1);
+  await dialog.locator('.wisp').evaluate((wisp) => {
+    const flight = wisp.getAnimations()[0];
+    if (!flight) throw Error('Missing flight');
+    flight.currentTime = 1360;
+  });
+  const waves = await dialog.evaluateHandle((el) => {
+    const events: string[] = [];
+    for (const type of ['animationstart', 'animationend'] as const)
+      el.addEventListener(type, (event) => {
+        if (event instanceof AnimationEvent && event.animationName === 'koi-water-ring')
+          events.push(type);
+      });
+    return events;
+  });
+  await page.clock.fastForward(1360);
+  await expect(dialog).toHaveClass(/\blanding\b/);
+  await page.clock.fastForward(400);
+  await expect(dialog).not.toHaveClass(/\bboarding\b/);
+  await expect(dialog.locator('[data-moonkeeper]')).not.toHaveAttribute('inert');
+  expect(await waves.jsonValue()).toEqual([]);
+  await expect(dialog.locator('.gold-flight .ripples g')).toHaveCount(2);
+  await expect(dialog.locator(':scope > [inert]')).toHaveClass('gold-flight');
+  await pause.evaluate((style) => style.parentNode?.removeChild(style));
+  await expect(dialog.locator('.gold-flight')).toHaveCount(0);
+  await expect(dialog.locator(':scope > [inert]')).toHaveCount(0);
+  expect(await waves.jsonValue()).toEqual([
+    'animationstart',
+    'animationstart',
+    'animationend',
+    'animationend',
+  ]);
+  await waves.dispose();
+});
+
 async function expectVisitorDetails(scene: Locator, paced: boolean) {
   const details = await scene.evaluate((root) => {
     const style = (selector: string, pseudo?: string) => {

@@ -10,6 +10,8 @@ The first pointer visit in a document can play a full journey. The existing [loa
 
 The eight-second loader deadline still owns failure. The visit signal removes the popover and cancels its timers. Escape closes the dialog, while other keys can skip the effect. A resize, page suspension or motion preference change can also release the flight. The loader checks the visit again after each wait. A late response cannot unlock the next visit. Each finished light leaves the popover. The Train fragment can recover automatically once while the wisp exists. After that, a transfer failure exposes Retry even if the drawing is still waiting. Retry needs no second flight.
 
+Moonkeeper marks the last ripple with `data-finale`. A late paint can delay both rings past the usual 370 ms cleanup timer, so the inert artwork stays until that ripple emits `animationend`. Interaction still resumes after 310 ms. If the animation never runs, the original 8,450 ms flight deadline removes the artwork.
+
 Keyboard, reduced motion and forced colors bypass the long effect. Successful pointer reopens use the existing 460 ms cue. These choices are independent of First Light's seven-day admission policy.
 
 ## Where the drawings live
