@@ -74,6 +74,9 @@ it('rejects inconsistent proposals before consulting the media directory', async
   const missing = translated();
   Reflect.deleteProperty(missing.translations.id.home, 'draftRole');
   await expect(validate(missing)).rejects.toThrow(/home.draftRole/);
+  const extra = translated();
+  Object.assign(extra.translations.id, { unknown: {} });
+  await expect(validate(extra)).rejects.toThrow(/id\.unknown/);
   const mismatch = translated();
   Object.assign(mismatch.translations['zh-Hans'].home, { draftRole: '{who}' });
   await expect(validate(mismatch)).rejects.toThrow(/zh-Hans.home.draftRole/);

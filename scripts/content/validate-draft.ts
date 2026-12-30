@@ -23,19 +23,37 @@ function signature(value: string, field: string) {
   return tokens.sort().join(' ');
 }
 
-function checkTranslations(messages: Catalogs) {
-  for (const locale of languages) {
-    for (const [domain, strings] of Object.entries(messages[locale])) {
-      for (const [id, value] of Object.entries(strings)) {
-        const key = domain + '.' + id;
-        const english = lookupMessage(messages.en, key);
-        if (signature(english, key) !== signature(value, locale + '.' + key))
-          throw new Error(`Translation variables or markup differ at ${locale}.${key}`);
-      }
-    }
-    for (const [domain, strings] of Object.entries(messages.en))
-      for (const id of Object.keys(strings))
-        lookupMessage(messages[locale], domain + '.' + id);
+function sameKeys(reference: object, proposed: object, path: string) {
+  const keys = new Set([...Object.keys(reference), ...Object.keys(proposed)]);
+  for (const key of keys) {
+    if (!Object.hasOwn(reference, key) || !Object.hasOwn(proposed, key))
+      throw new Error('Translation keys differ at ' + path + '.' + key);
+  }
+}
+
+function checkCatalog(
+  english: Catalogs['en'],
+  proposed: Catalogs['en'],
+  locale: string,
+) {
+  sameKeys(english, proposed, locale);
+  for (const [domain, strings] of Object.entries(proposed)) {
+    sameKeys(english[domain] ?? {}, strings, locale + '.' + domain);
+    checkMessages(english, strings, domain, locale);
+  }
+}
+
+function checkMessages(
+  english: Catalogs['en'],
+  strings: Record<string, string>,
+  domain: string,
+  locale: string,
+) {
+  for (const [id, value] of Object.entries(strings)) {
+    const key = domain + '.' + id;
+    const reference = lookupMessage(english, key);
+    if (signature(reference, key) !== signature(value, locale + '.' + key))
+      throw new Error(`Translation variables or markup differ at ${locale}.${key}`);
   }
 }
 
@@ -72,7 +90,8 @@ export async function validateDraft(draft: Draft, directory: string) {
   const profile = parseProfileRecord(draft.profile);
   const stories = parseContributionStories(draft.stories);
   const translations = catalogs.parse(draft.translations);
-  checkTranslations(translations);
+  for (const locale of languages)
+    checkCatalog(translations.en, translations[locale], locale);
   for (const [file, record] of Object.entries({ profile, projects, stories }))
     checkReferences(record, translations, 'src/content/' + file + '.json');
   const selections = selectProjects(projects);
