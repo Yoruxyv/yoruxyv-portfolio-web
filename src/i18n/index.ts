@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { lookupMessage, richToken } from './messages';
 import { localeFromPath, type Locale } from './locales';
 import type { Catalog, MessageKey, Values } from './types';
 
@@ -63,15 +64,7 @@ export const catalogs = {
 } satisfies Record<Locale, Catalog>;
 
 function message(locale: Locale, key: string) {
-  const dot = key.indexOf('.');
-  const domain = key.slice(0, dot);
-  const id = key.slice(dot + 1);
-  const domains: Readonly<Record<string, Readonly<Record<string, string>>>> =
-    catalogs[locale];
-  const entries = Object.hasOwn(domains, domain) ? domains[domain] : undefined;
-  const text = entries && Object.hasOwn(entries, id) ? entries[id] : undefined;
-  if (text === undefined) throw new Error(`Unknown translation key: ${key}`);
-  return text;
+  return lookupMessage(catalogs[locale], key);
 }
 
 /** Expand an @i18n: reference in the selected locale and preserve literal copy. */
@@ -112,9 +105,7 @@ export function richText(locale: Locale, key: MessageKey, values?: Values) {
     text: string;
   }[] = [];
   let start = 0;
-  for (const token of template.matchAll(
-    /<(em|b|strong|link|time)>([^<>]*)<\/\1>|<br>/g,
-  )) {
+  for (const token of template.matchAll(richToken)) {
     if (start < token.index)
       parts.push({
         kind: 'text',

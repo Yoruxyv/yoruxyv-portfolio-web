@@ -4,9 +4,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { format } from 'prettier';
 import { z } from 'zod';
-import { contributionStoriesSchema } from '@/contributions/stories';
-import { profileContentSchema } from '@/profile/editorial';
-import { projectCatalogSchema } from '@/projects/definition';
+import { contributionStoriesSchema } from '@/contributions/story-schema';
+import { profileContentSchema } from '@/profile/profile-schema';
+import { projectCatalogSchema } from '@/projects/project-schema';
 
 for (const [name, schema] of Object.entries({
   projects: projectCatalogSchema,

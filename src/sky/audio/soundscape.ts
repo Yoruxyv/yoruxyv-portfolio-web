@@ -11,10 +11,12 @@ import { paintVoice } from './voices';
 const digest = 'sha256-0XIu/njSK6G3yXhzKc50z+EytvNkFKuF4lm9Ji8J6zo=';
 let recording: AudioBuffer | undefined;
 function saveSound(enabled: boolean) {
+  preference.fallback = enabled;
   try {
     localStorage.setItem(preference.name, enabled ? 'on' : 'off');
+    preference.pending = undefined;
   } catch {
-    preference.fallback = enabled;
+    preference.pending = enabled;
   }
 }
 
@@ -107,7 +109,7 @@ function foreground(ctx: AudioContext, button: HTMLElement) {
 
 function remembered() {
   try {
-    return localStorage.getItem(preference.name) === 'on';
+    return preference.pending ?? localStorage.getItem(preference.name) === 'on';
   } catch {
     return preference.fallback;
   }
@@ -155,7 +157,11 @@ function standby(button: HTMLElement, lifetime: AbortSignal) {
     { capture: true },
   );
   on(window, 'storage', (event) => {
-    if (event.key === preference.name && event.newValue !== 'on') cancel();
+    if (event.key === preference.name && event.newValue !== 'on') {
+      preference.pending = undefined;
+      preference.fallback = false;
+      cancel();
+    }
   });
   on(window, 'pageshow', (event) => {
     if (event.persisted && !remembered()) cancel();
@@ -227,7 +233,11 @@ export async function toggle(lifetime: AbortSignal, restore: boolean) {
     ctx.close().catch(() => {});
   });
   on(window, 'storage', (e) => {
-    if (e.key === preference.name && e.newValue === 'off') close();
+    if (e.key === preference.name && e.newValue === 'off') {
+      preference.pending = undefined;
+      preference.fallback = false;
+      close();
+    }
   });
   on(window, 'pagehide', (event) => {
     close();
