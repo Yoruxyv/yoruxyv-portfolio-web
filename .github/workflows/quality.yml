@@ -62,7 +62,8 @@ jobs:
             if [[ "$checks" == showcase ]]; then
               showcase=true
             elif [[ "$checks" == full ]] && ! git diff --quiet --no-renames "$BASE_SHA...$HEAD_SHA" -- \
-              scripts/showcase/ .github/workflows/{readme-showcase,showcase-capture}.yml; then
+              scripts/showcase/ scripts/ci/{deployment-receipt.ts,read-evidence.py} \
+              .github/workflows/{readme-showcase,showcase-capture}.yml; then
               showcase=true
             fi
           fi

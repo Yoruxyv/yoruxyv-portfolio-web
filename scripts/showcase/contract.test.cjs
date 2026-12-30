@@ -32,6 +32,7 @@ const run = {
   head_branch: 'main',
   head_sha: revision,
   id: 80,
+  run_attempt: 1,
   path: '.github/workflows/quality.yml',
   conclusion: 'success',
   event: 'schedule',
@@ -62,6 +63,8 @@ const receipt = {
   name: 'vercel-deployment',
   created_at: '2026-01-01T01:00:00Z',
   size_in_bytes: 512,
+  expired: false,
+  digest: 'sha256:' + 'c'.repeat(64),
   workflow_run: {
     id: run.id,
     repository_id: 10,
@@ -74,6 +77,7 @@ const archive = {
   id: 110,
   name: 'portfolio-production-release',
   size_in_bytes: 12_000_000,
+  expired: false,
 };
 const files = [receipt, archive];
 
@@ -142,6 +146,62 @@ test('bind receipt and release to one trusted workflow run and skip staging', as
   ]) {
     await assert.rejects(verifiedSource(ctx, api([receipt], bad), () => proof));
   }
+});
+test('use the successful deployment job even when the failed receipt has the larger ID', async () => {
+  const retry = { ...run, run_attempt: 2 };
+  const ctx = context({ ...event, workflow_run: retry }, env);
+  const failed = { ...receipt, id: 18216665280, created_at: '2026-12-30T05:52:43Z' };
+  const success = { ...receipt, id: 18216455358, created_at: '2026-12-30T05:59:02Z' };
+  const job = {
+    name: 'Stage and publish verified Vercel release',
+    run_id: retry.id,
+    run_attempt: 2,
+    head_sha: revision,
+    conclusion: 'success',
+    started_at: '2026-12-30T05:58:27Z',
+    completed_at: '2026-12-30T05:59:05Z',
+  };
+  const locate = (items, current = job, read = () => proof) =>
+    verifiedSource(
+      ctx,
+      (url) => {
+        if (url === 'actions/runs/80/attempts/2/jobs?per_page=100')
+          return { total_count: 1, jobs: [current] };
+        return api(items, [...items, archive], retry)(url);
+      },
+      read,
+    );
+  for (const items of [
+    [failed, success],
+    [success, failed],
+  ]) {
+    const selected = await locate(items, job, (item) => {
+      assert.equal(item.id, success.id);
+      return proof;
+    });
+    assert.equal(selected.fence, success.id);
+    assert.equal(selected.archive, archive.id);
+  }
+  // A failed or missing current receipt must never revive an earlier success.
+  await assert.rejects(
+    locate([failed, success], job, (item) =>
+      item.id === success.id
+        ? { ...proof, state: 'production-verification-failed' }
+        : proof,
+    ),
+  );
+  for (const items of [
+    [failed],
+    [failed, { ...success, expired: true }],
+    [success, { ...success, id: 114 }],
+  ])
+    await assert.rejects(locate(items));
+  for (const change of [
+    { run_attempt: 1 },
+    { head_sha: 'b'.repeat(40) },
+    { conclusion: 'failure' },
+  ])
+    await assert.rejects(locate([failed, success], { ...job, ...change }));
 });
 test('a later deployment at the same SHA supersedes an out-of-order completion', async () => {
   const newer = {
