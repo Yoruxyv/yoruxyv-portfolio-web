@@ -11,6 +11,7 @@ import enContributions from './locales/en/contributions.json';
 import enExperience from './locales/en/experience.json';
 import enSeo from './locales/en/seo.json';
 import enPrivacy from './locales/en/privacy.json';
+import enMissing from './locales/en/missing.json';
 import idCommon from './locales/id/common.json';
 import idHome from './locales/id/home.json';
 import idProjects from './locales/id/projects.json';
@@ -18,6 +19,7 @@ import idContributions from './locales/id/contributions.json';
 import idExperience from './locales/id/experience.json';
 import idSeo from './locales/id/seo.json';
 import idPrivacy from './locales/id/privacy.json';
+import idMissing from './locales/id/missing.json';
 import zhCommon from './locales/zh/common.json';
 import zhHome from './locales/zh/home.json';
 import zhProjects from './locales/zh/projects.json';
@@ -25,6 +27,7 @@ import zhContributions from './locales/zh/contributions.json';
 import zhExperience from './locales/zh/experience.json';
 import zhSeo from './locales/zh/seo.json';
 import zhPrivacy from './locales/zh/privacy.json';
+import zhMissing from './locales/zh/missing.json';
 
 export const catalogs = {
   en: {
@@ -35,6 +38,7 @@ export const catalogs = {
     experience: enExperience,
     seo: enSeo,
     privacy: enPrivacy,
+    missing: enMissing,
   },
   id: {
     common: idCommon,
@@ -44,6 +48,7 @@ export const catalogs = {
     experience: idExperience,
     seo: idSeo,
     privacy: idPrivacy,
+    missing: idMissing,
   },
   'zh-Hans': {
     common: zhCommon,
@@ -53,6 +58,7 @@ export const catalogs = {
     experience: zhExperience,
     seo: zhSeo,
     privacy: zhPrivacy,
+    missing: zhMissing,
   },
 } satisfies Record<Locale, Catalog>;
 

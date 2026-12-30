@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { siteBase } from './site-base';
-import { sitePages } from '@/seo/site';
+import { missingPages, sitePages } from '@/seo/site';
 
 /** Collect descendant elements including the otherwise inert contents of templates. */
 export function nodes(
@@ -76,6 +76,13 @@ async function invalidLink(
   const relative = decodeURIComponent(url.pathname.slice(root.pathname.length));
   const path =
     relative.endsWith('/') || relative === '' ? relative + 'index.html' : relative;
+  // A packaged error document still returns 404. Only the error experience
+  // itself navigates between localized versions with the language picker.
+  if (
+    missingPages.some((entry) => entry.file === path) &&
+    !missingPages.some((entry) => entry.path === page)
+  )
+    return `Link targets an error page: ${value}`;
   if (path === page + 'index.html')
     return url.hash && !ids.has(decodeURIComponent(url.hash.slice(1)))
       ? `Missing anchor: ${value}`
@@ -106,7 +113,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const directory = fileURLToPath(new URL('../../dist/', import.meta.url));
   const errors = (
     await Promise.all(
-      sitePages.map(async ({ file, path }) =>
+      [...sitePages, ...missingPages].map(async ({ file, path }) =>
         (
           await brokenLinks(
             await readFile(resolve(directory, file), 'utf8'),

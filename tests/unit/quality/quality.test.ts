@@ -238,6 +238,43 @@ it('serves static files and directory indexes under the hosting base', async () 
   }
 });
 
+it('keeps localized error responses out of the successful page inventory on a subpath', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'portfolio-not-found-'));
+  try {
+    for (const prefix of ['', 'id/', 'zh/']) {
+      await mkdir(join(directory, prefix, 'lost'), { recursive: true });
+      await writeFile(join(directory, prefix, 'lost', 'index.html'), prefix || 'en');
+    }
+    const server = await startServer(directory, 0, '/test/');
+    try {
+      for (const [path, expected] of [
+        ['id/lost', 'id/'],
+        ['id/lost/index.html', 'id/'],
+        ['id/a/deep/path?q=private', 'id/'],
+        ['zh/lost/', 'zh/'],
+        ['zh/missing.png', 'zh/'],
+        ['identity/path', 'en'],
+        ['lost/', 'en'],
+      ] as const) {
+        const response = await fetch(new URL(path, server.url), { redirect: 'error' });
+        expect(response.status).toBe(404);
+        expect(response.headers.get('x-robots-tag')).toBe('noindex');
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        await expect(response.text()).resolves.toBe(expected);
+      }
+      const link = '<a hreflang="id" href="/test/id/lost/">Bahasa Indonesia</a>';
+      expect(await brokenLinks(link, directory, '/test/')).toEqual([
+        'Link targets an error page: /test/id/lost/',
+      ]);
+      expect(await brokenLinks(link, directory, '/test/', 'zh/lost/')).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 it('uses a single trailing slash for root and project hosting paths', () => {
   expect(siteBase()).toBe('/');
   expect(siteBase('/')).toBe('/');
