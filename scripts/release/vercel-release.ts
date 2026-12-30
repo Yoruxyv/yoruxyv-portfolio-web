@@ -26,14 +26,6 @@ const snapshotKeys = [
   'activityObservedAt',
 ] as const;
 
-// Both public directory routes and direct file URLs must revalidate.
-export const revalidatedPaths = new Set([
-  ...sitePages.flatMap(({ path, file, image }) => [path, file, image]),
-  'robots.txt',
-  'sitemap.xml',
-  cvPath,
-]);
-
 // Apply the same policy to the protected deployment and the verified apex.
 // Restrict document capabilities without constraining asset, WebGL or audio loading.
 export const securityHeaders = {
@@ -44,6 +36,14 @@ export const securityHeaders = {
   'Content-Security-Policy':
     "base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
 } as const;
+
+// Both public directory routes and direct file URLs must revalidate.
+export const revalidatedPaths = new Set([
+  ...sitePages.flatMap(({ path, file, image }) => [path, file, image]),
+  'robots.txt',
+  'sitemap.xml',
+  cvPath,
+]);
 
 const config = (allowIndexing: boolean) => ({
   version: 3,

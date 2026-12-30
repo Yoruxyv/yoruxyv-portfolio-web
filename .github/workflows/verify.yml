@@ -69,6 +69,9 @@ jobs:
         env:
           PORTFOLIO_INDEXING_AT_EDGE: '1'
       - name: Scan the built site before uploading any artifacts
+        id: content-scan
+        # Keep partial PR link evidence only if the generated content is safe.
+        if: ${{ !cancelled() && (success() || hashFiles('dist/index.html') != '') }}
         run: bash scripts/ci/gitleaks.sh dist
       - name: Bundle the release and its client graph for browser checks
         id: bundle
@@ -106,7 +109,8 @@ jobs:
         id: external
         continue-on-error: ${{ github.event_name != 'pull_request' }}
         if: >-
-          !cancelled() && ((inputs.production && !inputs.legacy_pages && success()) ||
+          !cancelled() && steps.content-scan.outcome == 'success' &&
+          ((inputs.production && !inputs.legacy_pages && success()) ||
           (github.event_name == 'pull_request' && hashFiles('dist/index.html') != ''))
         run: npx --no-install tsx scripts/links/rendered-links.ts
       - name: Preserve rendered URL inventory

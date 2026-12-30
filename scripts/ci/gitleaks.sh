@@ -19,5 +19,9 @@ set -euo pipefail
 if [[ ${1:-} == dist ]]; then
   # Use built-in rules outside the checkout allowlist that skips generated files.
   cd dist
+  if [[ -e .gitleaks.toml || -e .gitleaksignore ]]; then
+    echo 'Generated output must not configure the release scanner.' >&2
+    exit 1
+  fi
   "$RUNNER_TEMP/gitleaks" dir --redact --no-banner --ignore-gitleaks-allow .
 fi

@@ -274,11 +274,12 @@ it('scans both rendered builds before uploading or packaging them', async () => 
     ['verify', 'site'],
     ['quality', 'live-sync'],
   ] as const) {
-    const runs =
-      jobs
-        .parse(await workflow(name))
-        .jobs[job]?.steps?.map((s) => s.run)
-        .join('\n') ?? '';
+    const steps = jobs.parse(await workflow(name)).jobs[job]?.steps ?? [];
+    if (name === 'verify')
+      expect(steps.find((s) => s.run?.includes('rendered-links.ts'))?.if).toContain(
+        "steps.content-scan.outcome == 'success'",
+      );
+    const runs = steps.map((s) => s.run).join('\n');
     expect(runs).toMatch(
       /npm run quality:build[\s\S]+bash scripts\/ci\/gitleaks.sh dist[\s\S]+(?:site.tar|vercel-release.ts package)/,
     );

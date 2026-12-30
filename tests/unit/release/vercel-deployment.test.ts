@@ -76,11 +76,15 @@ function allRequests(avatar: string) {
 function verificationFixture(
   phase: 'staging' | 'production' = 'production',
   sizes?: Record<string, number>,
+  asset = stylesheet,
 ) {
   const { dist, directory, evidence } = fixture(sizes);
   if (phase === 'staging') {
     mkdirSync(join(dist, '_astro'));
-    writeFileSync(join(dist, stylesheet.slice(1)), 'a{color:navy}');
+    writeFileSync(
+      join(dist, asset.slice(1)),
+      asset === stylesheet ? 'a{color:navy}' : 'export {}',
+    );
   }
   packageRelease(dist, directory, revision, evidence);
   const release = verifyRelease(directory, revision);
@@ -104,13 +108,17 @@ function verificationFixture(
             : file.endsWith('.jpg')
               ? 'image/jpeg'
               : 'text/plain',
-        'Cache-Control': [avatar, stylesheet].includes(url.pathname)
+        'Cache-Control': [avatar, asset].includes(url.pathname)
           ? 'immutable'
           : file === cvPath
             ? cvCache
             : 'must-revalidate',
         'X-Robots-Tag': 'noindex',
         ...securityHeaders,
+        ...(url.pathname === asset && {
+          'Content-Type':
+            asset === stylesheet ? 'text/css' : 'text/javascript; charset=utf-8',
+        }),
       },
     });
   };
@@ -1336,6 +1344,26 @@ it('records the deployment behind the serving alias for rollback', () => {
     servingDeployment({ ...alias, redirect: 'www.yoruxyv.dev' }, 'prj_portfolio'),
   ).toThrow('no verifiable deployment');
 });
+
+it.each([
+  [stylesheet, /text\/css/],
+  ['/_astro/feature.js', /JavaScript MIME/],
+] as const)(
+  'checks nosniff compatibility of %s before promotion',
+  async (asset, error) => {
+    const { respond, release } = verificationFixture('staging', undefined, asset);
+    await smokeDeployment(stagingUrl, release, undefined, (url) =>
+      Promise.resolve(respond(url)),
+    );
+    await expect(
+      smokeDeployment(stagingUrl, release, undefined, (url) => {
+        const response = respond(url);
+        if (url.pathname === asset) response.headers.set('content-type', 'text/plain');
+        return Promise.resolve(response);
+      }),
+    ).rejects.toThrow(error);
+  },
+);
 
 it.each(Object.keys(securityHeaders))(
   'rejects missing %s on matching content',
