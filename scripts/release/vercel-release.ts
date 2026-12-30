@@ -11,6 +11,7 @@ import {
   cvPath,
   pageGroups,
   localizedPages,
+  missingPages,
   localizedUrls,
   sitePages,
 } from '#portfolio-site';
@@ -45,6 +46,15 @@ export const revalidatedPaths = new Set([
   cvPath,
 ]);
 
+// Route the language switcher and direct file URLs through the same status
+// response as a miss. Only the exact error pages can preempt a real file.
+const missingRoute = (src: string, file: string) => ({
+  src,
+  dest: '/' + file,
+  status: 404,
+  headers: { 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' },
+});
+
 const config = (allowIndexing: boolean) => ({
   version: 3,
   routes: [
@@ -74,7 +84,14 @@ const config = (allowIndexing: boolean) => ({
       src: `^/${path}$`,
       dest: `/${file}`,
     })),
+    ...missingPages.map(({ path, file }) =>
+      missingRoute('^/' + path.slice(0, -1) + '(?:/(?:index\\.html)?)?$', file),
+    ),
     { handle: 'filesystem' },
+    // Locale prefixes take priority over the English catch-all, after real files.
+    ...missingPages
+      .toSorted((a, b) => b.prefix.length - a.prefix.length)
+      .map(({ prefix, file }) => missingRoute('^/' + prefix + '.*$', file)),
   ],
 });
 
@@ -174,6 +191,16 @@ function verifyCvActions(html: string, file: string) {
   );
 }
 
+const repository = 'https://github.com/Yoruxyv/yoruxyv-portfolio-web';
+
+function verifySourceLinks(html: string, revision: string) {
+  assert(
+    html.includes(`href="${repository}/tree/${revision}"`) &&
+      html.includes(`href="${repository}/blob/${revision}/docs/licensing.md"`),
+    'The packaged build must link to source and licensing at the verified revision.',
+  );
+}
+
 function verifyPages(
   directory: string,
   revision: string,
@@ -181,7 +208,6 @@ function verifyPages(
   pageSha256: Record<string, unknown>,
 ) {
   const pages = releasePages();
-  const repository = 'https://github.com/Yoruxyv/yoruxyv-portfolio-web';
   assert.equal(
     Object.keys(pageSha256).length,
     pages.length,
@@ -210,11 +236,7 @@ function verifyPages(
         `Missing reciprocal hreflang in ${file}.`,
       );
     }
-    assert(
-      html.includes(`href="${repository}/tree/${revision}"`) &&
-        html.includes(`href="${repository}/blob/${revision}/docs/licensing.md"`),
-      'The packaged build must link to source and licensing at the verified revision.',
-    );
+    verifySourceLinks(html, revision);
     assert.equal(
       html.match(/<link rel="alternate" hreflang=/g)?.length,
       alternates.length,
@@ -240,6 +262,35 @@ function verifyPages(
     ),
     'The release sitemap must keep each page within its own language alternates.',
   );
+}
+
+function verifyMissingPages(
+  directory: string,
+  revision: string,
+  files: ReturnType<typeof inventory>,
+  digests: Record<string, unknown>,
+) {
+  assert.equal(
+    Object.keys(digests).length,
+    missingPages.length,
+    'Unexpected 404 evidence.',
+  );
+  for (const { file, locale } of missingPages) {
+    const digest = digests[file];
+    assert(
+      typeof digest === 'string' &&
+        files.find(({ path }) => path === 'static/' + file)?.sha256 === digest,
+      'Unverified 404 document: ' + file,
+    );
+    const html = readFileSync(join(directory, vercelOutput, 'static', file), 'utf8');
+    assert(
+      html.includes(`<html lang="${locale}">`) &&
+        html.includes('<meta name="robots" content="noindex">') &&
+        !html.includes('rel="canonical"'),
+      'Invalid 404 document: ' + file,
+    );
+    verifySourceLinks(html, revision);
+  }
 }
 
 function manifest(
@@ -292,6 +343,8 @@ function manifest(
     'The release must contain the verified synchronized avatar.',
   );
   const pageSha256 = object(evidence['pageSha256']);
+  const missingSha256 = object(evidence['missingSha256']);
+  verifyMissingPages(directory, revision, files, missingSha256);
   const cv = verifiedCv(files, evidence['cvSha256']);
   verifyPages(directory, revision, files, pageSha256);
   const robots = readFileSync(
@@ -309,6 +362,7 @@ function manifest(
     avatarSha256,
     cvSha256: cv.sha256,
     pageSha256,
+    missingSha256,
     allowIndexing,
     files,
   };
@@ -383,6 +437,7 @@ export function verifyRelease(directory: string, revision: string) {
       avatarSha256: metadata['avatarSha256'],
       cvSha256: metadata['cvSha256'],
       pageSha256: metadata['pageSha256'],
+      missingSha256: metadata['missingSha256'],
     },
     allowIndexing,
   );

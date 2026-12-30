@@ -16,6 +16,7 @@ import { avatarPath } from '@/profile/snapshot';
 import {
   engineeringPages,
   localizedPages,
+  missingPages,
   privacyPages,
   releaseBase,
 } from '@/seo/site';
@@ -51,15 +52,16 @@ const hasClass = (node: DefaultTreeAdapterTypes.Element, name: string) =>
   attr(node, 'class')?.split(' ').includes(name);
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const pageSha256: Record<string, string> = {};
+const missingSha256: Record<string, string> = {};
 const base = siteBase(releaseBase());
 
-async function documentFor(file: string, locale: string) {
+async function documentFor(file: string, locale: string, digests = pageSha256) {
   const html = await readFile(join('dist', file));
   const elements = nodes(parse(html.toString('utf8')));
   const document = elements.find((element) => element.tagName === 'html');
   assert(document);
   assert.equal(attr(document, 'lang'), locale);
-  pageSha256[file] = digest(html);
+  digests[file] = digest(html);
   return elements;
 }
 
@@ -83,6 +85,16 @@ for (const { file, locale } of privacyPages) {
   const elements = await documentFor(file, locale);
   assert(elements.some((element) => element.tagName === 'h1'));
   assert(!elements.some((element) => element.tagName === 'script'));
+}
+// Error documents have their own digests. They must never register as 200 links.
+for (const { file, locale } of missingPages) {
+  const elements = await documentFor(file, locale, missingSha256);
+  assert(elements.some((element) => element.tagName === 'h1'));
+  assert(
+    !elements.some((element) =>
+      ['script', 'audio', 'video', 'canvas'].includes(element.tagName),
+    ),
+  );
 }
 for (const { file, locale } of localizedPages) {
   const elements = await documentFor(file, locale);
@@ -161,6 +173,7 @@ console.log(
     profileObservedAt: profile.observedAt,
     avatarSha256: profile.avatar.sha256,
     pageSha256,
+    missingSha256,
     snapshotSha256: digest(snapshotBytes),
   }),
 );

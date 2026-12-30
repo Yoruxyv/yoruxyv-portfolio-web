@@ -25,6 +25,7 @@ import {
   canonicalHome,
   engineeringPages,
   privacyPages,
+  missingPages,
   localizedPages,
   localizedUrls,
 } from '@/seo/site';
@@ -514,6 +515,16 @@ Disallow:
       }
     }
     const privacy = await verifyPrivacy(mode, indexable);
+    for (const { file, locale, prefix } of missingPages) {
+      const error = await readOutput(mode, file);
+      expect(error).toContain('<html lang="' + locale + '">');
+      expect(error).toContain('<meta name="robots" content="noindex">');
+      expect(error).toContain(translate(locale, 'missing.description'));
+      expect(error).toContain(`href="${base}${prefix}#projects"`);
+      expect(error).not.toMatch(
+        /<(?:script|audio|video|canvas)\b|rel="(?:canonical|modulepreload|stylesheet|preload)"/,
+      );
+    }
     expect(sitemap.match(/<loc>.*?<\/loc>/g)).toEqual(
       [...pages, ...engineering, ...privacy].map(({ url }) => `<loc>${url}</loc>`),
     );

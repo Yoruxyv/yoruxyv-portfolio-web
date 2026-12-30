@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import assert from 'node:assert/strict';
-import { cvPath, sitePages, privacyPages } from '#portfolio-site';
+import { cvPath, sitePages, privacyPages, missingPages } from '#portfolio-site';
 import { spawnSync } from 'node:child_process';
 import { renameSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -141,12 +141,25 @@ async function verifyAssetResponse(
   file: Release['files'][number],
   response: Response,
   expectedNoindex: boolean,
+  missing: boolean,
 ) {
-  assert.equal(response.status, 200, `The deployment did not serve /${path}.`);
+  if (missing) {
+    assert.equal(response.status, 404, `Expected HTTP 404 for /${path}.`);
+    assert(
+      /^text\/html(?:\s*;|$)/i.test(response.headers.get('content-type') ?? ''),
+      'The missing page must be HTML.',
+    );
+    assert(
+      cacheDirectives(response.headers).includes('no-store'),
+      'The missing page must not be cached.',
+    );
+  } else {
+    assert.equal(response.status, 200, `The deployment did not serve /${path}.`);
+  }
   const noindex = /\bnoindex\b/i.test(response.headers.get('x-robots-tag') ?? '');
   assert.equal(
     noindex,
-    expectedNoindex,
+    missing || expectedNoindex,
     `The deployment returned an unexpected indexing policy for /${path}.`,
   );
   const cache = cacheDirectives(response.headers);
@@ -355,14 +368,36 @@ export async function smokeDeployment(
   // Keep the existing access probe and verification batches together. Check
   // standalone notices and the CV on every pass after the interactive routes.
   const notices = new Set(privacyPages.map(({ file }) => 'static/' + file));
+  const documents = new Set(missingPages.map(({ file }) => 'static/' + file));
   const assets = release.files.filter(
-    (file) => file.path.startsWith('static/') && file !== cv && !notices.has(file.path),
+    (file) =>
+      file.path.startsWith('static/') &&
+      file !== cv &&
+      !notices.has(file.path) &&
+      !documents.has(file.path),
   );
   assets.push(...release.files.filter((file) => notices.has(file.path)), cv);
-  const verify = async (file: (typeof assets)[number]) => {
+  const targets = assets.map((file) => {
     const path = file.path.slice('static/'.length);
-    const page = sitePages.find(({ file }) => file === path);
-    const target = new URL(page?.path ?? path, origin);
+    const page = sitePages.find((item) => item.file === path);
+    return { file, path, url: page?.path ?? path, missing: false };
+  });
+  // Check both the language selector and a real filesystem miss, on the
+  // protected deployment before promotion and again on the apex afterwards.
+  for (const page of missingPages) {
+    const file = release.files.find((item) => item.path === 'static/' + page.file);
+    assert(file, 'Missing error document in release.');
+    for (const url of [page.path, page.file, page.prefix + 'missing/verification/']) {
+      targets.push({ file, path: url, url, missing: true });
+    }
+  }
+  const verify = async ({
+    file,
+    path,
+    url: route,
+    missing,
+  }: (typeof targets)[number]) => {
+    const target = new URL(route, origin);
     let response: Response | undefined;
     try {
       deadline?.throwIfAborted();
@@ -371,7 +406,13 @@ export async function smokeDeployment(
         redirect: 'error',
         signal: requestSignal(15_000, deadline),
       });
-      const mismatch = await verifyAssetResponse(path, file, response, expectedNoindex);
+      const mismatch = await verifyAssetResponse(
+        path,
+        file,
+        response,
+        expectedNoindex,
+        missing,
+      );
       if (!mismatch) return undefined;
       const diagnostics = assetDiagnostics(target.pathname, response);
       diagnostics.mismatch = mismatch;
@@ -395,8 +436,8 @@ export async function smokeDeployment(
 
   // Fail closed on the first access check, then drain at most four reads at a
   // time. No request may overlap a retry or the final alias check.
-  for (let start = 0; start < assets.length;) {
-    const batch = assets.slice(start, start + (start ? 4 : 1));
+  for (let start = 0; start < targets.length;) {
+    const batch = targets.slice(start, start + (start ? 4 : 1));
     const failures = (await Promise.all(batch.map(verify))).filter(
       (failure) => failure !== undefined,
     );

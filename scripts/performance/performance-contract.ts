@@ -26,7 +26,13 @@ import { join } from 'node:path';
 import { parse } from 'parse5';
 import { z } from 'zod';
 import { checkCvActions, verifyCv } from '@/profile/cv';
-import { cvPath, localizedPages, privacyPages, releaseBase } from '@/seo/site';
+import {
+  cvPath,
+  localizedPages,
+  missingPages,
+  privacyPages,
+  releaseBase,
+} from '@/seo/site';
 import { nodes } from '../build/check-links';
 import { siteBase } from '../build/site-base';
 import {
@@ -322,6 +328,21 @@ function validatePreparation(
     throw new Error('Invalid preparation metadata for ' + name);
 }
 
+function checkStandalonePage(report: Report, file: string) {
+  const missing = missingPages.some((page) => page.file === file);
+  const limit = missing ? 5120 : 8192;
+  const doc = report.files.find((entry) => entry.path === file);
+  const edges = report.modules.find((entry) => entry.path === file);
+  if (
+    !doc ||
+    doc.brotli > limit ||
+    !edges ||
+    edges.eager.length ||
+    edges.dynamic.length
+  )
+    throw new Error(`${file} must remain standalone and within ${limit} Brotli bytes.`);
+}
+
 function assignPages(
   report: Report,
   paths: string[],
@@ -330,17 +351,8 @@ function assignPages(
   assign: (path: string, owner?: string, route?: string) => void,
 ) {
   for (const path of publicFiles) assign(path);
-  for (const { file } of privacyPages) {
-    const doc = report.files.find((entry) => entry.path === file);
-    const edges = report.modules.find((entry) => entry.path === file);
-    if (
-      !doc ||
-      doc.brotli > 8192 ||
-      !edges ||
-      edges.eager.length ||
-      edges.dynamic.length
-    )
-      throw new Error('Privacy must remain a small standalone document: ' + file);
+  for (const { file } of [...privacyPages, ...missingPages]) {
+    checkStandalonePage(report, file);
     assign(file, 'page', file);
   }
   for (const name of ['repoditor', 'semantix', 'tachyron'])
