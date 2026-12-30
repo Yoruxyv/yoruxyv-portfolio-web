@@ -185,6 +185,8 @@ jobs:
         run: |
           npm run quality:build
           npx --no-install tsx scripts/build/check-live-build.ts | tee .quality/live-build.json
+      - name: Scan the rendered live build before packaging
+        run: bash scripts/ci/gitleaks.sh dist
       - name: Measure the authenticated production build
         if: needs.scope.outputs.checks == 'full'
         run: npm run lighthouse:check
