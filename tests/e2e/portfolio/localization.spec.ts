@@ -168,3 +168,43 @@ test('hero, project and footer controls retain their spacing across 580px', asyn
     );
   }
 });
+
+for (const [path, benchmark, overview] of [
+  ['./', 'The explorer uses', 'Source material'],
+  ['./id/', 'Penjelajah ini', 'Sumber untuk'],
+  ['./zh/', '此工具使用', '项目概述'],
+] as const)
+  test(`project sources use the route language and fit a narrow panel on ${path}`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    for (const [project, phrase] of [
+      ['tachyron', benchmark],
+      ['semantix', overview],
+    ] as const) {
+      const trigger = page.locator(`.studio-trigger[data-open-project="${project}"]`);
+      await trigger.press('Enter');
+      const tab = page.locator('#studio-tab-sources');
+      await tab.press('Enter');
+      const panel = page.locator('#studio-panel-sources');
+      await expect(panel).toHaveAccessibleName(
+        path === './' ? 'Sources' : path === './id/' ? 'Sumber' : '来源',
+      );
+      const summary = panel.locator('.studio-summary');
+      await expect(summary).toBeVisible();
+      await expect(summary).toContainText(phrase);
+      expect(
+        await summary.evaluate(
+          (node) =>
+            node.scrollWidth <= node.clientWidth &&
+            node.scrollHeight <= node.clientHeight,
+        ),
+      ).toBe(true);
+      await expect(panel.getByRole('link').first()).toHaveAttribute(
+        'href',
+        /^https:\/\//,
+      );
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+    }
+  });
