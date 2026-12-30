@@ -158,3 +158,9 @@ flowchart LR
 ```
 
 These arrows show inputs. The [sync command](../../package.json) runs contributions, profile and activity in sequence and stops on error. [JSON publication](../../scripts/github/publish.ts) uses a temporary file beside the destination and renames it. That protects an individual file. If activity fails, earlier stages may already have published. Check observation times and the approved account before retrying. Rebuild and run [live reconciliation](../../scripts/build/check-live-build.ts) against the same inputs. Keep [client credentials](../../scripts/github/client.ts) out of browser modules and diagnostic attachments.
+
+## Checking proposed records
+
+[`validateDraft`](../../scripts/content/validate-draft.ts) checks a proposed profile, story list, ordered project records, three translation catalogs and screenshot manifest against a caller-selected, trusted screenshot directory. It uses the build's parsers and selection rules. A new screenshot key and its card can be checked together before either is saved. Keep `npm run content:check` for the saved records, public image inventory and contact approval. Regenerate schemas with `npm run content:schema` after changing their definitions.
+
+The [contact reader](../../src/profile/contact-approval.ts) requires explicit public approval and a matching mail link from the reviewed profile README. The blob identifier records provenance. Offline validation cannot prove upstream consent. Keep contact and evidence outside editable drafts. Withdrawal requires a maintainer decision about all public contact surfaces.
