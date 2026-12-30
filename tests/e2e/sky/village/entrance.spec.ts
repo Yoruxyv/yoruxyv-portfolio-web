@@ -66,10 +66,12 @@ test('the page keeps its layout and resumes painting behind the opaque sky', asy
       const bounds = map.getBoundingClientRect();
       const showHeader = new MutationObserver(() => {
         showHeader.disconnect();
+        const sky = portal.shadowRoot?.querySelector('canvas');
         performance.mark('covered-header-check', {
           detail: {
             header: getComputedStyle(header).visibility,
             map: getComputedStyle(map).visibility,
+            opaque: sky && getComputedStyle(sky).opacity === '1',
             inert: document.querySelector<HTMLElement>('.site')?.inert,
           },
         });
@@ -165,7 +167,66 @@ test('the page keeps its layout and resumes painting behind the opaque sky', asy
       if (!(mark instanceof PerformanceMark)) throw Error('Missing header transition');
       return mark.detail;
     }),
-  ).toEqual({ header: 'visible', map: 'visible', inert: true });
+  ).toEqual({ header: 'visible', map: 'visible', opaque: true, inert: true });
+});
+
+test('a missed lift keeps the sky opaque until the covered paints resume', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // Miss all three cues and the 990.08 ms fade boundary. Leave the native
+    // animation timeline running, as it would during a gap between callbacks.
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      frame(function deliver(time) {
+        const start = performance.getEntriesByName('first-light-start')[0];
+        if (start && time - start.startTime < 1200) {
+          frame(deliver);
+          return;
+        }
+        if (start) window.requestAnimationFrame = frame;
+        callback(time);
+      });
+    const watch = new MutationObserver(([change]) => {
+      const host = change?.target;
+      if (!(host instanceof HTMLElement) || host.id !== 'first-light') return;
+      watch.disconnect();
+      const sky = host.shadowRoot?.querySelector('canvas');
+      const veil = host.shadowRoot?.querySelector('.veil')?.getAnimations()[0];
+      if (!sky || !veil) throw Error('Missing entrance layers');
+      performance.mark('missed-lift', {
+        detail: {
+          pastFade: Number(veil.currentTime) > 990.08,
+          opacity: getComputedStyle(sky).opacity,
+          restored:
+            host.hasAttribute('data-backdrop') && host.hasAttribute('data-header'),
+        },
+      });
+      frame(() => {
+        const fade = sky.getAnimations()[0];
+        performance.mark('resumed-fade', {
+          detail: {
+            synchronized: veil.startTime !== null && fade?.startTime === veil.startTime,
+            fading: Number(getComputedStyle(sky).opacity) < 1,
+          },
+        });
+      });
+    });
+    watch.observe(document, { subtree: true, attributeFilter: ['data-map'] });
+  });
+  await start(page);
+  await released(page, /^complete$/);
+  const marks = await page.evaluate(() =>
+    ['missed-lift', 'resumed-fade'].map((name): unknown => {
+      const mark = performance.getEntriesByName(name)[0];
+      if (!(mark instanceof PerformanceMark)) throw Error('Missing ' + name);
+      return mark.detail;
+    }),
+  );
+  expect(marks).toEqual([
+    { pastFade: true, opacity: '1', restored: true },
+    { synchronized: true, fading: true },
+  ]);
 });
 
 test('the first painted sky runs on a 3640 ms clock and releases both surfaces', async ({
