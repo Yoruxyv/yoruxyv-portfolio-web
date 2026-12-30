@@ -24,7 +24,6 @@
     transform 0.3s;
 }
 .project-visual:hover {
-  border-color: #c1d3ff8c;
   transform: translateY(-4px);
 }
 .project-visual:not([hidden]) + a {
