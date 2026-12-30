@@ -162,8 +162,8 @@ const { t, copy, date, number, locale } = pageLanguage(
           </h3>
           <p class="studio-summary">
             {benchmark
-              ? 'The explorer uses the committed cross-device benchmark records. The links below identify the experiment and the exact version of its evidence.'
-              : 'Source material for the project overview and its current scope.'}
+              ? t('projects.benchmarkSourcesSummary')
+              : t('projects.projectSourcesSummary')}
           </p>
           <div class="studio-source-list">
             {project.sources.map((source) => (
