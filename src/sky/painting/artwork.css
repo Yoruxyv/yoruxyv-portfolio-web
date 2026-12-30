@@ -8,6 +8,9 @@
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  /* The lettering stays on the left while the painting pans. Shade only the
+     copy area in page coordinates, independently of the moving surface. */
+  --mask: radial-gradient(ellipse 560px 448px at 92px 43%, #0005 76%, #000);
 }
 .painting-map {
   container-type: inline-size;

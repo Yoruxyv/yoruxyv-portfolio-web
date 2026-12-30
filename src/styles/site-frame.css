@@ -166,7 +166,7 @@
   }
 }
 .site-header:not(.scrolled) {
-  background: linear-gradient(180deg, #080e25bc, #080e252b);
+  background: linear-gradient(180deg, #080e25ce, #080e25b8 66%, #080e252b);
   backdrop-filter: blur(9px);
 }
 .site-footer .artwork-source {
