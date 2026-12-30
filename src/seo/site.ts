@@ -70,6 +70,14 @@ function sectionPages(section: string) {
 }
 export const engineeringPages = sectionPages('engineering');
 export const privacyPages = sectionPages('privacy');
+// Recovery documents are error responses, outside canonical URLs and the sitemap.
+export const missingSection = 'lost/';
+export const missingPages = localizedPages.map(({ locale, path: prefix }) => ({
+  locale,
+  prefix,
+  path: prefix + missingSection,
+  file: prefix + missingSection + 'index.html',
+}));
 export const pageGroups = [localizedPages, engineeringPages, privacyPages];
 export const sitePages = pageGroups.flat();
 

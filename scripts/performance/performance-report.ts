@@ -10,7 +10,7 @@ import { parse, serializeOuter, type DefaultTreeAdapterTypes } from 'parse5';
 import ts from 'typescript';
 import { nodes } from '../build/check-links';
 import { siteBase } from '../build/site-base';
-import { engineeringPages, localizedPages, sitePages } from '@/seo/site';
+import { engineeringPages, localizedPages, missingPages, sitePages } from '@/seo/site';
 
 type Element = DefaultTreeAdapterTypes.Element;
 type Sizes = { raw: number; gzip: number; brotli: number };
@@ -241,7 +241,7 @@ export function performanceReport(directory: string, prefix = '/') {
         throw new Error('Expected flattened release CSS in ' + path);
       graph.set(path, { eager: [], dynamic: [] });
     }
-    if (sitePages.some((page) => page.file === path)) {
+    if ([...sitePages, ...missingPages].some((page) => page.file === path)) {
       const doc = documentRoots(path, body.toString(), base.pathname);
       documents.set(path, doc);
       graph.set(path, { eager: doc.eager, dynamic: [] });

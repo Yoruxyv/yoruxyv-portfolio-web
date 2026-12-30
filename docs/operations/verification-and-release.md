@@ -103,7 +103,11 @@ Run `npx --no-install tsx scripts/performance/performance-report.ts dist` to ins
 
 ### Independent documents
 
-The three homepages and their Engineering counterparts have separate canonical and alternate sets. Check all six HTML digests, both sets of directory rewrites and reciprocal language links. The [static CV](../cv.md) must match the repository asset byte for byte. All three homepages need same-origin view and download links. The full CI build checks document structure, and the release records and verifies the computed digest. Check the stable URL for PDF content, inline viewing and cache revalidation.
+Home, Engineering and Privacy each have three localized documents with independent canonical and alternate sets. Check all nine HTML digests, directory rewrites and reciprocal language links. The [static CV](../cv.md) must match the repository asset byte for byte. All three homepages need same-origin view and download links. The full CI build checks document structure, and the release records and verifies the computed digest. Check the stable URL for PDF content, inline viewing and cache revalidation.
+
+The standalone Privacy notices and Constellation error pages use inline CSS and SVG, with no client scripts or resource preloads. Each Privacy document must fit 8 KiB Brotli and each error document 5 KiB. The [shared style filter](../../scripts/build/reading-styles.mjs) keeps only the portfolio rules those pages use. Compare the language picker and recovery links with the homepage after changing shared styles.
+
+Keep the three error digests separate from the canonical page inventory. The [Vercel routes](../../scripts/release/vercel-release.ts) serve `/lost/` and its localized and direct file variants with HTTP 404. Other requests first resolve real files. Missing paths under `/id/` and `/zh/` use the corresponding translation. Other misses use English. Both staging and apex checks require the exact localized HTML, HTTP 404, `noindex` and `no-store`. A successful response on a missing URL blocks verification. Error routes stay out of the sitemap.
 
 The [Engineering contract](../../scripts/performance/engineering.ts) limits the entry to 24 KiB of Brotli text, with individual caps of 12 KiB HTML, 8 KiB JS and 8 KiB CSS. Decoded script and style limits are 24 and 32 KiB. The two railway layers share a 236 KiB cap and load when that story opens. The homepage still pays for its invitation through its existing HTML and lazy image gates. Verify lazy requests on an actual visit. A browser chooses its own request distance.
 

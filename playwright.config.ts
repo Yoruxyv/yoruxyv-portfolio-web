@@ -15,6 +15,7 @@ const compatibilitySpecs = [
   '**/portfolio/compatibility.spec.ts',
   '**/portfolio/cv.spec.ts',
   '**/portfolio/engineering.spec.ts',
+  '**/portfolio/standalone.spec.ts',
   '**/sky/experiences/nursery-loading.spec.ts',
   '**/sky/experiences/portrait.spec.ts',
   '**/sky/experiences/visitor.spec.ts',
