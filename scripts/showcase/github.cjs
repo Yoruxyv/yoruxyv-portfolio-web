@@ -5,10 +5,13 @@
 const assert = require('node:assert/strict');
 const process = require('node:process');
 const fs = require('node:fs');
-const path = require('node:path');
 const { Buffer } = require('node:buffer');
-const { execFileSync } = require('node:child_process');
-const { repo, branch, readRegular } = require('./contract.cjs');
+const { repo, branch } = require('./contract.cjs');
+const {
+  artifact,
+  deploymentEvidence,
+  readEvidence,
+} = require('../ci/deployment-receipt.ts');
 const { fetch, AbortSignal } = globalThis;
 const env = process.env;
 const events = ['push', 'schedule', 'workflow_dispatch'];
@@ -97,62 +100,37 @@ async function base() {
   assert(entry.type === 'file' && entry.encoding === 'base64' && entry.size <= 8192);
   return { oid, record: JSON.parse(Buffer.from(entry.content, 'base64')) };
 }
-function artifact(files, name) {
-  const found = files.filter((a) => a.name === name);
-  assert.equal(found.length, 1, 'Expected one ' + name + ' artifact');
-  const item = found[0];
-  assert(!item.expired && Number.isSafeInteger(item.id), 'Missing or expired ' + name);
-  return item;
-}
-// GitHub CLI extracts only the small receipt from an approved Quality run.
-// Never log receipt contents or include them in the candidate.
-function receipt(run) {
-  const dir = fs.mkdtempSync(path.join(env.RUNNER_TEMP, 'showcase-proof-'));
-  execFileSync(
-    'gh',
-    [
-      'run',
-      'download',
-      String(run.id),
-      '--repo',
-      repo,
-      '--name',
-      'vercel-deployment',
-      '--dir',
-      dir,
-    ],
-    { timeout: 45000, stdio: 'ignore' },
-  );
-  assert.deepEqual(fs.readdirSync(dir), ['vercel-deployment.json']);
-  const file = path.join(dir, 'vercel-deployment.json');
-  return JSON.parse(readRegular(file, 65536));
-}
-async function verifiedSource(ctx, api = get, read = receipt) {
+async function verifiedSource(ctx, api = get, read = readEvidence) {
   const page = await api('actions/artifacts?name=vercel-deployment&per_page=100');
   const list = ordered(page.artifacts, ctx.id);
   // An automatic event may only use its own run. A preview or manual refresh
   // may pass over confirmed staging-only receipts, never failed promotions.
   if (ctx.run && list[0]?.workflow_run.id !== ctx.run.id) return null;
-  for (const item of list.slice(0, 5)) {
+  // A staging-only rerun can contribute several receipts but only one source.
+  const seen = new Set();
+  for (const item of list) {
+    if (seen.has(item.workflow_run.id)) continue;
+    if (seen.size === 5) break;
+    seen.add(item.workflow_run.id);
     const ref = item.workflow_run;
     const run = admit(await api('actions/runs/' + ref.id), ctx.id);
     assert.equal(run.id, ref.id);
     assert.equal(run.head_sha, ref.head_sha);
-    if (ctx.run) assert.equal(run.head_sha, ctx.run.head_sha);
-    const files = await api('actions/runs/' + run.id + '/artifacts?per_page=100');
-    assert(files.total_count <= 100);
-    const proof = artifact(files.artifacts, 'vercel-deployment');
+    if (ctx.run) {
+      assert.equal(run.head_sha, ctx.run.head_sha);
+      if (run.run_attempt !== ctx.run.run_attempt) return null;
+    }
+    const { receipt: proof, files } = await deploymentEvidence(run, api);
     assert.equal(proof.id, item.id);
-    assert(proof.size_in_bytes > 0 && proof.size_in_bytes <= 65536);
-    const data = read(run);
+    const data = read(proof, repo);
     assert.equal(data.revision, run.head_sha);
     if (data.state === 'staging-verified') {
       if (ctx.run) return null;
       continue;
     }
     assert.equal(data.state, 'production-verified', 'No verified production receipt');
-    const release = artifact(files.artifacts, 'portfolio-production-release');
-    assert(release.size_in_bytes > 0 && release.size_in_bytes <= 101_000_000);
+    const release = artifact(files, 'portfolio-production-release');
+    assert(release.size <= 101_000_000);
     return {
       data,
       revision: run.head_sha,

@@ -3,11 +3,16 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { productionUrl, sha256, object } from '../release/vercel-release.ts';
+import {
+  artifact,
+  deploymentEvidence,
+  readEvidence,
+} from '../ci/deployment-receipt.ts';
 import { renderedInventory, servingHome } from './external-links.ts';
 import { cvPath } from '#portfolio-site';
 
@@ -86,7 +91,7 @@ async function discover() {
   const branch = process.env.DEFAULT_BRANCH;
   assert(output && repo && branch);
   const home = await servingHome();
-  const ids = gh(
+  const runs = gh(
     'run',
     'list',
     '--repo',
@@ -102,38 +107,29 @@ async function discover() {
     '--limit',
     '15',
     '--json',
-    'databaseId,event',
+    'databaseId,event,attempt',
     '--jq',
-    '.[] | select(.event == "push" or .event == "schedule" or .event == "workflow_dispatch") | .databaseId',
+    '.[] | select(.event == "push" or .event == "schedule" or .event == "workflow_dispatch") | [.databaseId,.attempt] | @tsv',
   );
   // A manual staging run or a more recent rebuild of the same commit may
   // precede the actual deployment. Never execute files from a downloaded run.
-  for (const id of ids
-    .split(/\s+/)
-    .filter((value) => /^\d+$/.test(value))
-    .slice(0, 4)) {
-    const dir = mkdtempSync(join(tmpdir(), 'published-links-'));
+  const api = (path: string): unknown =>
+    JSON.parse(gh('api', 'repos/' + repo + '/' + path));
+  for (const row of runs.trim().split(/\r?\n/).slice(0, 4)) {
+    if (!/^\d+\t\d+$/.test(row)) continue;
+    const [id, attempt] = row.split('\t').map(Number);
+    assert(id && attempt);
     try {
-      gh(
-        'run',
-        'download',
-        id,
-        '--repo',
-        repo,
-        '--dir',
-        dir,
-        '--name',
-        'external-links-rendered',
-        '--name',
-        'vercel-deployment',
+      const { receipt, files } = await deploymentEvidence(
+        { id, run_attempt: attempt, head_sha: home.revision },
+        api,
       );
-      const read = (name: string): unknown =>
-        JSON.parse(readFileSync(join(dir, name), 'utf8'));
       const verified = deployedInventory(
         home,
-        read('external-links-rendered/rendered-links.json'),
-        read('vercel-deployment/vercel-deployment.json'),
+        readEvidence(artifact(files, 'external-links-rendered'), repo),
+        readEvidence(receipt, repo),
       );
+      const dir = mkdtempSync(join(tmpdir(), 'published-links-'));
       const path = join(dir, 'verified.json');
       writeFileSync(path, JSON.stringify(verified));
       // Workflow outputs come from the verified release manifest. The public
@@ -143,11 +139,13 @@ async function discover() {
         `inventory=${path}\nrevision=${verified.revision}\ndigest=${verified.digest}\n`,
       );
       console.log(
-        'Verified serving release ' + home.revision + ' from Quality run ' + id + '.',
+        `Verified serving release ${home.revision} from Quality run ${id}, attempt ${attempt}, receipt ${receipt.id}.`,
       );
       return;
     } catch {
-      console.log('Run ' + id + ' has no matching fresh production evidence.');
+      console.log(
+        `Run ${id} attempt ${attempt} has no matching fresh production evidence.`,
+      );
     }
   }
 }

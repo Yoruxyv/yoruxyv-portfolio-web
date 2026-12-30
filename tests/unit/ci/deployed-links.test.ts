@@ -1,7 +1,13 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
+import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
+import {
+  artifact,
+  deploymentEvidence,
+  readEvidence,
+} from '../../../scripts/ci/deployment-receipt';
 import { deployedInventory } from '../../../scripts/links/production';
 import { productionUrl, sha256 } from '../../../scripts/release/vercel-release';
 import {
@@ -49,6 +55,68 @@ const receipt = {
   state: 'production-verified',
   manifestSha256: sha256(Buffer.from(manifest)),
 };
+
+it('pins the inventory and deployment proof to their IDs and verifies the compressed bytes', async () => {
+  const files = [
+    {
+      name: 'external-links-rendered',
+      id: 78,
+      member: 'rendered-links.json',
+      data: inventory,
+    },
+    {
+      name: 'vercel-deployment',
+      id: 79,
+      member: 'vercel-deployment.json',
+      data: receipt,
+    },
+  ];
+  const archives = new Map<string, Buffer<ArrayBuffer>>();
+  const artifacts = files.map(({ name, id, member, data }) => {
+    const bytes = execFileSync(
+      process.platform === 'win32' ? 'python' : 'python3',
+      [
+        '-I',
+        '-B',
+        '-c',
+        `import io, sys, zipfile
+buf = io.BytesIO()
+with zipfile.ZipFile(buf, "w") as z:
+    z.writestr(sys.argv[1], sys.stdin.buffer.read())
+sys.stdout.buffer.write(buf.getvalue())`,
+        member,
+      ],
+      { input: JSON.stringify(data) },
+    );
+    archives.set(`repos/owner/repo/actions/artifacts/${id}/zip`, bytes);
+    return {
+      name,
+      id,
+      expired: false,
+      size_in_bytes: bytes.length,
+      digest: 'sha256:' + sha256(bytes),
+    };
+  });
+  const download = (path: string) => {
+    const bytes = archives.get(path);
+    if (!bytes) throw Error('Unexpected artifact');
+    return bytes;
+  };
+  const run = { id: 1, head_sha: revision, run_attempt: 1 };
+  const selected = await deploymentEvidence(run, () => ({ artifacts, total_count: 2 }));
+  const links = artifact(selected.files, 'external-links-rendered');
+  const read = (file: typeof links) => readEvidence(file, 'owner/repo', download);
+  expect(deployedInventory(home, read(links), read(selected.receipt), now).digest).toBe(
+    home.digest,
+  );
+  expect(() => read({ ...links, digest: selected.receipt.digest })).toThrow(
+    'digest mismatch',
+  );
+  expect(() => read({ ...links, name: 'vercel-deployment' })).toThrow();
+  await expect(
+    deploymentEvidence(run, () => ({ artifacts, total_count: 3 })),
+  ).rejects.toThrow();
+});
 
 it('uses the fixed apex and exact served bytes, rejecting error pages and missing source identity', async () => {
   const request = vi.fn(() => Promise.resolve(new Response(html)));
