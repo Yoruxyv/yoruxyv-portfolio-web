@@ -26,6 +26,8 @@
   "overviewTab": "概览",
   "experimentTab": "比较运行结果",
   "sourcesTab": "来源",
+  "benchmarkSourcesSummary": "此工具使用已提交到仓库的跨设备基准测试记录。以下链接指向实验及其对应的确切证据版本。",
+  "projectSourcesSummary": "项目概述及当前范围的参考资料。",
   "informationLabel": "{name} 项目信息",
   "benchmarkEvidence": "记录于 {date}。实验代码 {code}，证据快照 {evidence}。",
   "benchmarkIntro": "选一台机器和一组配置，看看实际结果。",

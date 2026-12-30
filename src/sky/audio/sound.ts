@@ -42,9 +42,10 @@ export function soundControl(
     frame = 0,
     timer = 0;
   try {
-    if (preference.name) enabled = localStorage.getItem(preference.name) !== 'off';
+    if (preference.name)
+      enabled = preference.pending ?? localStorage.getItem(preference.name) !== 'off';
   } catch {
-    /* Storage is optional. */
+    // Keep the document choice.
   }
   function update() {
     toggle.ariaPressed = String(enabled);
@@ -137,8 +138,9 @@ export function soundControl(
     try {
       if (preference.name)
         localStorage.setItem(preference.name, enabled ? 'on' : 'off');
+      preference.pending = undefined;
     } catch {
-      /* The document still owns the current preference. */
+      preference.pending = enabled;
     }
     if (enabled) play(scene);
     else {
@@ -153,7 +155,8 @@ export function soundControl(
   });
   on(window, 'storage', (e) => {
     if (e.key === preference.name && e.newValue === 'off') {
-      enabled = false;
+      preference.pending = undefined;
+      preference.fallback = enabled = false;
       stop();
     }
   });
