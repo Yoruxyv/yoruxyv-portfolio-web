@@ -1,0 +1,302 @@
+/* Copyright (c) 2026 Hans Valerie (Yoruxyv)
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Original implementation only. See docs/licensing.md for exclusions.
+ */
+@import './reading.css';
+@import '../sky/painting/artwork.css';
+@import './hero.css';
+.header-right {
+  margin-left: auto;
+}
+.header-inner {
+  min-height: clamp(66px, 7vw, 86px);
+}
+
+body {
+  background:
+    radial-gradient(ellipse 41% 59% at 71% 49%, #192f58, transparent), var(--ink);
+}
+main {
+  display: grid;
+  grid-template-columns: 0.93fr 1.07fr;
+  gap: 1.5rem;
+  align-items: center;
+  padding-block: 2rem 3rem;
+}
+.eyebrow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #e0d1aa;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+.eyebrow::before {
+  content: '';
+  width: 28px;
+  height: 1px;
+  background: #dfc57c;
+}
+h1 {
+  font-size: clamp(2.9rem, 6.35vw, 6.3rem);
+  line-height: 1.06;
+  letter-spacing: -0.065em;
+  font-weight: 530;
+  margin: 0.32em 0 0.35em;
+}
+h1 em {
+  display: block;
+  font: italic 1.12em/1.04 var(--serif);
+  color: #edddad;
+  letter-spacing: -0.06em;
+}
+h1:lang(zh-Hans) {
+  font-size: clamp(2.85rem, 5.2vw, 5.4rem);
+}
+h1:lang(zh-Hans) em {
+  font-family: serif;
+  letter-spacing: 0.015em;
+  font-style: normal;
+  margin-top: 0.1em;
+}
+.message {
+  color: #c4cde2;
+  font-size: 1.0625rem;
+  line-height: 1.85;
+  max-width: 26em;
+  text-wrap: pretty;
+}
+.sky {
+  --time: 2.68s;
+  --delay: 0.26s;
+  --land: calc(var(--time) + var(--delay) - 0.11s);
+}
+.sky svg {
+  display: block;
+  width: 100%;
+  max-height: 70svh;
+  overflow: visible;
+}
+.course,
+.ripple {
+  opacity: 0;
+}
+.course {
+  color: #fff4ba;
+}
+.tail,
+.filament {
+  stroke: currentColor;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 0.19 1;
+}
+.tail {
+  stroke-dasharray: 1 1;
+  stroke-width: 1.4;
+  opacity: 0.85;
+}
+.filament {
+  stroke-width: 2.5;
+}
+.credit {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .error-copy {
+    animation: arrive 0.64s var(--arrival) backwards;
+  }
+  .sky ellipse {
+    animation: orbit 3.9s var(--arrival);
+  }
+  .sky g[fill='#ffdda1'] use {
+    animation: glint 1.9s ease-in-out;
+  }
+  .sky g[fill='#ffdda1'] use:nth-of-type(2) {
+    animation-delay: 0.32s;
+  }
+  .sky g[fill='#ffdda1'] use:nth-of-type(3) {
+    animation-delay: 0.98s;
+  }
+  .sky g[fill='#ffdda1'] use:nth-of-type(4) {
+    animation-delay: 1.35s;
+  }
+  .heart {
+    animation: alight 1.2s var(--land) var(--arrival) backwards;
+  }
+  .ripple {
+    animation: halo 1.3s var(--land) ease-out;
+  }
+  @supports (offset-path: path('M0 0L1 1')) {
+    .course {
+      animation: appear var(--time) var(--delay) linear both;
+    }
+    .comet {
+      offset-path: var(--track);
+      offset-rotate: 0deg;
+      offset-anchor: 0 0;
+      animation: flight var(--time) var(--delay) linear both;
+    }
+    .tail {
+      animation: thread var(--time) var(--delay) linear both;
+    }
+    .filament {
+      animation: tail var(--time) var(--delay) linear both;
+    }
+  }
+}
+@keyframes appear {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  91% {
+    opacity: 1;
+  }
+}
+@keyframes flight {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+@keyframes tail {
+  from {
+    stroke-dashoffset: 0.19;
+  }
+  to {
+    stroke-dashoffset: -0.81;
+  }
+}
+@keyframes orbit {
+  from {
+    opacity: 0.16;
+    stroke-dashoffset: 63;
+  }
+}
+@keyframes glint {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.28;
+  }
+}
+@keyframes alight {
+  0% {
+    opacity: 0;
+    transform: scale(0.16);
+  }
+  36% {
+    opacity: 1;
+    transform: scale(1.24);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes halo {
+  from {
+    opacity: 0.72;
+    transform: scale(0.26);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.61);
+  }
+}
+@media (max-width: 800px) {
+  body {
+    background:
+      radial-gradient(ellipse 66% 38% at 50% 26%, #192f58, transparent), var(--ink);
+  }
+  main {
+    grid-template-columns: 1fr;
+    align-content: center;
+    max-width: 34rem;
+    padding-block: 1rem 2rem;
+    gap: 1.25rem;
+  }
+  .sky {
+    grid-row: 1;
+  }
+  .sky svg {
+    height: clamp(172px, min(36svh, 75vw), 392px);
+  }
+  h1 {
+    font-size: clamp(2.25rem, 10.4vw, 4.4rem);
+  }
+  h1 em {
+    display: inline;
+  }
+  h1:not(:lang(zh-Hans)) em {
+    margin-left: 0.065em;
+  }
+  .message {
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+}
+@media (max-width: 580px) {
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.13em;
+  }
+  main {
+    gap: 1.35rem;
+  }
+  h1 {
+    margin-block: 0.4em;
+  }
+  .message {
+    font-size: 15px;
+  }
+  h1:lang(zh-Hans) {
+    font-size: clamp(2.25rem, 11vw, 3.6rem);
+  }
+}
+@media (forced-colors: active) {
+  .button {
+    border-color: ButtonText;
+  }
+}
+
+.beacon {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .beacon {
+    animation: signal 0.96s var(--arrival) both;
+    animation-delay: calc(var(--delay) + var(--step) * var(--time) - 0.14s);
+  }
+}
+@keyframes signal {
+  0% {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+  29% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes thread {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
