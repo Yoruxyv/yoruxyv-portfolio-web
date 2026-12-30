@@ -254,7 +254,13 @@ test.describe('Engineering journey', () => {
             new URL(path + '#inside', baseURL).href,
           );
           await expect(turns).toHaveText(labels[id]);
-          const navigation = footer.getByRole('link');
+          const privacy = footer.locator('a.privacy');
+          await expect(privacy).toHaveJSProperty(
+            'href',
+            new URL(path + 'privacy/', baseURL).href,
+          );
+          await expect(footer.getByRole('link')).toHaveCount(labels[id].length + 2);
+          const navigation = home.or(turns);
           await expect(navigation).toHaveCount(labels[id].length + 1);
           const rows = await navigation.evaluateAll(
             (links) => new Set(links.map((a) => a.getBoundingClientRect().top)).size,

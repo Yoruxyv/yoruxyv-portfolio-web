@@ -24,6 +24,7 @@ import {
   cvPath,
   canonicalHome,
   engineeringPages,
+  privacyPages,
   localizedPages,
   localizedUrls,
 } from '@/seo/site';
@@ -354,6 +355,25 @@ it('keeps the sitemap unadvertised while Vercel controls production indexing', a
   expect(await readOutput('edge-policy', 'robots.txt')).not.toContain('Sitemap:');
 }, 15_000);
 
+async function verifyPrivacy(mode: string, indexable: boolean) {
+  const privacy = localizedUrls(new URL(productionUrl), privacyPages);
+  for (const { file, locale, url } of privacy) {
+    const html = await readOutput(mode, file);
+    expect(html).toContain('<html lang="' + locale + '">');
+    expect(html).toContain('<link rel="canonical" href="' + url + '">');
+    for (const key of ['title', 'intro', 'host', 'session', 'email'] as const)
+      expect(html).toContain(translate(locale, `privacy.${key}`));
+    expect(html).toContain('id="language-selector"');
+    expect(html).toContain('href="https://vercel.com/legal/privacy-notice"');
+    expect(html).toContain('href="mailto:');
+    expect(html).not.toMatch(/<(?:audio|video|canvas)\b|rel="preload"/);
+    expect(html).not.toMatch(/<script\b|rel="(?:modulepreload|stylesheet)"/);
+    expect(html.includes('<meta name="robots" content="noindex">')).toBe(!indexable);
+    for (const alt of privacy)
+      expect(html).toContain('hreflang="' + alt.locale + '" href="' + alt.url + '"');
+  }
+  return privacy;
+}
 it.each([
   ['release', releaseBase, true],
   ['production', previewBase, false],
@@ -493,8 +513,9 @@ Disallow:
         expect(sitemap).toContain(tag);
       }
     }
+    const privacy = await verifyPrivacy(mode, indexable);
     expect(sitemap.match(/<loc>.*?<\/loc>/g)).toEqual(
-      [...pages, ...engineering].map(({ url }) => `<loc>${url}</loc>`),
+      [...pages, ...engineering, ...privacy].map(({ url }) => `<loc>${url}</loc>`),
     );
     for (const { file, locale, url, image } of pages) {
       const document = await readOutput(mode, file);

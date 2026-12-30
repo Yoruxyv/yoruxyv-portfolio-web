@@ -9,7 +9,8 @@ import { license, source } from './source';
 import Colophon from './Colophon.astro';
 import { pageLanguage } from '@/i18n/index';
 import LocalizedText from './LocalizedText.astro';
-const { t } = pageLanguage(Astro.url.pathname, import.meta.env.BASE_URL);
+import { localePath } from '@/i18n/locales';
+const { locale, t } = pageLanguage(Astro.url.pathname, import.meta.env.BASE_URL);
 ---
 
 <footer class="site-footer shell" data-no-sky data-sky-text>
@@ -28,6 +29,9 @@ const { t } = pageLanguage(Astro.url.pathname, import.meta.env.BASE_URL);
       <a href={license}>{t('common.licenseAttribution')}</a>
       <a href={source} target="_blank" rel="noopener noreferrer">
         {t('common.sourceCode')}
+      </a>
+      <a href={localePath(import.meta.env.BASE_URL, locale) + 'privacy/'}>
+        {t('privacy.title')}
       </a>
     </div>
   </div>

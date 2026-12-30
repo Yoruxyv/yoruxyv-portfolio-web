@@ -26,7 +26,7 @@ import { join } from 'node:path';
 import { parse } from 'parse5';
 import { z } from 'zod';
 import { checkCvActions, verifyCv } from '@/profile/cv';
-import { cvPath, localizedPages, releaseBase } from '@/seo/site';
+import { cvPath, localizedPages, privacyPages, releaseBase } from '@/seo/site';
 import { nodes } from '../build/check-links';
 import { siteBase } from '../build/site-base';
 import {
@@ -330,6 +330,19 @@ function assignPages(
   assign: (path: string, owner?: string, route?: string) => void,
 ) {
   for (const path of publicFiles) assign(path);
+  for (const { file } of privacyPages) {
+    const doc = report.files.find((entry) => entry.path === file);
+    const edges = report.modules.find((entry) => entry.path === file);
+    if (
+      !doc ||
+      doc.brotli > 8192 ||
+      !edges ||
+      edges.eager.length ||
+      edges.dynamic.length
+    )
+      throw new Error('Privacy must remain a small standalone document: ' + file);
+    assign(file, 'page', file);
+  }
   for (const name of ['repoditor', 'semantix', 'tachyron'])
     assign('media/' + name + (fixture ? '.png' : '.webp'));
   assign('media/' + invitation.file);

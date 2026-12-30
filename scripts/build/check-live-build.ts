@@ -13,7 +13,12 @@ import { categoryLabel } from '@/i18n/index';
 import { checkCvActions, verifyCv } from '@/profile/cv';
 import { loadProfile } from '@/profile/load';
 import { avatarPath } from '@/profile/snapshot';
-import { engineeringPages, localizedPages, releaseBase } from '@/seo/site';
+import {
+  engineeringPages,
+  localizedPages,
+  privacyPages,
+  releaseBase,
+} from '@/seo/site';
 import { nodes } from './check-links';
 import { siteBase } from './site-base';
 
@@ -74,6 +79,11 @@ for (const { file, locale } of engineeringPages) {
   );
 }
 
+for (const { file, locale } of privacyPages) {
+  const elements = await documentFor(file, locale);
+  assert(elements.some((element) => element.tagName === 'h1'));
+  assert(!elements.some((element) => element.tagName === 'script'));
+}
 for (const { file, locale } of localizedPages) {
   const elements = await documentFor(file, locale);
   checkCvActions(elements, base, locale);

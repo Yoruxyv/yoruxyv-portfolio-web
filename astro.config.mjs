@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
 import { captions } from '@/sky/build/captions.ts';
+import { readingStyles } from './scripts/build/reading-styles.mjs';
 import { trainIntent } from './scripts/build/train-intent.ts';
 import { captureClientChunks } from './scripts/performance/performance-accounting.ts';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +21,7 @@ const fixtureDirectory = fileURLToPath(
 export default defineConfig({
   integrations: [trainIntent(), captureClientChunks()],
   vite: {
+    css: { postcss: { plugins: [readingStyles] } },
     define: { __ATLAS_CAPTIONS__: JSON.stringify(captions) },
     build: { modulePreload: false },
     resolve: {

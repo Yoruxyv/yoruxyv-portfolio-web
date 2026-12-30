@@ -1,0 +1,92 @@
+/* Copyright (c) 2026 Hans Valerie (Yoruxyv)
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Original implementation only. See docs/licensing.md for exclusions.
+ */
+/* Standalone editorial pages share the portfolio frame without its runtime. */
+@import './tokens.css';
+@import './base.css';
+@import './site-frame.css';
+@import './language-selector.css';
+@import './chinese.css';
+
+body {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  --arrival: cubic-bezier(0.22, 0.68, 0.19, 1);
+}
+.site-header {
+  position: relative;
+  z-index: 2;
+}
+.header-inner {
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  white-space: nowrap;
+}
+.brand,
+.site-footer a {
+  transition: color 0.2s;
+}
+.brand:hover,
+.github-link:hover,
+.site-footer a:hover {
+  color: var(--gold-accent);
+}
+main {
+  flex: 1;
+}
+:lang(zh-Hans) h1,
+:lang(zh-Hans) h2 {
+  letter-spacing: 0.015em;
+}
+.footer-legal {
+  align-items: center;
+  gap: 0 20px;
+}
+.site-footer {
+  color: var(--muted);
+  padding-block: 16px;
+}
+.site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  text-underline-offset: 0.3em;
+}
+@media (max-width: 580px) {
+  .site-footer {
+    gap: 0;
+    padding-block: 12px;
+  }
+  .footer-legal {
+    gap: 0 14px;
+  }
+}
+@media (max-width: 360px) {
+  .header-inner {
+    column-gap: 6px;
+  }
+  .github-link + .language-selector {
+    margin-left: 7px;
+    padding-left: 7px;
+  }
+  .brand {
+    font-size: 17px;
+    gap: 7px;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+@media print {
+  .site-footer,
+  .skip-link {
+    display: none;
+  }
+}

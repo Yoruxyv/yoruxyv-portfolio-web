@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import {
   cvFile,
   cvPath,
-  engineeringPages,
+  pageGroups,
   localizedPages,
   localizedUrls,
   sitePages,
@@ -112,7 +112,7 @@ function inventory(directory: string, relative = '') {
 }
 
 function releasePages() {
-  return [localizedPages, engineeringPages].flatMap((group) => {
+  return pageGroups.flatMap((group) => {
     const pages = localizedUrls(new URL(productionUrl), group);
     const fallback = pages.find((page) => page.locale === 'en');
     assert(fallback);

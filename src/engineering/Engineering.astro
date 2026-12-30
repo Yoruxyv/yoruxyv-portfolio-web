@@ -2,18 +2,12 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { license, source } from '@/components/source';
+import EditorialMetadata from '@/components/EditorialMetadata.astro';
+import { source } from '@/components/source';
 import { pageLanguage } from '@/i18n/index';
 import { languages, localePath, locales } from '@/i18n/locales';
-import { profile } from '@/profile/editorial';
 import { githubAccount } from '@/profile/identity';
-import { indexable, indexingAtEdge } from '@/seo/indexing';
-import {
-  canonicalHome,
-  engineeringPages,
-  localizedUrls,
-  socialImageFor,
-} from '@/seo/site';
+import { engineeringPages } from '@/seo/site';
 import { chapters, storyCopy } from './build/copy';
 import Star from './Star.astro';
 import Story from './Story.astro';
@@ -30,65 +24,16 @@ const names = {
 const home = localePath(base, locale) + '#inside';
 const brand = githubAccount.login.toLowerCase() + '.';
 const languageLabel = t('common.chooseLanguage');
-
-const root = canonicalHome();
-const canonical = new URL(locales[locale].path + 'engineering/', root).href;
-const translations = localizedUrls(root, engineeringPages);
-const titleText = `${copy.title} · ${profile.displayName}`;
-const { description } = copy;
-const socialImage = socialImageFor(locale);
-const imageUrl = new URL(socialImage.file, root);
-imageUrl.searchParams.set('v', socialImage.version);
-const image = imageUrl.href;
-const imageAlt = t('seo.socialImageAlt', {
-  name: profile.displayName,
-  topic: t('seo.topic'),
-});
 ---
 
 <!doctype html>
 <html lang={locale}>
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#080e25" />
-    <title>{titleText}</title>
-    <meta name="description" content={description} />
-    {!indexable && !indexingAtEdge && <meta name="robots" content="noindex" />}
-    <link rel="canonical" href={canonical} />
-    <link rel="license" href={license} />
-    {translations.map((item) => (
-      <link rel="alternate" hreflang={item.locale} href={item.url} />
-    ))}
-    <link
-      rel="alternate"
-      hreflang="x-default"
-      href={new URL('engineering/', root).href}
+    <EditorialMetadata
+      title={copy.title}
+      description={copy.description}
+      pages={engineeringPages}
     />
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content={locales[locale].og} />
-    {translations
-      .filter((item) => item.locale !== locale)
-      .map((item) => (
-        <meta property="og:locale:alternate" content={locales[item.locale].og} />
-      ))}
-    <meta property="og:site_name" content={profile.displayName} />
-    <meta property="og:title" content={titleText} />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={image} />
-    <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:width" content={String(socialImage.width)} />
-    <meta property="og:image:height" content={String(socialImage.height)} />
-    <meta property="og:image:alt" content={imageAlt} />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={titleText} />
-    <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={image} />
-    <meta name="twitter:image:alt" content={imageAlt} />
-    <link rel="icon" type="image/png" sizes="32x32" href={base + 'favicon-32.png'} />
-    <link rel="icon" type="image/svg+xml" sizes="any" href={base + 'favicon.svg'} />
-    <link rel="apple-touch-icon" sizes="180x180" href={base + 'apple-touch-icon.png'} />
   </head>
   <body>
     <a class="skip" href="#main">
@@ -220,6 +165,9 @@ const imageAlt = t('seo.socialImageAlt', {
             </nav>
           );
         })}
+        <a class="privacy" href={localePath(base, locale) + 'privacy/'}>
+          {t('privacy.title')}
+        </a>
       </footer>
     </div>
     <script>

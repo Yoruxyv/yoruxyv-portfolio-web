@@ -1,0 +1,14 @@
+{
+  "title": "Privacy",
+  "intro": "This personal portfolio uses no analytics, advertising trackers or cookies of its own. You can browse it and open my CV without an account.",
+  "hosting": "Hosting and delivery",
+  "host": "Vercel hosts the site. To deliver pages and protect the service, it processes request data such as your IP address, approximate city and country, and device or browser information. GitHub activity is collected when the site is built.",
+  "provider": "Vercel’s privacy notice",
+  "device": "What stays in your browser",
+  "local": "Local storage remembers your sound preference and discoveries in the {atlas} across visits and languages. When First Light starts or you skip it with Escape, a timestamp prevents it from playing again for seven days. The timestamp may remain after that period.",
+  "session": "Session storage marks the first visit in a tab, even if the introduction doesn’t play. It can also remember the music track and playback position for the tab session.",
+  "choices": "These settings stay on your device. You can reset memories in the {atlas} or clear this site’s data in your browser to remove all saved choices.",
+  "contact": "Links and email",
+  "email": "Other sites have their own privacy practices. Copying my address does not send a message. If you email me, I use your address and the information you share to respond. You can also contact me about privacy.",
+  "home": "Back to portfolio"
+}
