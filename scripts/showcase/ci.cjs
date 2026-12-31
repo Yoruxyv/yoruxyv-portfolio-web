@@ -9,6 +9,7 @@ const console = require('node:console');
 const { budget, fromRelease, signature, readRegular } = require('./contract.cjs');
 const { shouldCapture, generate } = require('./generate.cjs');
 const { eventData, verifiedSource, base, receipts } = require('./github.cjs');
+const { verifyPublished } = require('./publish.cjs');
 const env = process.env;
 // Actions command files are line-oriented. Serialize only the expected numeric
 // fields and fixed-width hex values, preserving leading zeroes on object IDs.
@@ -36,12 +37,27 @@ function summary(line) {
   fs.appendFileSync(env.GITHUB_STEP_SUMMARY, line + '\n\n');
 }
 
-function plan(mode, previous, cap, key) {
+function plan(mode, previous, cap, key, verify) {
   if (mode === 'initialize')
     assert.equal(previous, null, 'Generated ref already exists');
   if (mode === 'refresh' || mode === 'auto')
-    assert(previous, 'Initial publication requires a separate approval');
-  return shouldCapture(previous, cap, key) || mode !== 'auto';
+    assert(
+      previous,
+      'Missing chore/readme-showcase. Confirm the deletion was unintended and the ref is absent. ' +
+        'Only the owner can restore it with README showcase on main, mode=initialize. See docs/operations/readme-showcase.md.',
+    );
+  try {
+    if (shouldCapture(previous, cap, key) || mode !== 'auto') return true;
+    // A matching input signature alone says nothing about the published bytes.
+    verify();
+    return false;
+  } catch (cause) {
+    throw new Error(
+      'Cannot verify chore/readme-showcase. Compare the ref, manifest and both WebPs with the last successful writer. ' +
+        'Do not delete or initialize an existing ref. See docs/operations/readme-showcase.md.',
+      { cause },
+    );
+  }
 }
 async function command(step) {
   const ctx = eventData();
@@ -71,9 +87,14 @@ async function command(step) {
       return summary(
         'Superseded while checking the release. Keeping the previous pair.',
       );
-    if (!plan(ctx.mode, current.record, cap, key))
+    const capture = plan(ctx.mode, current.record, cap, key, () =>
+      verifyPublished(current.oid, current.record, cap),
+    );
+    if (!capture)
       return summary(
-        'Hero inputs unchanged. Dependency installation, capture and publication skipped.',
+        'Hero inputs unchanged. Verified both published WebPs at ' +
+          current.oid +
+          '. Dependency installation, capture and publication skipped.',
       );
     output('key', key);
     output('expected', current.oid);

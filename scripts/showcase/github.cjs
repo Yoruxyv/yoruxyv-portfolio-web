@@ -12,7 +12,6 @@ const {
   deploymentEvidence,
   readEvidence,
 } = require('../ci/deployment-receipt.ts');
-const { fetch, AbortSignal } = globalThis;
 const env = process.env;
 const events = ['push', 'schedule', 'workflow_dispatch'];
 
@@ -58,6 +57,7 @@ function eventData() {
 }
 async function get(suffix, optional = false) {
   assert(env.GH_TOKEN);
+  const { fetch, AbortSignal } = globalThis;
   const r = await fetch('https://api.github.com/repos/' + repo + '/' + suffix, {
     redirect: 'error',
     headers: {
@@ -68,7 +68,12 @@ async function get(suffix, optional = false) {
   });
   if (optional && r.status === 404) return null;
   assert.equal(r.status, 200, 'GitHub metadata unavailable (' + r.status + ')');
-  return r.json();
+  const data = await r.json();
+  assert(
+    data && typeof data === 'object' && !Array.isArray(data),
+    'Invalid GitHub metadata',
+  );
+  return data;
 }
 function ordered(artifacts, id) {
   const list = artifacts.filter(
@@ -92,13 +97,32 @@ async function receipts(id) {
 }
 async function base() {
   const ref = await get('git/ref/heads/' + branch, true);
-  if (!ref) return { oid: 'empty', record: null };
+  if (ref === null) return { oid: 'empty', record: null };
   assert.equal(ref.ref, 'refs/heads/' + branch);
+  assert.equal(ref.object.type, 'commit');
   const oid = ref.object.sha;
   assert.match(oid, /^[a-f0-9]{40}$/);
-  const entry = await get('contents/current/manifest.json?ref=' + oid);
-  assert(entry.type === 'file' && entry.encoding === 'base64' && entry.size <= 8192);
-  return { oid, record: JSON.parse(Buffer.from(entry.content, 'base64')) };
+  const entry = await get('contents/current/manifest.json?ref=' + oid, true);
+  const message =
+    'Check current/manifest.json against the last successful writer. Do not initialize an existing ref.';
+  assert(
+    entry?.type === 'file' &&
+      entry.encoding === 'base64' &&
+      Number.isSafeInteger(entry.size) &&
+      entry.size > 0 &&
+      entry.size <= 8192 &&
+      typeof entry.content === 'string',
+    message,
+  );
+  const bytes = Buffer.from(entry.content, 'base64');
+  assert.equal(bytes.length, entry.size, message);
+  try {
+    const record = JSON.parse(bytes);
+    assert(record && typeof record === 'object' && !Array.isArray(record));
+    return { oid, record };
+  } catch (cause) {
+    throw new Error(message, { cause });
+  }
 }
 function checkSupersession(data) {
   assert.match(data.supersededBy, /^[a-f0-9]{40}$/);

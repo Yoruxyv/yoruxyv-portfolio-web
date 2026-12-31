@@ -74,6 +74,67 @@ function authenticatedGit(env) {
   };
 }
 
+// A GitHub token does not silence third-party Git webhooks. This config belongs
+// only to the generated snapshot and matches only this one branch.
+const config =
+  JSON.stringify({ git: { deploymentEnabled: { [branch]: false } } }) + '\n';
+
+// Fetch only the named branch. An empty refmap leaves tracking refs alone.
+function fetchSnapshot(git, oid) {
+  assert.equal(
+    git(['remote', 'get-url', 'origin']).replace(/\.git$/, ''),
+    'https://github.com/' + repo,
+  );
+  git([
+    'fetch',
+    '--depth=1',
+    '--no-tags',
+    '--refmap=',
+    'origin',
+    'refs/heads/' + branch,
+  ]);
+  assert.equal(git(['rev-parse', 'FETCH_HEAD']), oid, 'Generated ref changed');
+}
+function checkTree(git, oid) {
+  assert.equal(
+    git(['cat-file', '-p', oid])
+      .split('\n')
+      .filter((l) => l.startsWith('parent ')).length,
+    0,
+  );
+  const entries = git(['ls-tree', '-rt', '--format=%(objectmode) %(path)', oid])
+    .split('\n')
+    .sort();
+  const pair = (dir) => [
+    '040000 ' + dir,
+    ...[...names, 'manifest.json'].map((name) => '100644 ' + dir + '/' + name),
+  ];
+  const expected = [...pair('current'), '100644 vercel.json'];
+  if (entries.includes('040000 previous')) expected.push(...pair('previous'));
+  assert.deepEqual(entries, expected.sort(), 'Unexpected generated tree');
+  assert.equal(git(['show', oid + ':vercel.json']), config.trim());
+}
+
+// Read-only in both jobs. A skip needs the same evidence as a rollback source.
+function verifyPublished(oid, record, cap, git = authenticatedGit(process.env)) {
+  assert.match(oid, /^[a-f0-9]{40}$/);
+  checkRecord(record, cap);
+  fetchSnapshot(git, oid);
+  checkTree(git, oid);
+  assert.deepEqual(JSON.parse(git(['show', oid + ':current/manifest.json'])), record);
+  const rollback = {};
+  for (const file of record.files) {
+    const bytes = git(
+      ['cat-file', 'blob', oid + ':current/' + file.name],
+      undefined,
+      true,
+    );
+    checkMedia(file, bytes);
+    rollback[file.name] = bytes;
+  }
+  return rollback;
+}
+
 function snapshot(git, files, oid, previous, cap) {
   assert.equal(
     git(['remote', 'get-url', '--push', 'origin']).replace(/\.git$/, ''),
@@ -88,52 +149,15 @@ function snapshot(git, files, oid, previous, cap) {
       }),
     );
   const current = pairTree(files);
-  // A GitHub token does not silence third-party Git webhooks. This config belongs
-  // only to the generated snapshot and matches only this one branch.
-  const config =
-    JSON.stringify({ git: { deploymentEnabled: { [branch]: false } } }) + '\n';
   const guard = git(['hash-object', '-w', '--stdin'], config);
   const entries = [
     '040000 tree ' + current + '\tcurrent',
     '100644 blob ' + guard + '\tvercel.json',
   ];
   if (oid !== 'empty') {
-    checkRecord(previous, cap);
-    git(['fetch', '--depth=1', '--no-tags', 'origin', oid]);
-    assert.equal(
-      git(['cat-file', '-p', oid])
-        .split('\n')
-        .filter((l) => l.startsWith('parent ')).length,
-      0,
-    );
+    const rollback = verifyPublished(oid, previous, cap, git);
     const old = git(['rev-parse', oid + ':current']);
     assert.match(old, /^[a-f0-9]{40}$/);
-    assert.deepEqual(
-      git(['ls-tree', '--name-only', old]).split('\n').sort(),
-      [...names, 'manifest.json'].sort(),
-    );
-    // A collision with another branch or a corrupt rollback source needs a human.
-    const top = git(['ls-tree', '--name-only', oid]).split('\n').sort();
-    assert(
-      ['current,vercel.json', 'current,previous,vercel.json'].includes(top.join(',')),
-    );
-    assert.equal(git(['show', oid + ':vercel.json']), config.trim());
-    assert.deepEqual(
-      JSON.parse(git(['show', oid + ':current/manifest.json'])),
-      previous,
-    );
-    const rollback = {};
-    for (const [i, n] of names.entries()) {
-      const file = previous.files[i];
-      assert.equal(file.name, n);
-      const oldBytes = git(
-        ['cat-file', 'blob', oid + ':current/' + n],
-        undefined,
-        true,
-      );
-      checkMedia(file, oldBytes);
-      rollback[n] = oldBytes;
-    }
     // A parentless snapshot would reintroduce the v1 finding at a new path and
     // commit. Keep both verified WebPs byte-for-byte and migrate only the JSON.
     let previousTree = old;
@@ -181,7 +205,7 @@ async function publish() {
   assert.deepEqual(after.record, record);
   console.log('Published showcase commit ' + commit);
 }
-module.exports = { lease, authorize, snapshot };
+module.exports = { lease, authorize, snapshot, verifyPublished };
 if (require.main === module)
   publish().catch(() => {
     console.error(

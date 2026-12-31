@@ -4,6 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Buffer } = require('node:buffer');
+const process = require('node:process');
 const fs = require('node:fs'),
   path = require('node:path'),
   os = require('node:os');
@@ -20,9 +21,9 @@ const {
   hash,
   schedule,
 } = require('./contract.cjs');
-const { context, verifiedSource } = require('./github.cjs');
+const { base, context, verifiedSource } = require('./github.cjs');
 const { plan, outputValue } = require('./ci.cjs');
-const { authorize, lease, snapshot } = require('./publish.cjs');
+const { authorize, lease, snapshot, verifyPublished } = require('./publish.cjs');
 const { normalizeManifest, checkFolder, checkMedia } = require('./generate.cjs');
 const cap = budget('.');
 const revision = 'a'.repeat(40),
@@ -319,7 +320,7 @@ function manifest(key = signature(source())) {
     files: names.map((name) => ({ name, bytes: 100, sha256: hash(name) })),
   };
 }
-test('unchanged release skips before install, visible changes and explicit requests wake capture', () => {
+test('unchanged release skips before install, visible changes and explicit requests wake capture', (t) => {
   const input = source(),
     key = signature(input),
     previous = manifest(key);
@@ -330,10 +331,13 @@ test('unchanged release skips before install, visible changes and explicit reque
     signature({ ...input, revision: next, html: html.replace(revision, next) }),
     key,
   );
-  assert.equal(plan('auto', previous, cap, key), false);
-  assert.equal(plan('refresh', previous, cap, key), true);
-  assert.throws(() => plan('auto', null, cap, key));
-  assert.throws(() => plan('initialize', previous, cap, key));
+  const verify = t.mock.fn();
+  assert.equal(plan('auto', previous, cap, key, verify), false);
+  assert.equal(verify.mock.callCount(), 1);
+  assert.equal(plan('refresh', previous, cap, key, verify), true);
+  for (const mode of ['auto', 'refresh'])
+    assert.throws(() => plan(mode, null, cap, key), /mode=initialize/);
+  assert.throws(() => plan('initialize', previous, cap, key), /already exists/);
   assert(plan('initialize', null, cap, key));
   assert(plan('preview', null, cap, key));
   assert(
@@ -342,6 +346,7 @@ test('unchanged release skips before install, visible changes and explicit reque
       previous,
       cap,
       signature({ ...input, html: html.replace('51 merged', '52 merged') }),
+      verify,
     ),
   );
   for (const k of Object.keys(input.index))
@@ -349,15 +354,18 @@ test('unchanged release skips before install, visible changes and explicit reque
       signature({ ...input, index: { ...input.index, [k]: { key: hash('new') } } }),
       key,
     );
-  assert.throws(() => plan('auto', previous, { pairLimit: 199 }, key));
+  assert.throws(() => plan('auto', previous, { pairLimit: 199 }, key, verify));
+  assert.equal(verify.mock.callCount(), 1);
 });
-test('v1 and v2 compare the same input and reject ambiguous manifests', () => {
+test('v1 and v2 compare the same input and reject ambiguous manifests', (t) => {
   const legacy = manifest();
   const current = normalizeManifest(legacy);
   assert.equal(current.version, 2);
   assert.equal(current.inputSha256, legacy.key);
   assert(!Object.hasOwn(current, 'key'));
-  assert.equal(plan('auto', current, cap, legacy.key), false);
+  const verify = t.mock.fn();
+  assert.equal(plan('auto', current, cap, legacy.key, verify), false);
+  assert.equal(verify.mock.callCount(), 1);
   assert.equal(plan('refresh', current, cap, legacy.key), true);
   assert.equal(plan('auto', current, cap, hash('changed')), true);
   for (const bad of [
@@ -369,15 +377,70 @@ test('v1 and v2 compare the same input and reject ambiguous manifests', () => {
     { ...legacy, key: [legacy.key] },
     { ...current, inputSha256: 'invalid' },
   ])
-    assert.throws(() => plan('auto', bad, cap, legacy.key));
+    assert.throws(() => plan('auto', bad, cap, legacy.key, verify));
+  assert.equal(verify.mock.callCount(), 1);
 });
-test('the gallery includes both files, with no extra byte or invalid frame rate', () => {
+test('only a ref 404 can signal absence, never a broken manifest or API failure', async (t) => {
+  const token = process.env.GH_TOKEN;
+  t.after(() => {
+    if (token === undefined) delete process.env.GH_TOKEN;
+    else process.env.GH_TOKEN = token;
+  });
+  process.env.GH_TOKEN = 'fixture';
+  const ref = {
+    ref: 'refs/heads/' + branch,
+    object: { type: 'commit', sha: revision },
+  };
+  const file = (body) => ({
+    type: 'file',
+    encoding: 'base64',
+    size: Buffer.byteLength(body),
+    content: Buffer.from(body).toString('base64'),
+  });
+  const entry = file(JSON.stringify(manifest()));
+  const root = 'https://api.github.com/repos/' + repo + '/';
+  let head = ref,
+    current = entry;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.redirect, 'error');
+    const lookup = url === root + 'git/ref/heads/' + branch;
+    if (!lookup)
+      assert.equal(url, root + 'contents/current/manifest.json?ref=' + revision);
+    const value = lookup ? head : current;
+    return typeof value === 'number'
+      ? { status: value }
+      : { status: 200, json: () => value };
+  });
+  assert.deepEqual(await base(), { oid: revision, record: manifest() });
+  for (head of [401, 403, 429, 502, null, [], {}, { ...ref, ref: 'refs/heads/main' }])
+    await assert.rejects(base());
+  head = 404;
+  assert.deepEqual(await base(), { oid: 'empty', record: null });
+  head = ref;
+  for (current of [
+    401,
+    404,
+    503,
+    null,
+    {},
+    file('null'),
+    file('{'),
+    { ...entry, size: 1 },
+  ])
+    await assert.rejects(base());
+});
+test('the gallery includes both files, with no extra byte or invalid frame rate', (t) => {
   assert.equal(cap.limit, 16777216);
   assert.equal(checkSize(cap, cap.pairLimit - 1, 1), 0);
   assert.throws(() => checkSize(cap, cap.pairLimit, 1));
-  const current = manifest();
-  for (const frames of [120, 144, 180, 239, 241])
-    assert.throws(() => plan('auto', { ...current, frames }, cap, current.key));
+  const current = manifest(),
+    verify = t.mock.fn();
+  for (const bad of [
+    ...[120, 144, 180, 239, 241].map((frames) => ({ frames })),
+    { durationMs: 3999 },
+  ])
+    assert.throws(() => plan('auto', { ...current, ...bad }, cap, current.key, verify));
+  assert.equal(verify.mock.callCount(), 0);
   assert.equal(schedule().length, 240);
   assert.equal(
     schedule().reduce((a, b) => a + b),
@@ -429,6 +492,20 @@ test('manual initialization, preview isolation and optimistic leases', () => {
     authorize(init, { ...base, SHOWCASE_PUBLISH: '' }, record, 'empty'),
   );
   assert.throws(() => authorize(init, base, record, revision));
+  assert.throws(
+    () => authorize(init, { ...base, EXPECTED: revision }, record, revision),
+    /explicit initialization/,
+  );
+  assert.throws(
+    () =>
+      authorize(
+        { mode: 'auto', run },
+        { ...base, EXPECTED: revision },
+        record,
+        'b'.repeat(40),
+      ),
+    /ref changed/,
+  );
   authorize({ mode: 'auto', run }, { ...base, EXPECTED: revision }, record, revision);
   const ref = 'refs/heads/chore/readme-showcase';
   assert.deepEqual(lease('empty', revision), [
@@ -540,6 +617,83 @@ test('the writer keeps the validated bytes even if the artifact paths are replac
   assert.deepEqual(blobs.slice(0, 3), expected);
 });
 
+const layout = [
+  '040000 current',
+  '100644 current/living-painting.webp',
+  '100644 current/starry-night-hero.webp',
+  '100644 current/manifest.json',
+  '100644 vercel.json',
+];
+test('unchanged inputs require the observed root, exact tree, manifest and both WebPs', (t) => {
+  const { record, data } = candidate(t);
+  let entries = layout,
+    head = revision,
+    stored = record;
+  const guard = JSON.stringify({ git: { deploymentEnabled: { [branch]: false } } });
+  const calls = [];
+  function git(args) {
+    calls.push(args[0]);
+    switch (args[0]) {
+      case 'remote':
+        return 'https://github.com/' + repo;
+      case 'fetch':
+        assert.deepEqual(args.slice(-2), ['origin', 'refs/heads/' + branch]);
+        return '';
+      case 'rev-parse':
+        return head;
+      case 'ls-tree':
+        return entries.join('\n');
+      case 'show':
+        return args[1].endsWith('vercel.json') ? guard : JSON.stringify(stored);
+      case 'cat-file':
+        return args[1] === '-p'
+          ? 'tree ' + revision
+          : data[names.findIndex((n) => args[2] === revision + ':current/' + n)];
+      default:
+        assert.fail('Unexpected Git command');
+    }
+  }
+  const unchanged = () =>
+    plan('auto', record, cap, record.inputSha256, () =>
+      verifyPublished(revision, record, cap, git),
+    );
+  assert.equal(unchanged(), false);
+  assert.equal(calls.filter((c) => c === 'fetch').length, 1);
+  const reject = () => assert.throws(unchanged, /last successful writer/);
+  for (const path of [...names, 'manifest.json', 'vercel.json']) {
+    entries = layout.filter((line) => !line.endsWith(path));
+    reject();
+  }
+  entries = [...layout, '100644 unexpected'];
+  reject();
+  entries = layout.map((line) => line.replace('100644', '120000'));
+  reject();
+  entries = layout;
+  head = 'b'.repeat(40);
+  reject();
+  head = revision;
+  stored = { ...record, contributions: 1 };
+  reject();
+  stored = record;
+  for (const [i, offset] of [
+    [0, 64],
+    [0, 24],
+    [0, 0],
+    [1, 26],
+    [1, 8],
+  ]) {
+    const bytes = data[i],
+      file = record.files[i];
+    bytes[offset] ^= 1;
+    reject();
+    file.sha256 = hash(bytes);
+    reject();
+    bytes[offset] ^= 1;
+    file.sha256 = hash(bytes);
+  }
+  assert.equal(unchanged(), false);
+});
+
 test('snapshot retains only the last verified pair and refuses damaged rollback media', (t) => {
   const { dir, record, data } = candidate(t);
   const { files: validated } = checkFolder(dir, cap, record.inputSha256);
@@ -564,11 +718,14 @@ test('snapshot retains only the last verified pair and refuses damaged rollback 
           ? 'tree ' + old
           : data[names.findIndex((n) => args[2].endsWith('/' + n))];
       case 'rev-parse':
-        return old;
+        return args[1] === 'FETCH_HEAD' ? revision : old;
       case 'ls-tree':
-        return args[2] === old
-          ? [...names, 'manifest.json'].join('\n')
-          : 'current\nprevious\nvercel.json';
+        return [
+          ...layout,
+          ...layout
+            .filter((line) => line.includes('current'))
+            .map((line) => line.replace('current', 'previous')),
+        ].join('\n');
       case 'show':
         return args[1].endsWith('vercel.json')
           ? JSON.stringify({ git: { deploymentEnabled: { [branch]: false } } })
