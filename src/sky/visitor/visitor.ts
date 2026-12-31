@@ -20,18 +20,25 @@ export function mount({ scene, signal, dialog, still }: Visit) {
   const art = field?.querySelector('svg');
   if (!field || !room || !toggle || !status || !art)
     throw new Error('Window unavailable');
-  // Cinematic arrivals, 28 December 2026. Only an early mount leaves room
-  // for the paced eye paints before the reveal. Landing lifts every hold.
-  // Flight CSS already identifies portrait visits that defer the unsized roots.
+  // Sample the flight policy once for the concealed paints. Landing lifts
+  // every hold, even when the animation clock has been suspended.
+  const markers = scene.dataset;
   const wisp: { getAnimations?: () => Animation[] } | null =
     dialog.querySelector('.wisp');
   const flightTime = wisp?.getAnimations?.()[0]?.currentTime;
-  if (
-    typeof flightTime === 'number' &&
-    flightTime < 160 &&
-    getComputedStyle(dialog).getPropertyValue('--flight-paced')
-  )
-    scene.dataset.paced = '';
+  if (typeof flightTime === 'number' && flightTime >= 0) {
+    const policy = getComputedStyle(dialog).getPropertyValue('--flight-paced');
+    const adaptive = policy === '2';
+    if (policy && flightTime < (adaptive ? 580 : 160)) {
+      markers.paced = policy;
+      // The final eye delay is 1,196 ticks. Leave 53 ms before the
+      // 1,360 ms landing and never stretch an early arrival.
+      const lastEye = 1196;
+      const remaining = 1307 - flightTime;
+      if (adaptive && remaining < lastEye)
+        scene.style.setProperty('--tick', `${remaining / lastEye}ms`);
+    }
+  }
   const visitor = visitorMotion();
   const draw = illustrator(art, visitor);
   const on = listeners(signal);
@@ -78,8 +85,8 @@ export function mount({ scene, signal, dialog, still }: Visit) {
     if (message && message !== status.textContent) {
       status.textContent = message;
       // Let a story beat linger through the smaller tracking movements.
-      if (['bat', 'pet', 'doze'].includes(state)) scene.dataset.moment = state;
-      else if (scene.dataset.moment === 'doze') delete scene.dataset.moment;
+      if (['bat', 'pet', 'doze'].includes(state)) markers.moment = state;
+      else if (markers.moment === 'doze') delete markers.moment;
     }
     draw(stillFrame);
     if (!stillFrame) request();

@@ -4,11 +4,36 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { returningTab, settledPage } from '../../entrance';
+import { clickVillageWindow } from '../village/village-window';
 
 const opener = '[aria-controls="visitor-dialog"]';
 const field = '.visitor-field';
 const motion = '.visitor-motion';
 const face = '#mv-head';
+
+test('a keyboard first visit keeps ordinary keyboard and pointer returns', async ({
+  page,
+}) => {
+  await returningTab(page);
+  await page.goto('./');
+  const trigger = page.locator(opener);
+  const dialog = page.locator('#visitor-dialog');
+  const room = dialog.locator('.visitor-room');
+  for (const input of ['Enter', 'Space', 'mouse']) {
+    if (input === 'mouse') await clickVillageWindow(trigger);
+    else await trigger.press(input);
+    await expect(room).toBeVisible();
+    await expect(dialog.locator('.desk-close')).toBeFocused();
+    await expect(room).toHaveCSS('will-change', 'auto');
+    await expect(dialog.locator('.gold-flight,[data-paced]')).toHaveCount(0);
+    if (input === 'mouse')
+      await expect(dialog).toHaveAttribute('data-window-flight', '');
+    else await expect(dialog).not.toHaveAttribute('data-window-flight');
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await expect(room).toHaveCount(0);
+  }
+});
 
 for (const [path, title, pet] of [
   ['./', 'The Midnight Visitor', 'The kitten leans'],

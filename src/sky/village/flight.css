@@ -37,6 +37,32 @@
       animation: night-open 310ms cubic-bezier(0.22, 0.7, 0.25, 1) backwards;
     }
   }
+  /* Policy 2 adds adaptive pacing to the large fine-hover layout. Keep
+     high-density and mixed-input displays on their existing paint path. */
+  @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) and (width > 800px) and (height >= 500px) and (resolution <= 1.25dppx) {
+    body:not(.motion-off) #visitor-dialog {
+      --flight-paced: 2;
+      --flight-layer: transform;
+      --arch-opacity: 0.99999;
+      /* Only the empty loading shell. The mounted room paints during flight. */
+      &.boarding:not(.visitor-dialog, .landing) {
+        opacity: 0;
+      }
+    }
+  }
+  /* Keep the shared portrait policy and its original two paint stages. */
+  @media (width <= 480px) and (pointer: coarse) and (hover: none) and (orientation: portrait) and (not (any-hover: hover)) and (resolution >= 2dppx) {
+    body:not(.motion-off)
+      :is(#visitor-dialog, #nursery-dialog)[data-window-flight='journey'] {
+      --flight-paced: 1;
+      --flight-unmeasured: none;
+      --flight-depth: block;
+      --flight-layer: transform;
+      &.boarding:not(.visitor-dialog, .nursery-dialog, .landing) {
+        opacity: 0;
+      }
+    }
+  }
 }
 .gold-flight:popover-open {
   position: fixed;
@@ -134,21 +160,6 @@
   background:
     radial-gradient(ellipse 48% 18%, #fff7d89c, #ffe6a929 26%, transparent 82%),
     radial-gradient(circle, #ffdc9999, #ffbe6233 33%, transparent 69%);
-}
-
-/* One gate for the two portrait scenes. Keep the shell transparent only
-   while the scene is absent. The native backdrop and light are independent. */
-@media (width <= 480px) and (pointer: coarse) and (hover: none) and (orientation: portrait) and (not (any-hover: hover)) and (resolution >= 2dppx) and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
-  body:not(.motion-off)
-    :is(#visitor-dialog, #nursery-dialog)[data-window-flight='journey'] {
-    --flight-paced: 1;
-    --flight-unmeasured: none;
-    --flight-depth: block;
-    --flight-layer: transform;
-    &.boarding:not(.visitor-dialog, .nursery-dialog, .landing) {
-      opacity: 0;
-    }
-  }
 }
 
 /* A touch hover can remain latched underneath the modal. */

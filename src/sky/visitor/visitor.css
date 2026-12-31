@@ -382,25 +382,26 @@
     animation: visitor-shadow 1ms 175ms step-end backwards;
   }
   .visitor-dialog.boarding:not(.landing) [data-visitor][data-paced] {
-    animation: visitor-enter 1ms 95ms step-end backwards;
+    animation: visitor-enter 1ms calc(95 * var(--tick, 1ms)) step-end backwards;
     /* The title ornament has its own shadow and gradients. Let the stage
        paint before the text, then add the ornament on its own. */
     & h2,
     & .visitor-caption,
     & .visitor-motion {
-      animation: visitor-enter 1ms 117ms step-end backwards;
+      animation: visitor-enter 1ms calc(117 * var(--tick, 1ms)) step-end backwards;
     }
     & h2::before {
-      animation: visitor-enter 1ms 136ms step-end backwards;
+      animation: visitor-enter 1ms calc(136 * var(--tick, 1ms)) step-end backwards;
     }
-    /* First paint the room into the stage it shares after the fade. Give it
-       its own layer once the ivy is in place, ahead of the crossfade. */
     & .visitor-room {
+      animation: visitor-enter 1ms calc(154 * var(--tick, 1ms)) step-end backwards;
+    }
+    /* Retain the production two-stage paint on all other displays. */
+    &:not([data-paced='2']) .visitor-room {
       will-change: auto;
       transform: var(--visitor-layer, translateZ(0));
-      animation:
-        visitor-enter 1ms 154ms step-end backwards,
-        visitor-layer 1ms 872ms step-end backwards;
+      animation-name: visitor-enter, visitor-layer;
+      animation-delay: 154ms, 872ms;
     }
     & #mv-frame,
     & #mv-frame > g > g:not([class]),
@@ -409,93 +410,96 @@
     & #mv-head,
     & #mv-muzzle,
     & #mv-gaze {
-      animation: visitor-enter 1ms 154ms step-end backwards;
+      animation: visitor-enter 1ms calc(154 * var(--tick, 1ms)) step-end backwards;
     }
     & #mv-frame {
-      animation-delay: 210ms;
+      animation-delay: calc(210 * var(--tick, 1ms));
     }
     & #mv-frame > g {
-      animation-delay: 272ms;
+      animation-delay: calc(272 * var(--tick, 1ms));
     }
     & #mv-frame > g:not([clip-path]) {
-      animation-delay: 249ms;
+      animation-delay: calc(249 * var(--tick, 1ms));
     }
     & #mv-frame > g > g:not([class]) {
-      animation-delay: 294ms;
+      animation-delay: calc(294 * var(--tick, 1ms));
     }
     /* Paint one book per shelf with its support before filling the rows. */
     & .visitor-book + .visitor-book {
-      animation: visitor-enter 1ms 340ms step-end backwards;
+      animation: visitor-enter 1ms calc(340 * var(--tick, 1ms)) step-end backwards;
     }
     & #mv-frame > g > rect:first-child {
-      animation-delay: 355ms;
+      animation-delay: calc(355 * var(--tick, 1ms));
     }
     & .visitor-vase {
-      animation-delay: 381ms;
+      animation-delay: calc(381 * var(--tick, 1ms));
     }
     & #mv-frame > g > use {
-      animation-delay: 411ms;
+      animation-delay: calc(411 * var(--tick, 1ms));
     }
     /* Spread the glass and kitten paints across the remaining crossing.
-       The paced path admits mounts before 160 ms only. Last delay 1196 ms. */
+       Use the same time unit through the last eye detail. */
     & #mv-frame > g > use[href='#mv-star'] {
-      animation-delay: 490ms;
+      animation-delay: calc(490 * var(--tick, 1ms));
     }
     & #mv-frame > g > rect {
-      animation-delay: 537ms;
+      animation-delay: calc(537 * var(--tick, 1ms));
     }
     & .visitor-lantern {
-      animation-delay: 582ms;
+      animation-delay: calc(582 * var(--tick, 1ms));
     }
     & .visitor-lights {
-      animation-delay: 624ms;
+      animation-delay: calc(624 * var(--tick, 1ms));
     }
     & .visitor-glass {
-      animation-delay: 669ms;
+      animation-delay: calc(669 * var(--tick, 1ms));
     }
     & #mv-ivy0 {
-      animation-delay: 704ms;
+      animation-delay: calc(704 * var(--tick, 1ms));
     }
     & #mv-ivy1 {
-      animation-delay: 785ms;
+      animation-delay: calc(785 * var(--tick, 1ms));
     }
     & .visitor-field {
-      animation-delay: 833ms;
+      animation-delay: calc(833 * var(--tick, 1ms));
     }
     & #mv-kitten {
-      animation-delay: 918ms;
+      animation-delay: calc(918 * var(--tick, 1ms));
     }
     & #mv-kitten > g:not([clip-path]) {
-      animation: visitor-enter 1ms 964ms step-end backwards;
+      animation: visitor-enter 1ms calc(964 * var(--tick, 1ms)) step-end backwards;
     }
     & #mv-head {
-      animation-delay: 1012ms;
+      animation-delay: calc(1012 * var(--tick, 1ms));
     }
     & #mv-swish {
-      animation: visitor-enter 1ms 1045ms step-end backwards;
+      animation: visitor-enter 1ms calc(1045 * var(--tick, 1ms)) step-end backwards;
     }
     & #mv-muzzle {
-      animation-delay: 1083ms;
+      animation-delay: calc(1083 * var(--tick, 1ms));
     }
     & #mv-rim {
-      animation: visitor-enter 1ms 1114ms step-end backwards;
+      animation: visitor-enter 1ms calc(1114 * var(--tick, 1ms)) step-end backwards;
     }
     & #mv-gaze {
       --visitor-eye: visitor-enter;
-      animation-delay: 1129ms;
+      animation-delay: calc(1129 * var(--tick, 1ms));
     }
   }
   /* Each eye is a <use> instance. Its shadow tree inherits the gate from
      the gaze, but selectors on the dialog cannot reach into that tree.
      Landing or skipping clears the gate on both eyes in the same update. */
   #mv-eye > g {
-    animation: 1ms step-end 1154ms backwards var(--visitor-eye, none);
+    animation: 1ms step-end calc(1154 * var(--tick, 1ms)) backwards
+      var(--visitor-eye, none);
   }
   #mv-look {
-    animation: 1ms step-end 1176ms backwards var(--visitor-eye, none);
+    animation: 1ms step-end calc(1176 * var(--tick, 1ms)) backwards
+      var(--visitor-eye, none);
   }
   #mv-spot {
-    animation: 1ms step-end 1196ms backwards var(--visitor-eye, none);
+    animation: 1ms step-end calc(1196 * var(--tick, 1ms)) backwards
+      var(--visitor-eye, none);
   }
 }
 @keyframes visitor-shadow {
@@ -584,5 +588,18 @@
   }
   & .silk > path {
     --curve: 'M-42 19l1 4 4 1 -4 1 -1 4 -1 -4 -4 -1 4 -1M-26 34l2 2 -2 2 -2 -2M-53 12l1 1 -1 1 -1 -1M-13 29l1 1 -1 1 -1 -1M-35 46l1 1 -1 1 -1 -1';
+  }
+}
+
+/* Group the curved glass for compositing only on eligible displays.
+   The room hint follows live capabilities even after a cached return. */
+#mv-frame > g[clip-path] {
+  opacity: var(--arch-opacity, 1);
+}
+/* A live change to portrait can also set --flight-layer. */
+@media (pointer: fine) {
+  [data-paced='2'] .visitor-room,
+  [data-backed] .visitor-room {
+    will-change: var(--flight-layer, auto);
   }
 }
