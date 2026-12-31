@@ -102,7 +102,8 @@ export function player(
   const path = required(button, 'path');
   const range = required(section, 'input', HTMLInputElement);
   let position = study.start;
-  let preview = true;
+  // Only a nonzero opening illustration needs to rewind on first play.
+  let preview = study.start !== 0;
   let playing = false;
   function sync() {
     const key = motion.reduced.matches
@@ -148,6 +149,13 @@ export function player(
     }
     start(reset || preview || position === 1 ? 0 : position);
   }
+  function seek(to: number, resume = false) {
+    motion.stop();
+    preview = false;
+    paint(to);
+    sync();
+    if (resume && position < 1 && !motion.reduced.matches) start(position);
+  }
   button.addEventListener(
     'click',
     () => {
@@ -165,10 +173,7 @@ export function player(
   range.addEventListener(
     'input',
     () => {
-      motion.stop();
-      preview = false;
-      paint(range.valueAsNumber / Number(range.max));
-      sync();
+      seek(range.valueAsNumber / Number(range.max));
     },
     { signal },
   );
@@ -181,10 +186,9 @@ export function player(
     restart() {
       play(true);
     },
-    retime() {
-      if (!playing) return;
-      motion.stop();
-      start(position);
+    seek,
+    retime(project: (current: number) => number) {
+      seek(project(position), playing);
     },
   };
 }

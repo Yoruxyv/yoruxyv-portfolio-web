@@ -4,10 +4,10 @@
   "description": "探索画中的村庄，对比手机上的动画表现，了解作品集更新如何通过自动化测试。",
   "painting.text": "我用 Astro 把本地文件和 GitHub 数据快照生成三种语言的静态 HTML。即使星空动画没有启动，你也能直接阅读作品介绍。",
   "fairy.text": "图片进了缓存，画出来仍要花时间。在《午夜访客》里，我裁掉了拱窗轮廓外多余的玻璃填充区域，还让浏览器在手机竖屏时错开房间和小猫的首次绘制时间。",
-  "railway.text": "这趟列车代表 GitHub Actions 里最后完成的浏览器测试任务。原先两组测试已经在并行运行。我把每组的测试文件再分成两份，让链接检查也同时开始。",
+  "railway.text": "每盏灯代表一个浏览器任务。列车跟着最后完成的任务行驶，到站后等绿灯。",
   "painting.hint": "拖动滑块，合拢图层。天空和村庄原本就在同一幅画里。WebGL 着色器会读取手工描绘的深度图，决定每一笔移动多远。六个按钮始终对准画中的窗格。",
   "fairy.hint": "从“起飞”切换到“转弯”看看。起飞时的停顿缩短了近一半，转弯时却更不连贯了。我想保留画面的每一处细节，让精灵一路飞行，毫不停顿。",
-  "railway.hint": "看指示灯就知道哪些组正在运行。这次我少等了 {minutes} 分 {seconds} 秒就看到检查通过，但所有执行器合计多运行了 {extra} 秒。",
+  "railway.hint": "任务完成后，跳动的火苗变成稳定的灯光。验证通过，绿灯才会亮起。",
   "painting.evidence": "渲染笔记",
   "painting.title": "拆开这幅",
   "painting.emphasis": "画。",
@@ -21,7 +21,8 @@
   "fairy.nav": "动画",
   "painting.caption": "分层示意 · 梵高《星月夜》",
   "fairy.caption": "六倍慢放 · 在同一台安卓手机上做了四组配对测试，取 Chrome 每次记录的最长帧间隔的中位数",
-  "railway.caption": "两次代码检查 · 每次通过 {passed} 项、跳过 {skipped} 项 · 2026 年 12 月",
+  "railway.date": "2026 年 12 月",
+  "railway.caption": "{chapter} · #{pr} · 通过 {passed} 项 · 跳过 {skipped} 项",
   "play": "播放",
   "pause": "暂停",
   "replay": "重播",
@@ -29,14 +30,12 @@
   "fairy.phase": "飞行阶段",
   "fairy.takeoff": "起飞",
   "fairy.turn": "转弯",
-  "railway.jobs": "浏览器任务",
-  "railway.two": "两组",
-  "railway.four": "四组",
+  "railway.jobs": "{n} 个任务",
   "painting.together": "合拢",
   "painting.range": "图层间距",
   "painting.apart": "展开",
   "fairy.range": "飞行进度",
-  "railway.range": "工作流进度",
+  "railway.range": "四次运行回放",
   "before": "之前",
   "after": "之后",
   "skip": "跳转至故事",
@@ -45,22 +44,19 @@
   "railway.queued": "排队中",
   "railway.select": "选择检查项",
   "railway.build": "构建网站",
-  "railway.active": "1 组运行中",
   "railway.verify": "核对结果",
   "railway.wait": "等待中",
   "railway.gate": "最终检查",
-  "railway.passed": "检查通过",
+  "railway.passed": "验证通过",
   "railway.checkLinks": "检查链接",
   "railway.links": "链接",
   "railway.pending": "等待",
   "railway.running": "正在运行",
   "railway.complete": "已通过",
-  "railway.realtime": "按实际时间播放",
-  "railway.fast": "每秒播放一分钟",
   "painting.sky": "天空",
   "painting.village": "村庄",
   "painting.targets": "按钮",
-  "railway.parallel": "{count} 组并行",
+  "railway.parallel": "{count} 个任务运行中",
   "notes": {
     "architecture": {
       "title": "第一帧",
@@ -92,24 +88,46 @@
       "body": "我试过多加一层渐变，却让飞行中段的画面更晚显示，于是撤掉了这一层。去掉湖面的阴影后，水面失去了层次，我就保留了阴影。为了控制内存占用，我会在《初光》结束后 35 秒内释放列车场景未用到的画布。",
       "label": "我放弃了哪些方案"
     },
-    "shards": {
-      "title": "哪一步等得最久",
-      "body": "决定整个流程何时结束的那一串任务，就是关键路径。最慢的浏览器任务从 {slow} 秒缩短到 {fast} 秒，链接检查也不用等测试报告了。",
-      "label": "我如何拆分测试"
-    },
     "runs": {
-      "title": "同一套测试",
-      "body": "每个测试组也叫分片，都会核对构建产物的指纹。我把四份报告和完整测试清单逐项比对。报告中缺少测试编号或出现重复编号，检查就无法通过。并行时每台执行器的用时仍要单独计算。两次运行不足以预测通常能省多少时间。",
-      "label": "对比两次运行"
+      "title": "从左到右的桥灯",
+      "body": "拖动滑块查看四次回放。每站从零计时。列车到站后，还要等其余检查通过。"
     },
-    "parity": {
-      "title": "检查通过，能上线了吗？",
-      "body": "代码合并后，发布流程会用最新数据检查合并后的版本。有一次，中文版主页压缩后的大小在评审时还比预算少 4 字节，发布时却超了 55 字节。这次发布因此中止。",
-      "label": "发布为何中止"
+    "shards": {
+      "title": "为什么要计时",
+      "body": "在 #112 中，{small} 项测试比 {large} 项多花了 {difference} 秒。现在我按耗时分配任务，核对各份报告的构建版本和测试清单。漏测或意外跳过测试都会阻止通过。"
+    },
+    "tradeoff": {
+      "title": "节省的时间与代价",
+      "body": "最后一次拆分前后，分别有 {pre} 次和 {post} 次完整的 PR 检查通过。排队到通过的中位用时为 {gate}，浏览器测试为 {span}，机器总用时为 {runner}。"
     }
   },
   "painting.more": "画里的窗户怎么打开",
   "fairy.more": "跟着一帧画面走",
   "fairy.method": "测试两个版本时，我都跳过《初光》，重新下载场景文件。“起飞”看的是点击后的前 600 毫秒，“转弯”看的是精灵起飞后的第 800 至 1,000 毫秒。算上整段飞行，手机上最长帧间隔的中位数从 108 毫秒降至 79 毫秒。另做的四组桌面端配对测试中，这个数值从 59 毫秒降至 56 毫秒。图中的飞行路径仅作示意。",
-  "railway.more": "检查流程详解"
+  "railway.more": "检查流程详解",
+  "railway.choose": "选择回放 · 检查用时 · 分和秒",
+  "railway.pace": "播放速度",
+  "railway.waiting": "等待绿灯",
+  "railway.last": "最后一项",
+  "railway.signal": "最终信号",
+  "railway.method": "后一组只涵盖 12 月 30 日的四个小时，另有一次失败未计入。算上排队，五分钟内完成仍是目标。",
+  "railway.fallback": "两个任务拆成四个，{old} 项测试从 {t0} 降到 {t1}。四个拆成八个，{new} 项从 {t2} 降到 {t3}，机器总用时增加了 {extra}。",
+  "journey": [
+    {
+      "title": "等到最后。",
+      "text": "两个任务同时运行，我却还得等 Firefox 和 WebKit。等它们跑完，链接检查才开始。"
+    },
+    {
+      "title": "第一次拆分。",
+      "text": "我把每组一分为二，让链接检查同时启动。同样是 {old} 项测试，我少等了 {firstSave}。"
+    },
+    {
+      "title": "测试越来越多。",
+      "text": "测试增加到 {new} 项。这次最后完成的是 Chromium。我开始记录每个测试文件的耗时。"
+    },
+    {
+      "title": "按耗时分配。",
+      "text": "我按以往耗时分配完整文件，保留了全部 {new} 项测试。我少等了 {save}，机器总用时增加了 {extra}。"
+    }
+  ]
 }

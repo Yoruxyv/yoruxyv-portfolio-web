@@ -4,10 +4,10 @@
   "description": "Jelajahi desa dalam lukisan, bandingkan gerakan di ponsel, dan ikuti perubahan portofolio melalui pengujian otomatis.",
   "painting.text": "Saya memakai Astro untuk membuat HTML statis dalam tiga bahasa dari berkas lokal dan salinan data GitHub. Isi situs bisa langsung dibaca meski langit tetap diam.",
   "fairy.text": "Gambar yang tersimpan di cache pun perlu waktu untuk dirender. Di Midnight Visitor, saya memangkas area kaca di luar lengkungan. Pada ponsel dalam posisi tegak, saya menjadwalkan penggambaran awal ruangan dan anak kucing secara bertahap.",
-  "railway.text": "Kereta mewakili tugas uji peramban yang selesai terakhir di GitHub Actions. Dua grup sudah berjalan paralel. Saya membagi berkas uji tiap grup menjadi dua dan menjalankan pemeriksaan tautan bersamaan dengan pengujian.",
+  "railway.text": "Satu lentera untuk tiap tugas peramban. Kereta mengikuti tugas yang selesai paling akhir, lalu menunggu sinyal hijau.",
   "painting.hint": "Geser untuk menyatukan lapisan. Langit dan desa berasal dari satu gambar. Shader WebGL membaca peta kedalaman yang digambar tangan untuk menentukan jarak pergeseran tiap sapuan kuas. Enam tombol tetap sejajar dengan jendela di lukisan.",
   "fairy.hint": "Beralih dari Awal ke Belokan. Jeda awal berkurang hampir separuh, tetapi gerak saat berbelok makin tersendat. Saya ingin peri terbang mulus tanpa kehilangan detail.",
-  "railway.hint": "Lampu menandai grup yang aktif. Saya menunggu {minutes} menit {seconds} detik lebih singkat hingga semua pemeriksaan lolos, tetapi total waktu runner bertambah {extra} detik.",
+  "railway.hint": "Nyala lentera menjadi stabil saat tugas selesai. Sinyal hijau berarti verifikasi lolos.",
   "painting.evidence": "Catatan grafis",
   "painting.title": "Di balik",
   "painting.emphasis": "lukisan.",
@@ -21,7 +21,8 @@
   "fairy.nav": "Gerak",
   "painting.caption": "Ilustrasi lapisan · The Starry Night, Vincent van Gogh",
   "fairy.caption": "Kecepatan ⅙ · Median jeda terpanjang antarbingkai yang dicatat Chrome dalam empat pasang uji di satu ponsel Android",
-  "railway.caption": "Dua pemeriksaan kode · Masing-masing {passed} lulus, {skipped} dilewati · Des 2026",
+  "railway.date": "Des 2026",
+  "railway.caption": "{chapter} · #{pr} · {passed} lulus · {skipped} dilewati",
   "play": "Putar",
   "pause": "Jeda",
   "replay": "Ulangi",
@@ -29,14 +30,12 @@
   "fairy.phase": "Fase terbang",
   "fairy.takeoff": "Awal",
   "fairy.turn": "Belokan",
-  "railway.jobs": "Tugas peramban",
-  "railway.two": "Dua grup",
-  "railway.four": "Empat grup",
+  "railway.jobs": "{n} tugas",
   "painting.together": "Satukan",
   "painting.range": "Jarak antarlapisan",
   "painting.apart": "Pisahkan",
   "fairy.range": "Penerbangan peri",
-  "railway.range": "Waktu alur kerja",
+  "railway.range": "Empat rekaman",
   "before": "Sebelum",
   "after": "Sesudah",
   "skip": "Langsung ke kisah",
@@ -45,22 +44,19 @@
   "railway.queued": "Antrean",
   "railway.select": "Memilih pemeriksaan",
   "railway.build": "Membangun situs",
-  "railway.active": "1 grup aktif",
   "railway.verify": "Verifikasi hasil",
   "railway.wait": "Menunggu",
   "railway.gate": "Pemeriksaan akhir",
-  "railway.passed": "Pemeriksaan lolos",
+  "railway.passed": "Verifikasi lolos",
   "railway.checkLinks": "Memeriksa tautan",
   "railway.links": "Tautan",
   "railway.pending": "Menunggu",
   "railway.running": "Berjalan",
   "railway.complete": "Lolos",
-  "railway.realtime": "Putar dalam waktu nyata",
-  "railway.fast": "Putar satu menit per detik",
   "painting.sky": "Langit",
   "painting.village": "Desa",
   "painting.targets": "Tombol",
-  "railway.parallel": "{count} grup paralel",
+  "railway.parallel": "{count} tugas berjalan",
   "notes": {
     "architecture": {
       "title": "Bingkai pertama",
@@ -92,24 +88,46 @@
       "body": "Saya membuang lapisan gradasi tambahan yang menunda bingkai di tengah penerbangan. Bayangan di danau saya pertahankan karena air tampak kusam tanpanya. Untuk membatasi penggunaan memori, saya melepas kanvas Train yang tak terpakai paling lambat 35 detik setelah First Light selesai.",
       "label": "Perubahan yang saya urungkan"
     },
-    "shards": {
-      "title": "Waktu tunggu terlama",
-      "body": "Jalur kritis adalah rangkaian tugas yang menentukan waktu selesai. Durasi tugas uji terlama turun dari {slow} menjadi {fast} detik. Pemeriksaan tautan tak perlu lagi menunggu laporan pengujian.",
-      "label": "Cara saya membagi pengujian"
-    },
     "runs": {
-      "title": "Pengujian yang sama",
-      "body": "Tiap grup, atau shard, memeriksa sidik digital hasil build. Saya mencocokkan empat laporan dengan daftar uji. Jika ada ID pengujian yang hilang atau tercatat dua kali, verifikasi gagal. Waktu tiap runner tetap dihitung meski tugasnya tumpang tindih. Dua proses belum cukup untuk memperkirakan penghematan rata-rata.",
-      "label": "Bandingkan kedua proses"
+      "title": "Lentera dari kiri ke kanan",
+      "body": "Geser untuk melihat empat rekaman. Waktu dimulai dari nol di tiap bab. Setelah kereta berhenti, pemeriksaan lain masih berjalan."
     },
-    "parity": {
-      "title": "Lolos uji dan terbit",
-      "body": "Setelah kode digabung, proses rilis memeriksa revisi baru dengan data terbaru. Saat ditinjau, ukuran beranda bahasa Mandarin setelah kompresi pernah 4 bita di bawah batas. Saat rilis, ukurannya justru 55 bita di atas batas. Publikasi pun terhenti.",
-      "label": "Mengapa rilis terhenti"
+    "shards": {
+      "title": "Alasan saya mengukur durasi",
+      "body": "Di #112, {small} kasus butuh {difference} detik lebih lama daripada {large} kasus. Kini saya membagi beban menurut durasi dan mencocokkan laporan dengan build serta daftar uji yang sama. Uji yang hilang atau dilewati tanpa izin menggagalkan pemeriksaan."
+    },
+    "tradeoff": {
+      "title": "Waktu dan sumber daya",
+      "body": "Median dari {pre} pemeriksaan PR lengkap yang lolos sebelum pembagian terakhir dan {post} sesudahnya. Waktu tunggu sejak masuk antrean {gate}, rentang uji peramban {span}, total waktu mesin {runner}."
     }
   },
   "painting.more": "Cara kerja jendela",
   "fairy.more": "Ikuti satu bingkai",
   "fairy.method": "Saya melewati First Light dan mengunduh ulang berkas untuk kedua versi. Awal mencakup 600 ms pertama setelah klik. Belokan mencakup rentang 800–1.000 ms sejak peri mulai terbang. Sepanjang penerbangan, median jeda terpanjang turun dari 108 ke 79 ms di ponsel dan dari 59 ke 56 ms dalam empat pasang uji terpisah di desktop. Lintasan hanya ilustrasi.",
-  "railway.more": "Di balik pemeriksaan"
+  "railway.more": "Di balik pemeriksaan",
+  "railway.choose": "Pilih rekaman · Waktu hingga lolos · Menit dan detik",
+  "railway.pace": "Kecepatan",
+  "railway.waiting": "Menunggu sinyal",
+  "railway.last": "Terakhir",
+  "railway.signal": "Sinyal akhir",
+  "railway.method": "Sampel kedua hanya mencakup empat jam pada 30 Desember. Satu kegagalan tidak dihitung. Target saya tetap lima menit termasuk antrean.",
+  "railway.fallback": "Dua ke empat tugas ({old} kasus), dari {t0} ke {t1}. Empat ke delapan ({new} kasus), dari {t2} ke {t3}. Total waktu mesin naik {extra} pada pasangan kedua.",
+  "journey": [
+    {
+      "title": "Menunggu satu tugas.",
+      "text": "Dua tugas berjalan bersamaan. Saya masih menunggu Firefox dan WebKit. Setelah itu, tautan pun masih harus diperiksa."
+    },
+    {
+      "title": "Pembagian pertama.",
+      "text": "Saya membagi tiap grup menjadi dua dan memeriksa tautan secara paralel. Untuk {old} kasus yang sama, hasilnya keluar {firstSave} lebih cepat."
+    },
+    {
+      "title": "Uji bertambah.",
+      "text": "Kini ada {new} kasus. Kali ini Chromium selesai paling akhir. Saya mengukur waktu eksekusi tiap berkas uji."
+    },
+    {
+      "title": "Beban lebih merata.",
+      "text": "Saya membagi berkas utuh berdasarkan durasi sebelumnya. Cakupannya tetap {new} kasus. Saya hemat {save}, tetapi total waktu mesin naik {extra}."
+    }
+  ]
 }
