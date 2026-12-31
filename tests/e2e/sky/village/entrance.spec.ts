@@ -174,6 +174,35 @@ test('a missed lift keeps the sky opaque until the covered paints resume', async
   page,
 }) => {
   await page.addInitScript(() => {
+    // Blink can snap a current-frame start to the timeline, but stores the
+    // same timestamp differently on a later frame. Read an effect-free clock
+    // on each assignment frame so both comparisons stay exact.
+    const nativeStart = (time: number) => {
+      const clock = new Animation();
+      clock.startTime = time;
+      const start = clock.startTime;
+      clock.cancel();
+      return start;
+    };
+    const sample = (layer: Animation | undefined, expected: CSSNumberish | null) => ({
+      expected,
+      start: layer?.startTime,
+      current: layer?.currentTime,
+      rate: layer?.playbackRate,
+      state: layer?.playState,
+      pending: layer?.pending,
+      attached: layer?.timeline === document.timeline,
+    });
+    const aligned = (clock: ReturnType<typeof sample>) =>
+      typeof clock.start === 'number' &&
+      clock.start === clock.expected &&
+      typeof clock.current === 'number' &&
+      clock.rate === 1 &&
+      clock.state === 'running' &&
+      !clock.pending &&
+      clock.attached;
+
+    let first: { time: number; start: CSSNumberish | null } | undefined;
     // Miss all three cues and the 990.08 ms fade boundary. Leave the native
     // animation timeline running, as it would during a gap between callbacks.
     const frame = window.requestAnimationFrame.bind(window);
@@ -186,6 +215,8 @@ test('a missed lift keeps the sky opaque until the covered paints resume', async
         }
         if (start) window.requestAnimationFrame = frame;
         callback(time);
+        if (!start && performance.getEntriesByName('first-light-start').length)
+          first = { time, start: nativeStart(time) };
       });
     const watch = new MutationObserver(([change]) => {
       const host = change?.target;
@@ -193,21 +224,45 @@ test('a missed lift keeps the sky opaque until the covered paints resume', async
       watch.disconnect();
       const sky = host.shadowRoot?.querySelector('canvas');
       const veil = host.shadowRoot?.querySelector('.veil')?.getAnimations()[0];
-      if (!sky || !veil) throw Error('Missing entrance layers');
+      if (!sky || !veil || !first)
+        throw Error('Missing entrance layers or first frame');
+      const { time, start } = first;
+      const held = sky.getAnimations()[0];
       performance.mark('missed-lift', {
         detail: {
           pastFade: Number(veil.currentTime) > 990.08,
           opacity: getComputedStyle(sky).opacity,
+          held: held?.playState === 'paused' && held.currentTime === 0,
           restored:
             host.hasAttribute('data-backdrop') && host.hasAttribute('data-header'),
         },
       });
-      frame(() => {
-        const fade = sky.getAnimations()[0];
+      frame((resumed) => {
+        const [fade, extra] = sky.getAnimations();
+        const veilClock = sample(veil, start);
+        const skyClock = sample(fade, nativeStart(time));
+        const sameFade = !!held && fade === held && !extra;
+        const synchronized = sameFade && aligned(veilClock) && aligned(skyClock);
+        const opacity = getComputedStyle(sky).opacity;
+        const fading = Number(opacity) < 1;
         performance.mark('resumed-fade', {
           detail: {
-            synchronized: veil.startTime !== null && fade?.startTime === veil.startTime,
-            fading: Number(getComputedStyle(sky).opacity) < 1,
+            synchronized,
+            fading,
+            ...(!(synchronized && fading) && {
+              time,
+              resumed,
+              timeline: document.timeline.currentTime,
+              veilClock,
+              skyClock,
+              sameFade,
+              opacity,
+              delta:
+                typeof skyClock.start === 'number' &&
+                typeof veilClock.start === 'number'
+                  ? skyClock.start - veilClock.start
+                  : null,
+            }),
           },
         });
       });
@@ -224,7 +279,7 @@ test('a missed lift keeps the sky opaque until the covered paints resume', async
     }),
   );
   expect(marks).toEqual([
-    { pastFade: true, opacity: '1', restored: true },
+    { pastFade: true, opacity: '1', held: true, restored: true },
     { synchronized: true, fading: true },
   ]);
 });
