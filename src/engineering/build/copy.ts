@@ -3,7 +3,7 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { interpolate } from '@/i18n/index';
 import type { Locale } from '@/i18n/locales';
-import { schedules } from '../measurements';
+import { facts, replays } from './evidence';
 import en from '../locales/en.json';
 import id from '../locales/id.json';
 import zh from '../locales/zh.json';
@@ -23,13 +23,14 @@ export const evidence = {
     repository +
     '873a4be3f7748e71cc6e0968ff0a5b3cc64848ec/docs/engineering/portrait-openings.md#phase-9-qualification-on-desktop-and-phone',
   railway:
-    merged + 'operations/verification-and-release.md#hosted-checks-and-maintenance',
+    repository +
+    'a7ff0849c350d2409fa3b681610bead61cb8adde/docs/operations/verification-and-release.md#browser-scheduling-and-evidence',
 };
 
 export const reading = {
   painting: ['architecture', 'windows', 'scenes'],
   fairy: ['raster', 'light', 'trials'],
-  railway: ['shards', 'runs', 'parity'],
+  railway: ['runs', 'shards', 'tradeoff'],
 } as const satisfies Record<
   (typeof chapters)[number],
   readonly (keyof Copy['notes'])[]
@@ -41,36 +42,29 @@ export const references = {
   raster: merged + 'engineering/portrait-openings.md#visitor-during-the-fairy-flight',
   light: merged + 'engineering/first-light.md#bounded-graphics-work',
   trials: merged + 'engineering/cinematic-arrivals.md#rendering-isolation',
-  shards: project + 'pull/112',
-  parity: project + 'pull/111',
-  runs: [project + 'actions/runs/52447306828', project + 'actions/runs/52448033056'],
+  runs: replays.map(({ id, pr }) => ({
+    href: project + `actions/runs/${id}`,
+    label: `#${pr}`,
+  })),
+  shards: [112, 146].map((pr) => ({
+    href: project + `pull/${pr}`,
+    label: `PR #${pr}`,
+  })),
 } as const;
 
-// The first Firefox/WebKit partition finished last in both observed runs.
-const [before, after] = schedules;
-const seconds = before.finish - after.finish;
 export function storyCopy(locale: Locale): Copy {
   const copy = catalogs[locale];
+  const expand = (text: string) => interpolate(text, facts);
+  const { runs, shards, tradeoff } = copy.notes;
   return {
     ...copy,
-    'railway.hint': interpolate(copy['railway.hint'], {
-      minutes: Math.floor(seconds / 60),
-      seconds: seconds % 60,
-      extra: 2202 - 2112,
-    }),
-    'railway.caption': interpolate(copy['railway.caption'], {
-      passed: 536,
-      skipped: 5,
-    }),
+    'railway.fallback': expand(copy['railway.fallback']),
+    journey: copy.journey.map(({ title, text }) => ({ title, text: expand(text) })),
     notes: {
       ...copy.notes,
-      shards: {
-        ...copy.notes.shards,
-        body: interpolate(copy.notes.shards.body, {
-          slow: before.f1[1] - before.f1[0],
-          fast: after.f1[1] - after.f1[0],
-        }),
-      },
+      runs: { ...runs, body: expand(runs.body) },
+      shards: { ...shards, body: expand(shards.body) },
+      tradeoff: { ...tradeoff, body: expand(tradeoff.body) },
     },
   };
 }

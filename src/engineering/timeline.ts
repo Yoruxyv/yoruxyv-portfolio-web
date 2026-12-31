@@ -3,8 +3,7 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { schedules, gaps } from './measurements';
 
-type Interval = readonly [number, number];
-type Schedule = (typeof schedules)[number];
+import type { Interval, phases, Schedule } from './measurements';
 export type Variant = 0 | 1;
 
 export function clamp(value: number) {
@@ -24,33 +23,39 @@ function status([begin, end]: Interval, t: number) {
   return t < begin ? 0 : t < end ? 1 : 2;
 }
 
-// Indices correspond to the localized stage labels inside the timeline panel.
-function stage(s: Schedule, t: number, active: number) {
-  if (t >= s.finish) return 7;
-  if (status(s.gate, t) === 1) return 6;
-  if (status(s.verify, t) === 1) return 4;
-  if (active) return 3;
-  if (status(s.links, t) === 1) return 8;
-  if (status(s.build, t) === 1) return 2;
-  if (status(s.select, t) === 1) return 1;
-  return t < s.select[0] ? 0 : 5;
+// The browser interval can end well before the final quality gate.
+function stage(
+  s: Schedule,
+  t: number,
+  active: number,
+  end: number,
+): (typeof phases)[number] {
+  if (t >= s.gate[1]) return 'passed';
+  if (t >= s.gate[0]) return 'gate';
+  if (status(s.verify, t) === 1) return 'verify';
+  if (active) return 'parallel';
+  if (status(s.links, t) === 1) return 'checkLinks';
+  if (status(s.build, t) === 1) return 'build';
+  if (status(s.select, t) === 1) return 'select';
+  if (t < s.select[0]) return 'queued';
+  return t >= end ? 'waiting' : 'wait';
 }
 
-export function timetable(index: Variant) {
-  const s = schedules[index];
-  // Match the four indicators to the legend, leaving the last finisher last.
-  const jobs = 'c2' in s ? [s.c1, s.c2, s.f2, s.f1] : [s.c1, s.f1];
-  const [begin, end] = jobs.reduce((last, job) => (job[1] > last[1] ? job : last));
+export function timetable(s: Schedule) {
+  const { jobs } = s;
+  const [begin, end] = jobs.reduce((a, b) => (a[1] > b[1] ? a : b));
   const stops = [s.select, s.build, ...jobs, s.verify, s.links, s.gate]
     .flat()
     .sort((a, b) => a - b);
   return {
-    finish: s.finish,
+    pr: s.pr,
+    jobs,
+    finish: s.gate[1],
     next(second: number) {
       return stops.find((x) => x > second) ?? 0;
     },
     train(second: number) {
-      return second < begin ? null : clamp((second - begin) / (end - begin));
+      return clamp((second - begin) / (end - begin));
     },
     at(second: number) {
       const groups = jobs.map((job) => status(job, second));
@@ -58,9 +63,51 @@ export function timetable(index: Variant) {
       return {
         groups,
         active,
-        phase: stage(s, second, active),
+        last: active === 1 && groups.every(Boolean) ? groups.indexOf(1) : -1,
+        phase: stage(s, second, active, end),
         link: status(s.links, second),
+        gate: status(s.gate, second),
       };
+    },
+  };
+}
+
+const runs = schedules.map(timetable);
+// Holds last two presentation seconds at every pace. They belong to the
+// full scrubber but never advance a recorded verification clock.
+export function journey(pace: number) {
+  let limit = 0;
+  const chapters = runs.map((run, index) => {
+    const start = limit;
+    limit += run.finish;
+    if (index < runs.length - 1) limit += 2 * pace;
+    return { run, index, start };
+  });
+  function locate(position: number) {
+    const world = clamp(position) * limit;
+    const chapter = chapters.findLast((c) => world + 1e-7 >= c.start);
+    if (!chapter) throw new Error('Invalid journey position');
+    const offset = Math.max(0, world - chapter.start);
+    const elapsed = Math.min(offset, chapter.run.finish);
+    return {
+      ...chapter,
+      world,
+      elapsed,
+      second: Math.floor(elapsed + 1e-7),
+      hold: (offset - elapsed) / pace,
+    };
+  }
+  return {
+    limit,
+    pace,
+    locate,
+    position(index: number, elapsed = 0, hold = 0) {
+      return ((chapters[index]?.start ?? 0) + elapsed + hold * pace) / limit;
+    },
+    step(position: number) {
+      const { run, index, start, second } = locate(position);
+      const next = run.next(second);
+      return (next ? start + next : (chapters[index + 1]?.start ?? 0)) / limit;
     },
   };
 }

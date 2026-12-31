@@ -1,11 +1,10 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { formatTime, railStart } from './measurements';
+import { formatTime, initialPace, phases } from './measurements';
 import { player, required, track } from './motion';
 import type { Motion } from './motion';
-import { timetable } from './timeline';
-import type { Variant } from './timeline';
+import { journey } from './timeline';
 import { train } from './train';
 
 function requestPaintings(rail: HTMLElement, signal: AbortSignal) {
@@ -27,142 +26,257 @@ function requestPaintings(rail: HTMLElement, signal: AbortSignal) {
   Promise.all(loaded).then(reveal, reveal);
 }
 
-type Status = ReturnType<ReturnType<typeof timetable>['at']>;
+type Moment = ReturnType<ReturnType<typeof journey>['locate']>;
+type State = ReturnType<Moment['run']['at']>;
 
-function indicators(panel: HTMLElement, rail: HTMLElement) {
-  const stage = required(panel, '.stage', HTMLElement);
-  const signal = required(panel, '.link-signal', HTMLElement);
-  const sr = required(signal, '.sr');
-  const bulbs = required(panel, '.bulbs');
-  const lights = bulbs.querySelectorAll<HTMLElement>('i');
-  const words = panel.dataset.labels?.split('|') ?? [];
-  const states = panel.dataset.states?.split('/') ?? [];
-  const names = [panel.dataset.pair?.split('|'), panel.dataset.groups?.split('|')];
-  bulbs.removeAttribute('aria-hidden');
-  let last = '';
-  let description = '';
-  return ({ groups, active, phase, link }: Status, run: Variant) => {
-    const key = [phase, ...groups, link].join('-');
-    if (key === last) return description;
-    last = key;
-    const statuses: string[] = [];
-    lights.forEach((lamp, i) => {
-      const status = groups[i];
-      lamp.hidden = status === undefined;
-      if (status === undefined) return;
-      lamp.dataset.status = String(status);
-      const label = `${names[run]?.[i] ?? i + 1} · ${states[status] ?? ''}`;
-      lamp.setAttribute('role', 'img');
-      lamp.setAttribute('aria-label', label);
-      lamp.title = label;
-      statuses.push(label);
+// Mounting points on the stone arches of the 1000 × 628 painting. In the
+// eight-job run, the two central arches each support a pair of lamps.
+const hooks: Record<number, number[][]> = {
+  2: [
+    [391, 514],
+    [535, 516],
+  ],
+  4: [
+    [249, 507],
+    [391, 514],
+    [535, 516],
+    [680, 511],
+  ],
+  8: [
+    [126, 492],
+    [249, 507],
+    [355, 522],
+    [427, 523],
+    [499, 524],
+    [571, 523],
+    [680, 511],
+    [823, 498],
+  ],
+};
+
+function jobName(index: number, count: number) {
+  const half = count / 2;
+  return (
+    (index < half ? 'Chromium' : 'Firefox + WebKit') +
+    (half === 1 ? '' : ` ${(index % half) + 1}`)
+  );
+}
+
+function lanterns(section: HTMLElement, states: string[], motion: Motion) {
+  const labels = section.querySelectorAll<HTMLElement>('.jobs span');
+  const lamps = Array.from(
+    section.querySelectorAll<SVGGElement>('.lamps > g'),
+    (light, i) => ({
+      light,
+      flame: required(light, '.burn'),
+      label: labels.item(i),
+    }),
+  );
+  let previous: State | undefined;
+  let tick = -1;
+  function mount({ jobs }: Moment['run']) {
+    previous = undefined;
+    tick = -1;
+    lamps.forEach(({ light, label }, i) => {
+      const hook = hooks[jobs.length]?.[i];
+      label.hidden = !hook;
+      light.style.display = hook ? '' : 'none';
+      if (hook) light.setAttribute('transform', 'translate(' + hook.join(' ') + ')');
     });
-    signal.dataset.status = String(link);
-    sr.textContent = ' · ' + (states[link] ?? '');
-    const caption =
-      active > 1
-        ? (panel.dataset.parallel ?? '').replace('{count}', String(active))
-        : (words[phase] ?? '');
-    if (stage.textContent !== caption) stage.textContent = caption;
-    const links = `${panel.dataset.links ?? ''} ${states[link] ?? ''}`;
-    stage.dataset.state = caption + ' · ' + links;
-    description = [caption, ...statuses, links].join(' · ');
-    rail.classList.toggle('finish', phase === 7);
-    panel.classList.toggle('passed', phase === 7);
-    return description;
+  }
+  function update({ jobs }: Moment['run'], state: State, frame: number) {
+    if (previous === state && tick === frame) return;
+    jobs.forEach(([start, end], i) => {
+      const lamp = lamps[i],
+        value = state.groups[i];
+      if (!lamp || value === undefined) return;
+      const { light, flame, label } = lamp;
+      const changed = previous?.groups[i] !== value;
+      if (changed) {
+        light.dataset.state = String(value);
+        label.textContent = `${jobName(i, jobs.length)} · ${formatTime(start)}–${formatTime(end)} · ${states[value]}`;
+      }
+      if (previous?.last !== state.last)
+        light.classList.toggle('last', i === state.last);
+      // No independent flicker loop. Seeking restores the exact same flame.
+      if (value === 1 && (changed || frame !== tick)) {
+        const strength = motion.reduced.matches
+          ? 1
+          : Math.sin(frame * 0.29 + i) * 0.12 + 0.86;
+        flame.setAttribute('opacity', strength.toFixed(2));
+      }
+    });
+    previous = state;
+    tick = frame;
+  }
+  return { mount, update };
+}
+
+function display(
+  section: HTMLElement,
+  rail: HTMLElement,
+  range: HTMLInputElement,
+  motion: Motion,
+) {
+  const timer = required(section, '.timer span'),
+    total = required(section, '.timer small');
+  const stage = required(section, '.stage'),
+    final = required(section, '.signal');
+  const words = required(section, '.telemetry', HTMLElement).dataset;
+  const stages = words.stages?.split('|') ?? [];
+  const [last, signal, links] = words.labels?.split('|') ?? [];
+  const states = words.states?.split('|') ?? [];
+  const lights = lanterns(section, states, motion);
+  const place = train(rail);
+  const buttons = section.querySelectorAll('.times button');
+  const hints = section.querySelectorAll<HTMLElement>('.hint');
+  const captions = section.querySelectorAll<HTMLElement>('.face');
+  let chapter = -1,
+    second = -1,
+    tick = -1;
+  let state: State;
+
+  function change({ index, run }: Moment) {
+    chapter = index;
+    second = tick = -1;
+    buttons.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(i === index));
+      hints.item(i).hidden = captions.item(i).hidden = i !== index;
+    });
+    total.textContent = ' / ' + formatTime(run.finish);
+    lights.mount(run);
+  }
+  function status(moment: Moment) {
+    const { run, index } = moment;
+    second = moment.second;
+    state = run.at(second);
+    const line =
+      state.last >= 0
+        ? `${last} · ${jobName(state.last, run.jobs.length)}`
+        : (stages[phases.indexOf(state.phase)]?.replace(
+            '{count}',
+            String(state.active),
+          ) ?? '');
+    const result = `${signal} · ${formatTime(run.finish)} · ${states[state.gate]}`;
+    if (result !== final.textContent) final.textContent = result;
+    if (line !== stage.textContent) stage.textContent = line;
+    timer.textContent = formatTime(second);
+    rail.classList.toggle('finish', state.gate === 2);
+    range.setAttribute(
+      'aria-valuetext',
+      `${index + 1}/${buttons.length} · #${run.pr} · ${formatTime(second)} / ${formatTime(run.finish)} · ${line} · ${links} ${states[state.link]}`,
+    );
+  }
+  return (moment: Moment, pace: number, position: number) => {
+    if (chapter !== moment.index) {
+      if (
+        chapter >= 0 &&
+        required(section, '.play', HTMLElement).dataset.state === 'pause'
+      )
+        motion.animate(
+          required(section, '.scene'),
+          [{ opacity: 0.58 }, { opacity: 1 }],
+          290,
+        );
+      change(moment);
+    }
+    const frame = Math.floor(((moment.elapsed + 1e-7) * 12) / pace);
+    // The scrubber keeps moving during a hold, when the chapter clock is clamped.
+    const worldTick = Math.floor((moment.world + 1e-7) * 12);
+    if (pace === 1 && tick === worldTick && second === moment.second) return;
+    tick = pace === 1 ? worldTick : -1;
+    place(moment.run.train(moment.elapsed));
+    track(range, Math.floor(moment.world + 1e-7), position);
+    if (second !== moment.second) status(moment);
+    lights.update(moment.run, state, frame);
   };
+}
+
+function observePlayback(
+  section: HTMLElement,
+  rail: HTMLElement,
+  motion: Motion,
+  signal: AbortSignal,
+) {
+  const play = required(section, '.play', HTMLElement);
+  const observer = new IntersectionObserver((items) => {
+    if (
+      !items.at(-1)?.isIntersecting &&
+      !section.hidden &&
+      play.dataset.state === 'pause'
+    )
+      motion.stop();
+  });
+  // Play can be visible after the scene has already scrolled offscreen.
+  section.addEventListener(
+    'click',
+    () => {
+      if (play.dataset.state === 'pause') {
+        observer.disconnect();
+        observer.observe(rail);
+      }
+    },
+    { signal },
+  );
+  signal.addEventListener(
+    'abort',
+    () => {
+      observer.disconnect();
+    },
+    { once: true },
+  );
 }
 
 export function railway(section: HTMLElement, motion: Motion, signal: AbortSignal) {
   const rail = required(section, '.rail', HTMLElement);
-  const gauge = required(section, 'input', HTMLInputElement);
-  const elapsed = required(section, '.timer span');
-  const total = required(section, '.timer small');
-  const panel = required(section, '.telemetry', HTMLElement);
-  const rate = required(panel, '.speed', HTMLElement);
-  const modes = section.querySelectorAll('.mode button');
-  const update = indicators(panel, rail);
-  const place = train(rail);
-  let pace = 60;
-  let run: Variant = 1;
-  let schedule = timetable(run);
-  let lastSecond = -1;
-  let lastTick = -1;
-
-  function paceLabel() {
-    rate.textContent = String(pace) + '×';
-    rate.title = rate.dataset[pace === 60 ? 'slow' : 'fast'] ?? '';
-    rate.setAttribute('aria-label', rate.textContent + ' · ' + rate.title);
+  const range = required(section, 'input', HTMLInputElement);
+  const speed = required(section, '.speed', HTMLButtonElement);
+  const render = display(section, rail, range, motion);
+  let clock = journey(initialPace);
+  const nextPace = () =>
+    clock.pace === initialPace ? 60 : clock.pace === 60 ? 1 : initialPace;
+  function configure() {
+    range.max = String(clock.limit);
+    speed.textContent = `${clock.pace}×`;
+    speed.title =
+      speed.ariaLabel = `${speed.dataset.pace} · ${clock.pace}× → ${nextPace()}×`;
   }
-
-  function paint(position: number) {
-    const time = position * schedule.finish;
-    // At real time the train moves slowly. Five draws per second suffice.
-    const tick = Math.floor(time * 5 + 1e-6);
-    if (pace === 1 && lastTick === tick) return;
-    lastTick = tick;
-    const second = Math.floor(time + 1e-6);
-    place(schedule.train(Math.max(second, time)));
-    track(gauge, second, position);
-    if (lastSecond === second) return;
-    lastSecond = second;
-    const stamp = formatTime(second);
-    elapsed.textContent = stamp;
-    const status = update(schedule.at(second), run);
-    gauge.setAttribute(
-      'aria-valuetext',
-      `${stamp} / ${formatTime(schedule.finish)} · ${status}`,
-    );
-  }
-
+  configure();
   const controls = player(section, motion, signal, {
-    start: railStart / schedule.finish,
-    paint,
-    duration: () => (schedule.finish * 1000) / pace,
-    step(position, reset) {
-      const second = Math.floor(position * schedule.finish + 1e-6);
-      return (reset ? railStart : schedule.next(second)) / schedule.finish;
+    start: 0,
+    paint(position) {
+      render(clock.locate(position), clock.pace, position);
     },
+    duration: () => (1000 * clock.limit) / clock.pace,
+    step: (position) => clock.step(position),
   });
-
-  function setup() {
-    requestPaintings(rail, signal);
-    modes.forEach((button, i) => {
-      button.setAttribute('aria-pressed', String(i === run));
-    });
-    rail.dataset.jobs = run ? '4' : '2';
-    gauge.max = String(schedule.finish);
-    total.textContent = ' / ' + formatTime(schedule.finish);
-    lastTick = -1;
-    lastSecond = -1;
-    paceLabel();
-  }
-
-  rate.addEventListener(
-    'click',
-    () => {
-      pace = pace === 60 ? 1 : 60;
-      paceLabel();
-      controls.retime();
-    },
-    { signal },
-  );
-  modes.forEach((button, i) => {
+  section.querySelectorAll('.times button').forEach((button, index) => {
     button.addEventListener(
       'click',
       () => {
-        run = i === 0 ? 0 : 1;
-        schedule = timetable(run);
-        setup();
-        motion.animate(panel, [{ opacity: 0.35 }, { opacity: 1 }], 330);
-        controls.restart();
+        controls.seek(clock.position(index), true);
       },
-      { signal },
+      {
+        signal,
+      },
     );
   });
+  speed.addEventListener(
+    'click',
+    () => {
+      controls.retime((position) => {
+        const { index, elapsed, hold } = clock.locate(position);
+        clock = journey(nextPace());
+        configure();
+        return clock.position(index, elapsed, hold);
+      });
+    },
+    { signal },
+  );
+  observePlayback(section, rail, motion, signal);
   return {
     activate() {
-      setup();
+      requestPaintings(rail, signal);
       controls.activate();
     },
   };

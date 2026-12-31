@@ -172,15 +172,14 @@ const scale = 1.87;
   />
   <g data-moving transform={`translate(594 463.17)scale(${scale})`}>
     <g data-locomotive>
-      <g data-smoke>
+      <g data-smoke fill="url(#vapour)">
+        {/* The still illustration uses the same six ellipses as the moving train. */}
         {Array.from({ length: 6 }, (_, i) => (
           <ellipse
-            cx={-36 - i * 14}
-            cy={-56 - i * 3}
-            rx={7 + i * 2.3}
-            ry={5 + i * 1.86}
-            fill="url(#vapour)"
-            opacity={0.5 - i * 0.07}
+            rx="23"
+            ry="11"
+            transform={`translate(${-36 - i * 14} ${-56 - i * 3})scale(${((7 + i * 2.3) / 23).toFixed(3)} ${((5 + i * 1.86) / 11).toFixed(3)})`}
+            opacity={(0.5 - i * 0.07).toFixed(2)}
           />
         ))}
       </g>

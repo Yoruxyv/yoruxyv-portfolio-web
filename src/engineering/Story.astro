@@ -4,7 +4,9 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import type { chapters, Copy } from './build/copy';
 import { evidence, reading, references } from './build/copy';
-import { formatTime, gaps, railStart, schedules } from './measurements';
+import { interpolate } from '@/i18n/index';
+import { formatTime, gaps, schedules } from './measurements';
+import { capacity, replays } from './build/evidence';
 import Painting from './Painting.astro';
 import Fairy from './Fairy.astro';
 import Railway from './Railway.astro';
@@ -19,7 +21,7 @@ interface Props {
 
 const { chapter, index, copy, space } = Astro.props;
 const railway = chapter === 'railway';
-const finish = schedules[1].finish;
+const finish = schedules[0].gate[1];
 ---
 
 <section id={chapter} class="story" aria-labelledby={`title-${chapter}`}>
@@ -76,23 +78,26 @@ const finish = schedules[1].finish;
             type="range"
             min="0"
             max={railway ? finish : 100}
-            value={railway ? railStart : 21}
+            value={railway ? 0 : 21}
             aria-label={copy[`${chapter}.range`]}
           />
           {railway && (
             <span class="timer">
-              <span>{formatTime(railStart)}</span>
+              <span>{formatTime(0)}</span>
               <small> / {formatTime(finish)}</small>
             </span>
           )}
         </>
       )}
     </div>
-    {railway && <Signals copy={copy} />}
-    <p class="caption">{copy[`${chapter}.caption`]}</p>
+    {railway ? (
+      <Signals copy={copy} />
+    ) : (
+      <p class="caption">{copy[`${chapter}.caption`]}</p>
+    )}
   </div>
   <div class="copy">
-    <p>{copy[`${chapter}.text`]}</p>
+    <p class:list={{ guide: railway }}>{copy[`${chapter}.text`]}</p>
     {chapter === 'fairy' && (
       <div class="compare">
         <div class="mode" role="group" aria-label={copy['fairy.phase']}>
@@ -116,19 +121,32 @@ const finish = schedules[1].finish;
         </div>
       </div>
     )}
-    {railway && (
-      <div class="compare">
-        <div class="mode" role="group" aria-label={copy['railway.jobs']}>
-          <button type="button" aria-pressed="false">
-            {copy['railway.two']} <b>{formatTime(schedules[0].finish)}</b>
-          </button>
-          <button type="button" aria-pressed="true">
-            {copy['railway.four']} <b>{formatTime(finish)}</b>
-          </button>
+    {railway ? (
+      <>
+        <div class="choices">
+          <div class="times" role="group" aria-label={copy['railway.choose']}>
+            {replays.map(({ count, finish }, i) => (
+              <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>
+                <span>{interpolate(copy['railway.jobs'], { n: count })}</span>
+                <b>{formatTime(finish)}</b>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+        <p class="insight" aria-live="polite" aria-atomic="true">
+          {copy.journey.map(({ title, text }, i) => (
+            <span class="hint" hidden={i !== 0}>
+              <strong>{title}</strong>
+              {text}
+            </span>
+          ))}
+        </p>
+        <p class="key">{copy['railway.hint']}</p>
+        <p class="fallback">{copy['railway.fallback']}</p>
+      </>
+    ) : (
+      <p class="insight">{copy[`${chapter}.hint`]}</p>
     )}
-    <p class="insight">{copy[`${chapter}.hint`]}</p>
   </div>
   <div class="reading">
     <details>
@@ -143,37 +161,36 @@ const finish = schedules[1].finish;
             <div>
               <h3>{note.title}</h3>
               <p>{note.body}</p>
-              <div class="refs">
-                {id === 'runs' ? (
-                  <>
-                    <span>{note.label}</span>
-                    {schedules.map((run, i) => (
-                      <a
-                        tabindex="0"
-                        href={references.runs[i]}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={note.label + ' · ' + formatTime(run.finish)}
-                      >
-                        {formatTime(run.finish)} <span aria-hidden="true">↗</span>
-                      </a>
-                    ))}
-                  </>
-                ) : (
-                  <a
-                    tabindex="0"
-                    href={references[id]}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {note.label} <span aria-hidden="true">↗</span>
-                  </a>
-                )}
-              </div>
+              {id === 'runs' && (
+                <div class="jobs">
+                  {Array.from({ length: capacity }, () => (
+                    <span></span>
+                  ))}
+                  <span class="signal"></span>
+                </div>
+              )}
+              {id !== 'tradeoff' && (
+                <div class="refs">
+                  {(id === 'runs' || id === 'shards'
+                    ? references[id]
+                    : [{ href: references[id], label: copy.notes[id].label }]
+                  ).map(({ href, label }) => (
+                    <a
+                      tabindex="0"
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {label} <span aria-hidden="true">↗</span>
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}
       </div>
+      {railway && <p class="method">{copy['railway.method']}</p>}
       {chapter === 'fairy' && <p class="method">{copy['fairy.method']}</p>}
     </details>
     <a

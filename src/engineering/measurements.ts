@@ -8,37 +8,95 @@ export const gaps = [
   [29.6, 79.2],
 ] as const;
 
-// GitHub Actions seconds since workflow creation. Finish is the end of the PR
-// quality gate, not a deployment time or the sum of runner seconds.
-export const schedules = [
-  // #111 d1be9542, run 52447306828
-  {
-    finish: 815,
-    select: [2, 13],
-    build: [15, 42],
-    c1: [45, 747],
-    f1: [45, 767],
-    verify: [772, 794],
-    links: [796, 806],
-    gate: [812, 815],
-  },
-  // #112 f98c74af, run 52448033056
-  {
-    finish: 548,
-    select: [38, 52],
-    build: [54, 80],
-    c1: [82, 454],
-    c2: [83, 450],
-    f1: [82, 503],
-    f2: [82, 465],
-    verify: [509, 528],
-    links: [82, 94],
-    gate: [545, 548],
-  },
+export const initialPace = 120;
+// Shared order for the localized stage labels in the static document.
+export const phases = [
+  'queued',
+  'select',
+  'build',
+  'verify',
+  'wait',
+  'waiting',
+  'gate',
+  'passed',
+  'checkLinks',
+  'parallel',
 ] as const;
 
-// The illustration opens in the middle of an active browser check.
-export const railStart = 288;
+export type Interval = readonly [number, number];
+export interface Schedule {
+  readonly pr: number;
+  readonly select: Interval;
+  readonly build: Interval;
+  readonly jobs: readonly Interval[];
+  readonly links: Interval;
+  readonly verify: Interval;
+  readonly gate: Interval;
+}
+
+// Seconds from Actions workflow creation, [start, end). In bridge order,
+// Chromium partitions first, then Firefox + WebKit, each in numeric order.
+// Run IDs, workloads and aggregate observations stay in build/evidence.ts.
+export const schedules = [
+  {
+    pr: 111,
+    select: [2, 13],
+    build: [15, 42],
+    jobs: [
+      [45, 747],
+      [45, 767],
+    ],
+    links: [796, 806],
+    verify: [772, 794],
+    gate: [812, 815],
+  },
+  {
+    pr: 112,
+    select: [38, 52],
+    build: [54, 80],
+    jobs: [
+      [82, 454],
+      [83, 450],
+      [82, 503],
+      [82, 465],
+    ],
+    links: [82, 94],
+    verify: [509, 528],
+    gate: [545, 548],
+  },
+  {
+    pr: 137,
+    select: [2, 13],
+    build: [16, 54],
+    jobs: [
+      [55, 557],
+      [56, 613],
+      [56, 428],
+      [56, 487],
+    ],
+    links: [55, 85],
+    verify: [618, 642],
+    gate: [648, 650],
+  },
+  {
+    pr: 146,
+    select: [2, 13],
+    build: [16, 57],
+    jobs: [
+      [59, 267],
+      [60, 315],
+      [60, 347],
+      [59, 362],
+      [60, 295],
+      [59, 421],
+      [59, 290],
+      [59, 347],
+    ],
+    links: [59, 73],
+    verify: [442, 468],
+    gate: [487, 491],
+  },
+] as const satisfies readonly Schedule[];
 
 export function formatTime(seconds: number) {
   return (

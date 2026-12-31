@@ -44,6 +44,7 @@ Each row records a disposition, the property at risk and the check that exercise
 | 7b166be                    | Train restores its own artwork and activation requests belong to the selected visit.                   | Extend. Browser activation, Train stroke tests and unit performance-report cover partial painting and stale generations.                              | Visit traces are bounded.                                            |
 | 70748ff                    | Music URLs must be complete and playback checks need an audio output.                                  | Keep. Browser music and soundscape plus the Firefox virtual output in CI.                                                                             | Physical audio devices and audibility need review.                   |
 | d01e7e3, f882a04, #62, #66 | The wandering planet stays in its gap on scroll reversal.                                              | Keep. Browser encounters samples the starting gap before moving and checks subsequent positions.                                                      | Mobile compositor behavior varies.                                   |
+| #111, #112, #137, #146     | A browser finish leaves the semaphore closed until the final gate.                                     | Extend. Clock tests cover intervals and holds. Engineering browser tests check seeking, stepping and cancellation.                                    | Historical snapshots need manual review.                             |
 
 ## Data, content and identity
 
