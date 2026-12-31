@@ -10,7 +10,10 @@ function degrees(radians: number) {
 
 export function train(rail: HTMLElement) {
   const line = required(rail, '[data-line]', SVGGElement);
-  const path = required(line, 'path', SVGPathElement);
+  // Reading the live path between carriage transforms forces repeated layout.
+  const clone = required(line, 'path', SVGPathElement).cloneNode();
+  if (!(clone instanceof SVGPathElement)) throw new Error('Missing railway track');
+  const path = clone;
   const scale = Number(line.dataset.scale);
   const body = required(line, '[data-moving]');
   const axle = required(line, '[data-piston]');
@@ -18,18 +21,8 @@ export function train(rail: HTMLElement) {
   const cars = line.querySelectorAll<SVGGElement>('[data-car]');
   const vapour = line.querySelectorAll('[data-smoke] ellipse');
   const marks = line.querySelectorAll('.wake,.filament');
-  let length = 0;
-  let previous: number | null | undefined;
-
-  function prepare() {
-    length = Math.ceil(path.getTotalLength() + 2);
-    for (const cloud of vapour) {
-      cloud.setAttribute('cx', '0');
-      cloud.setAttribute('cy', '0');
-      cloud.setAttribute('rx', '23');
-      cloud.setAttribute('ry', '11');
-    }
-  }
+  const length = Math.ceil(path.getTotalLength() + 2);
+  let previous: number | undefined;
 
   function positionCars(x: number, point: DOMPoint, angle: number) {
     // Each carriage follows the curve in the local coordinates of the locomotive.
@@ -54,14 +47,11 @@ export function train(rail: HTMLElement) {
     });
   }
 
-  function paint(progress: number | null) {
+  function paint(progress: number) {
     if (previous === progress) return;
-    if (!length) prepare();
     previous = progress;
-    line.setAttribute('visibility', progress === null ? 'hidden' : 'visible');
-    if (progress === null) return;
     const { fraction, glide } = travel(progress);
-    const x = 121 + 770 * fraction;
+    const x = 333 + 460 * fraction;
     const point = path.getPointAtLength(x);
     const prev = path.getPointAtLength(Math.max(0, x - 96 * scale));
     const angle = Math.atan2(point.y - prev.y, point.x - prev.x);

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased](https://github.com/Yoruxyv/yoruxyv-portfolio-web/compare/eeb641d2cfae9b95e2fd2d47113ceb2607d6cd6a...HEAD)
 
+### Changed
+
+- **A faster way to green** follows four recorded checks across Lantern Bay. Bridge lanterns show each browser job, and the village lights up when final verification passes. The story explains how a shorter wait used more machine time.
+
 ## [1.1.0](https://github.com/Yoruxyv/yoruxyv-portfolio-web/compare/v1.0.0...eeb641d2cfae9b95e2fd2d47113ceb2607d6cd6a)
 
 ### Added
