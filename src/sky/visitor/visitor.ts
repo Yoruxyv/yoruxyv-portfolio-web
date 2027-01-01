@@ -29,13 +29,11 @@ export function mount({ scene, signal, dialog, still }: Visit) {
     typeof flightTime === 'number' &&
     flightTime >= 0 &&
     getComputedStyle(dialog).getPropertyValue('--flight-paced');
-  const adaptive = policy === '2';
-  if (policy && flightTime < (adaptive ? 580 : 160)) {
-    markers.paced = policy;
-    // Compress only when the 1,196 ticks would finish after 1,307 ms.
-    const tick = (1307 - flightTime) / 1196;
-    if (adaptive && tick < 1) scene.style.setProperty('--tick', `${tick}ms`);
-  }
+  const paced = policy && flightTime < (policy === '2' ? 580 : 160);
+  if (paced) markers.paced = policy;
+  // Compress only when the 1,196 ticks would finish after 1,307 ms.
+  if (paced && policy === '2' && flightTime > 111)
+    scene.style.setProperty('--tick', `${(1307 - flightTime) / 1196}ms`);
   const visitor = visitorMotion();
   const draw = illustrator(art, visitor);
   const on = listeners(signal);
