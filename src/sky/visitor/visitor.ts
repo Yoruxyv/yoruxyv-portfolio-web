@@ -20,24 +20,21 @@ export function mount({ scene, signal, dialog, still }: Visit) {
   const art = field?.querySelector('svg');
   if (!field || !room || !toggle || !status || !art)
     throw new Error('Window unavailable');
-  // Sample the flight policy once for the concealed paints. Landing lifts
-  // every hold, even when the animation clock has been suspended.
+  // Sample the policy once. Landing lifts every hold, even with a suspended clock.
   const markers = scene.dataset;
   const wisp: { getAnimations?: () => Animation[] } | null =
     dialog.querySelector('.wisp');
   const flightTime = wisp?.getAnimations?.()[0]?.currentTime;
-  if (typeof flightTime === 'number' && flightTime >= 0) {
-    const policy = getComputedStyle(dialog).getPropertyValue('--flight-paced');
-    const adaptive = policy === '2';
-    if (policy && flightTime < (adaptive ? 580 : 160)) {
-      markers.paced = policy;
-      // The final eye delay is 1,196 ticks. Leave 53 ms before the
-      // 1,360 ms landing and never stretch an early arrival.
-      const lastEye = 1196;
-      const remaining = 1307 - flightTime;
-      if (adaptive && remaining < lastEye)
-        scene.style.setProperty('--tick', `${remaining / lastEye}ms`);
-    }
+  const policy =
+    typeof flightTime === 'number' &&
+    flightTime >= 0 &&
+    getComputedStyle(dialog).getPropertyValue('--flight-paced');
+  const adaptive = policy === '2';
+  if (policy && flightTime < (adaptive ? 580 : 160)) {
+    markers.paced = policy;
+    // Compress only when the 1,196 ticks would finish after 1,307 ms.
+    const tick = (1307 - flightTime) / 1196;
+    if (adaptive && tick < 1) scene.style.setProperty('--tick', `${tick}ms`);
   }
   const visitor = visitorMotion();
   const draw = illustrator(art, visitor);
