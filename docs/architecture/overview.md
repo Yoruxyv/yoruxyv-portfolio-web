@@ -4,7 +4,9 @@
 
 The [repository root](../../package.json) owns the npm workspace list, dependency overrides and the [single lockfile](../../package-lock.json). Install once with `npm ci` there. GitHub workflows, documentation and licenses stay at the root.
 
-The [portfolio package](../../portfolio/package.json) owns the Astro build, the authoritative editorial records and their validators. All locations in the table below are relative to `portfolio/`. A future local editor should consume those records through a portfolio-owned interface. Keep editor code, unsaved drafts and preview controls out of the public dependency graph and static assets. Only verified website output enters the production package. Public routes keep their existing URL paths.
+The [portfolio package](../../portfolio/package.json) owns the Astro build, the authoritative editorial records and their validators. All locations in the table below are relative to `portfolio/`. Only verified website output enters the production package. Public routes keep their existing URL paths.
+
+[Portfolio Studio](../../studio/README.md) is a separate, local npm workspace. Its server reads the portfolio records and reuses the [draft validator](../../portfolio/scripts/content/validate-draft.ts). The Workbench edits a temporary proposal. An isolated Astro build provides the real components, scripts, fonts and media for a second loopback origin. A preview-only bridge applies draft updates and sends selection events back to the editor. The public build has no editor entry point.
 
 [The Astro route](../../portfolio/src/pages/index.astro) delegates to [Portfolio](../../portfolio/src/components/Portfolio.astro), which assembles the page, resolves static content and snapshots, imports the site styles, and loads [the browser entry point](../../portfolio/src/browser/start.ts) from an Astro script block. The static host serves the generated HTML, media and browser bundle. The deployed page can run without a GitHub API session.
 
@@ -56,7 +58,7 @@ The GitHub shared root owns the API client and atomic JSON publication. [Contrib
 
 The [screenshot dialog](../../portfolio/src/projects/Lightbox.astro) and [copy feedback](../../portfolio/src/profile/About.astro) use `<style is:global>`. The timeline, localization preview and language menu do too. These rules participate in the initial cascade. The `where` scoping strategy does not isolate them. Check the emitted order before moving rules across files.
 
-[Studio styles](../../portfolio/src/evidence/studio.css) own the evidence dialog, the visible story shelf rendered by [Contributions](../../portfolio/src/contributions/Contributions.astro) and the shared `.studio-trigger`. [Projects](../../portfolio/src/projects/projects.css) sets the trigger size inside project actions. Keep the shelf and trigger available before the dialog opens. The [localization preview](../../portfolio/src/evidence/LocalizationPreview.astro) owns its example layout.
+[Evidence dialog styles](../../portfolio/src/evidence/studio.css) own the evidence dialog, the visible story shelf rendered by [Contributions](../../portfolio/src/contributions/Contributions.astro) and the shared `.studio-trigger`. [Projects](../../portfolio/src/projects/projects.css) sets the trigger size inside project actions. Keep the shelf and trigger available before the dialog opens. The [localization preview](../../portfolio/src/evidence/LocalizationPreview.astro) owns its example layout.
 
 Keep JavaScript-managed attributes such as `data-copy-feedback`, `data-painting-renderer` and `aria-pressed` aligned with their styles and tests. Responsive, print and reduced-motion rules belong with their feature when they have a single owner.
 

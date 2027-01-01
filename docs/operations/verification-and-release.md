@@ -169,15 +169,18 @@ If a handle still cannot be released, save your work and restart Windows before 
 
 [Quality](../../.github/workflows/quality.yml) runs on every PR, including drafts and title or base edits. The [selector](../../portfolio/scripts/ci/pr-scope.ts) from the base revision reads the complete diff from the merge base to the PR head. See **Select verification** in the run summary for the selected checks. Every PR keeps the title check, [security scans](../../.github/workflows/security.yml) and external link verification. The required `Quality gate` checks their results and rejects unexpected skips, failures and cancellations.
 
-| PR changes | Checks in addition to the common checks                                                                                                                                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docs`     | Markdown under `docs/`, the three READMEs, changelog, contributing and security guides run formatting and the CI contract tests.                                                                                                            |
-| `links`    | The external link checker and its CI stability tests add lint and type checking to the documentation checks.                                                                                                                                |
-| `release`  | The Vercel scripts and release tests also run release integrity tests. Eligible maintainer PRs synchronize live data, build, check budgets, package and verify the release without Lighthouse.                                              |
-| `showcase` | The isolated painting adapter, capture, encoder, validator and two showcase test files add lint, type checking and a required [read-only showcase trial](readme-showcase.md).                                                               |
-| `full`     | Application code, assets, workflow files, dependencies, configuration and unrecognized changes run the full static, browser, Lighthouse and visual suites. Eligible maintainer PRs also run authenticated live verification and Lighthouse. |
+| PR changes | Checks in addition to the common checks                                                                                                                                                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs`     | Markdown under `docs/`, the three root READMEs, the Studio README, changelog, contributing and security guides run formatting and the CI contract tests.                                                                                           |
+| `links`    | The external link checker and its CI stability tests add lint and type checking to the documentation checks.                                                                                                                                       |
+| `release`  | The Vercel scripts and release tests also run release integrity tests. Eligible maintainer PRs synchronize live data, build, check budgets, package and verify the release without Lighthouse.                                                     |
+| `showcase` | The isolated painting adapter, capture, encoder, validator and two showcase test files add lint, type checking and a required [read-only showcase trial](readme-showcase.md).                                                                      |
+| `studio`   | Recognized Studio sources and tests, optionally with `studio/README.md`, run focused tooling checks and Studio verification.                                                                                                                       |
+| `full`     | Portfolio code, assets, shared contracts, workflows, dependencies, config and unknown changes run the full static, browser, Lighthouse, visual and Studio suites. Eligible maintainer PRs also run authenticated live verification and Lighthouse. |
 
-Markdown may accompany one recognized tooling area. Combining tooling areas, changing application code alongside documentation, deleting or renaming files, changing file types or receiving an empty or ambiguous diff selects full verification. A missing base selector also selects full verification. Showcase changes that also touch the planner, writer, shared contracts, workflows or unknown files require full verification and the trial. The additional path check can only add the trial. It cannot grant a shorter run. Focused checks use authored URLs directly. Full PRs retain the rendered inventory handoff. Pushes to `main`, schedules and manual runs keep their existing full verification and release conditions.
+Markdown may accompany one recognized tooling area. Studio code mixed with changes outside `studio/` always selects full verification. Combining tooling areas, changing application code alongside documentation, deleting or renaming files, changing file types or receiving an empty or ambiguous diff selects full verification. A missing base selector also selects full verification. Showcase changes that also touch the planner, writer, shared contracts, workflows or unknown files require full verification and the trial. The additional path check can only add the trial. It cannot grant a shorter run. Focused checks use authored URLs directly. Full PRs retain the rendered inventory handoff. Pushes to `main`, schedules and manual runs keep their existing full verification and release conditions.
+
+**Studio verification** runs for full PRs, Studio-only PRs and manual quality checks. The trusted selector limits the shortcut to ordinary files in reviewed source and test directories. Changing workspace manifests, the lockfile, a shared validator or CI itself requires full verification. An isolated job shares the pinned Playwright image with visual regression and installs dependencies once for all three engines. It runs `npm run studio:check` and `npm run studio:e2e` without a GitHub refresh credential. The gate requires both job success and evidence that the source, browser setup and preview steps passed. Studio uploads no drafts, build output or deployment artifacts. Production release runs use the existing portfolio-only verification and publication path.
 
 [CodeScene configuration](../../.codescene) expresses code-health and test-file policies. Review the current PR results and live required status contexts before merging.
 
@@ -272,7 +275,7 @@ If the active deployment needs rollback, set `VERCEL_PUBLISH_ENABLED=false` and 
 ```mermaid
 flowchart TD
   Scope[Base selector or full event] -->|Full| Site[Static site and checked archive]
-  Site --> Browser[Chromium x2 and compatibility x2]
+  Site --> Browser[Chromium x4 and compatibility x4]
   Site --> LH[Lighthouse]
   Browser --> Required[Required verification]
   LH --> Required
@@ -281,6 +284,8 @@ flowchart TD
   Required --> Gate[PR quality gate]
   Live[Eligible live synchronization] --> Gate
   Visual[Visual regression] --> Gate
+  Scope -->|Full PR or Studio PR| Studio[Studio verification]
+  Studio --> Gate
   Site -->|Full PR| Links[Authored and rendered links]
   Links --> Required
   Scope -->|Focused PR| Focused[Focused PR checks]

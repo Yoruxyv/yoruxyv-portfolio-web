@@ -2,6 +2,8 @@
 
 ## Change the portfolio
 
+Use [Portfolio Studio](../../studio/README.md) to try project, profile and contribution edits in a temporary draft. The Workbench presents proposed changes for review. To make an approved change permanent, follow the source-file workflow below. Keep contact approval, synchronized facts and the approved CV under their existing controls.
+
 Run `npm run content:check` after editing content. Use `npm run dev` for local preview or run `npm run build` then `npm run preview` to inspect the static output.
 
 | Change                                         | Edit                                                                                                                                                                                                                                                                                                                                                                                                                                            | Verify                                                                                        |
@@ -89,6 +91,12 @@ Remove-Item Env:PORTFOLIO_REQUIRE_LIVE
 # Linux Bash
 PORTFOLIO_REQUIRE_LIVE=1 npm run build && npm run preview
 ```
+
+### Studio observations and drafts
+
+`npm run studio` starts both local services. A single set of validated public observations supplies the editor and the preview. Studio can read existing snapshots or a previously validated observation from `studio/.cache/`. When a complete observation is unavailable it can use bundled data. Check the displayed observation before comparing totals across launches.
+
+Use Studio’s refresh control to request a new observation with the server’s GitHub credentials. Keep credentials on the server. This refresh is separate from `npm run sync`, which updates ignored snapshots inside `portfolio/`. Studio keeps temporary draft recovery data in the editor tab’s session storage. Recovery is bounded and can be unavailable, so review changes before closing the tab. Neither the cache nor a draft is a release input.
 
 ## Refresh
 

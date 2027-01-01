@@ -194,6 +194,8 @@ npm run dev
 
 The dev server uses bundled data by default. For a static preview, run `npm run build` followed by `npm run preview`.
 
+For editing, `npm run studio` starts [Portfolio Studio](studio/README.md) and a local preview of the Astro site. You can try changes to projects, contribution stories and translations in a temporary draft. The source files and published site stay unchanged.
+
 [Documentation index](docs/README.md) · [Changelog](CHANGELOG.md) · [Subsystem map](docs/architecture/subsystems.md) · [Live data and preview commands](docs/engineering/content-and-sync.md#local-preview-commands) · [Development and tests](docs/engineering/development.md) · [Gallery captures and credits](docs/assets/showcase/README.md)
 
 ## Reuse and feedback
