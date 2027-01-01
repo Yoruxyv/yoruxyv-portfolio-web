@@ -4,10 +4,11 @@
 export const $ = (selector) => document.querySelector(selector);
 export const e = (s) =>
   String(s)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 const paths = {
   plus: 'M5 12h14M12 5v14',
   menu: 'M4 7h16M4 12h16M4 17h16',

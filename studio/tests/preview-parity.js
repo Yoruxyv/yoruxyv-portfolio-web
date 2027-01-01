@@ -123,15 +123,17 @@ async function verify(page, origin, expected) {
     page.frames().find((f) => f.parentFrame() === page.mainFrame());
   // Save the next real edit, then deliver that same revision late, after
   // the structural and profile edits. No timing assumption about the queue.
-  await currentPreview().evaluate(() => {
-    const capture = ({ data }) => {
+  await currentPreview().evaluate((editorOrigin) => {
+    const capture = (event) => {
+      if (event.origin !== editorOrigin || event.source !== globalThis.parent) return;
+      const { data } = event;
       if (data?.kind === 'draft') {
         globalThis.oldEdit = data;
         globalThis.removeEventListener('message', capture);
       }
     };
     globalThis.addEventListener('message', capture);
-  });
+  }, origin);
   await edit('description', edits.project);
   await action('project:' + expected.restored);
   await action('feature');
@@ -142,13 +144,15 @@ async function verify(page, origin, expected) {
   await action('nav:profile');
   await edit('introduction', edits.profile);
   await frame.locator('.hero-description').filter({ hasText: edits.profile }).waitFor();
-  const previous = await currentPreview().evaluate(() => {
+  const previous = await currentPreview().evaluate((editorOrigin) => {
     const stale = globalThis.oldEdit;
-    globalThis.addEventListener('message', ({ data }) => {
+    globalThis.addEventListener('message', (event) => {
+      if (event.origin !== editorOrigin || event.source !== globalThis.parent) return;
+      const { data } = event;
       if (data?.kind === 'draft' && data.rev === stale.rev) globalThis.replayed = true;
     });
     return stale;
-  });
+  }, origin);
   assert.ok(previous.rev > 0);
   await page.evaluate((stale) => {
     const iframe = globalThis.document.querySelector('#device iframe');

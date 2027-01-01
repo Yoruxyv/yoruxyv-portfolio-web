@@ -89,6 +89,36 @@ export function routes(state, preview = false) {
   const origin = preview ? previewOrigin : editorOrigin;
   const csp = policy(preview, preview ? editorOrigin : previewOrigin);
   let processing = false;
+  async function post(req, path, bundle, send, json) {
+    const { headers } = req;
+    const { data } = bundle;
+    if (headers.origin !== origin || headers['x-workbench'] !== session)
+      return send(403);
+    if (path === '/refresh') {
+      const code = state.requestRefresh();
+      return json(state.status, code);
+    }
+    if (!['/lossless', '/review'].includes(path)) return send(404);
+    const image = path === '/lossless';
+    if (headers['content-type'] !== (image ? 'image/png' : 'application/json'))
+      return send(415);
+    if (processing) return send(429);
+    processing = true;
+    try {
+      const bytes = await readBody(req, (image ? 16 : 24) * 1024 * 1024);
+      if (!bytes) return send(413);
+      if (image)
+        return send(200, await lossless(bytes, data.limits.pixels), 'image/webp');
+      const input = JSON.parse(bytes.toString('utf8'));
+      if (input?.version !== data.built) return send(409);
+      const report = await review(bundle, input);
+      if (bundle !== state.bundle) return send(409);
+      return json(report);
+    } finally {
+      processing = false;
+    }
+  }
+
   return async function serve(req, res) {
     const send = (status, bytes, type = 'text/plain') => {
       res.writeHead(status, {
@@ -130,33 +160,7 @@ export function routes(state, preview = false) {
       )
         return send(403);
       if (headers.origin && headers.origin !== origin) return send(403);
-      if (method === 'POST') {
-        if (headers.origin !== origin || headers['x-workbench'] !== session)
-          return send(403);
-        if (path === '/refresh') {
-          const code = state.requestRefresh();
-          return json(state.status, code);
-        }
-        if (!['/lossless', '/review'].includes(path)) return send(404);
-        const image = path === '/lossless';
-        if (headers['content-type'] !== (image ? 'image/png' : 'application/json'))
-          return send(415);
-        if (processing) return send(429);
-        processing = true;
-        try {
-          const bytes = await readBody(req, (image ? 16 : 24) * 1024 * 1024);
-          if (!bytes) return send(413);
-          if (image)
-            return send(200, await lossless(bytes, data.limits.pixels), 'image/webp');
-          const input = JSON.parse(bytes.toString('utf8'));
-          if (input?.version !== data.built) return send(409);
-          const report = await review(bundle, input);
-          if (bundle !== state.bundle) return send(409);
-          return json(report);
-        } finally {
-          processing = false;
-        }
-      }
+      if (method === 'POST') return await post(req, path, bundle, send, json);
       if (!['GET', 'HEAD'].includes(method)) return send(405);
       if (path === '/session.json') return json({ session, lossless: true });
       if (path === '/data.json') return json(data);

@@ -4,35 +4,45 @@
 import { $, join } from './ui.js';
 import { fmt } from './model.js';
 const MB = 1024 * 1024;
+function inspectPng(view, chunk) {
+  for (let i = 8; i + 12 <= view.byteLength; i += 12 + view.getUint32(i))
+    if (chunk(i + 4) === 'acTL') throw Error('Choose a still PNG.');
+  return ['PNG', view.getUint32(16), view.getUint32(20)];
+}
+function inspectWebp(view, chunk) {
+  const u32 = (i) => view.getUint32(i, true);
+  if (chunk === 'VP8X') {
+    if (view.getUint8(20) & 2) throw Error('Animated WebP is unsupported.');
+    return ['WEBP', (u32(24) & 0xffffff) + 1, (u32(27) & 0xffffff) + 1];
+  }
+  if (chunk === 'VP8L')
+    return ['WEBP', (u32(21) & 0x3fff) + 1, ((u32(21) >>> 14) & 0x3fff) + 1];
+  if (chunk === 'VP8 ')
+    return [
+      'WEBP',
+      view.getUint16(26, true) & 0x3fff,
+      view.getUint16(28, true) & 0x3fff,
+    ];
+}
+function inspectJpeg(view) {
+  let i = 2;
+  while (i + 9 < view.byteLength && view.getUint8(i) === 255) {
+    const marker = view.getUint8(i + 1);
+    if ([192, 193, 194].includes(marker))
+      return ['JPEG', view.getUint16(i + 7), view.getUint16(i + 5)];
+    i += 2 + view.getUint16(i + 2);
+  }
+}
 export function inspect(b) {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength),
-    u32 = (i) => v.getUint32(i, true),
-    str = (i, n) => String.fromCharCode(...b.slice(i, i + n));
-  if (v.getUint32(0) === 0x89504e47 && str(12, 4) === 'IHDR') {
-    for (let i = 8; i + 12 <= b.length; i += 12 + v.getUint32(i))
-      if (str(i + 4, 4) === 'acTL') throw Error('Choose a still PNG.');
-    return ['PNG', v.getUint32(16), v.getUint32(20)];
-  }
-  if (str(0, 4) === 'RIFF' && str(8, 4) === 'WEBP') {
-    if (str(12, 4) === 'VP8X') {
-      if (b[20] & 2) throw Error('Animated WebP is unsupported.');
-      return ['WEBP', (u32(24) & 0xffffff) + 1, (u32(27) & 0xffffff) + 1];
-    }
-    if (str(12, 4) === 'VP8L')
-      return ['WEBP', (u32(21) & 0x3fff) + 1, ((u32(21) >>> 14) & 0x3fff) + 1];
-    if (str(12, 4) === 'VP8 ')
-      return ['WEBP', v.getUint16(26, true) & 0x3fff, v.getUint16(28, true) & 0x3fff];
-  }
-  if (v.getUint16(0) === 0xffd8) {
-    let i = 2;
-    while (i + 9 < b.length && b[i] === 255) {
-      const marker = b[i + 1];
-      if ([192, 193, 194].includes(marker))
-        return ['JPEG', v.getUint16(i + 7), v.getUint16(i + 5)];
-      i += 2 + v.getUint16(i + 2);
-    }
-  }
-  throw Error('Choose a valid, still PNG, WebP or JPEG.');
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const chunk = (i) => String.fromCharCode(...b.subarray(i, i + 4));
+  if (view.getUint32(0) === 0x89504e47 && chunk(12) === 'IHDR')
+    return inspectPng(view, chunk);
+  let result;
+  if (chunk(0) === 'RIFF' && chunk(8) === 'WEBP') result = inspectWebp(view, chunk(12));
+  else if (view.getUint16(0) === 0xffd8) result = inspectJpeg(view);
+  if (!result) throw Error('Choose a valid, still PNG, WebP or JPEG.');
+  return result;
 }
 export async function ingest(file, pixels) {
   if (!file || file.size < 24 || file.size > 16 * MB)

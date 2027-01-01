@@ -12,6 +12,30 @@ export async function readJson(path) {
   return response.json();
 }
 
+async function requestRefresh(session) {
+  const r = await fetch('/refresh', {
+    method: 'POST',
+    headers: { 'X-Workbench': session.session },
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!r.ok && r.status !== 409)
+    throw Error(
+      r.status === 429
+        ? 'Wait before refreshing again.'
+        : 'Refresh unavailable. Check the local server and GitHub access.',
+    );
+}
+
+async function waitForObservation(set) {
+  for (let n = 0; n < 270; n++) {
+    const r = await readJson('/status');
+    if (!r.busy) return r;
+    set(r.phase + (r.requests ? ' · ' + r.requests + ' reads' : ''));
+    await new Promise((done) => setTimeout(done, 3000));
+  }
+  throw Error('Refresh wait expired. Reopen Studio to check its status.');
+}
+
 // Subscribe to successful updates from other editor tabs. No background
 // polling unless an explicit refresh is already in flight.
 export function syncControls({ session, tell, accept, refreshView, observation }) {
@@ -35,34 +59,15 @@ export function syncControls({ session, tell, accept, refreshView, observation }
     refreshing = true;
     try {
       set('Contacting GitHub…');
-      if (!resume) {
-        const r = await fetch('/refresh', {
-          method: 'POST',
-          headers: { 'X-Workbench': session.session },
-          signal: AbortSignal.timeout(6000),
-        });
-        if (!r.ok && r.status !== 409)
-          throw Error(
-            r.status === 429
-              ? 'Wait before refreshing again.'
-              : 'Refresh unavailable. Check the local server and GitHub access.',
-          );
-      }
-      for (let n = 0; n < 270; n++) {
-        const r = await readJson('/status');
-        if (!r.busy) {
-          if (r.phase === 'Failed') throw Error(r.message || 'GitHub refresh failed.');
-          await accept();
-          bus?.postMessage('updated');
-          set('Latest observation loaded. Draft edits are preserved.');
-          tell(progress);
-          refreshView();
-          return;
-        }
-        set(r.phase + (r.requests ? ' · ' + r.requests + ' reads' : ''));
-        await new Promise((done) => setTimeout(done, 3000));
-      }
-      throw Error('Refresh wait expired. Reopen Studio to check its status.');
+      if (!resume) await requestRefresh(session);
+      const status = await waitForObservation(set);
+      if (status.phase === 'Failed')
+        throw Error(status.message || 'GitHub refresh failed.');
+      await accept();
+      bus?.postMessage('updated');
+      set('Latest observation loaded. Draft edits are preserved.');
+      tell(progress);
+      refreshView();
     } catch (error) {
       set(
         (error.name === 'Error' ? error.message : 'GitHub refresh interrupted.') +

@@ -20,11 +20,6 @@ export async function verifyRefresh(editor, { editorOrigin, previewOrigin }) {
     frame(page).locator('.hero-description').filter({ hasText: text }).waitFor();
   const errors = [];
   context.on('weberror', (event) => errors.push(event.error().message));
-  await editor.evaluate(() => {
-    globalThis.addEventListener('message', (event) => {
-      if (event.data?.kind === 'request') globalThis.preview = event.source;
-    });
-  });
   await action(editor, 'nav:profile');
   await edit('First change');
   const [linked] = await Promise.all([
@@ -33,7 +28,15 @@ export async function verifyRefresh(editor, { editorOrigin, previewOrigin }) {
   ]);
   await draft(linked, 'First change');
   await linked.evaluate(() => {
-    globalThis.addEventListener('message', ({ data }) => {
+    // Keep only the actual popup returned to Playwright as a replay target.
+    globalThis.opener.preview = globalThis;
+    globalThis.addEventListener('message', (event) => {
+      if (
+        event.origin !== globalThis.location.origin ||
+        event.source !== globalThis.opener
+      )
+        return;
+      const { data } = event;
       if (data?.kind === 'draft') globalThis.early ??= data;
     });
   });
@@ -43,7 +46,13 @@ export async function verifyRefresh(editor, { editorOrigin, previewOrigin }) {
   assert.ok(early.sequence > 0);
   async function replay() {
     await linked.evaluate(({ channel, sequence }) => {
-      globalThis.addEventListener('message', ({ data }) => {
+      globalThis.addEventListener('message', (event) => {
+        if (
+          event.origin !== globalThis.location.origin ||
+          event.source !== globalThis.opener
+        )
+          return;
+        const { data } = event;
         if (data?.channel === channel && data.sequence === sequence)
           globalThis.replayed = true;
       });

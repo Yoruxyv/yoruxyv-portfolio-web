@@ -143,39 +143,35 @@ export function renderer(
           'Could not confirm the current observation. Restart preview to retry.';
     }
   }
+  function frameReady(m) {
+    const routeMatch = routePattern.exec(m.path);
+    if (!routeMatch || (routeMatch[1] ?? 'en') !== m.lang || typeof m.page !== 'string')
+      return;
+    route = m.path;
+    clearTimeout(timeout);
+    if (m.version !== data.built || latest.version !== data.built) {
+      void reconcileFrame(m.version);
+      return;
+    }
+    mismatch = undefined;
+    page = m.page;
+    known.clear();
+    if (pendingReset) {
+      pendingReset = false;
+      send({ kind: 'reset' });
+      return;
+    }
+    const jump = jumpOnReady;
+    jumpOnReady = false;
+    if (latest.lang !== m.lang) {
+      latest = { ...latest, lang: m.lang };
+      onRoute(m.lang);
+    } else deliver(jump);
+  }
   function receive(event) {
     if (event.origin !== origin || event.source !== frame?.contentWindow) return;
     const m = event.data;
-    if (m?.kind === 'ready') {
-      const routeMatch = routePattern.exec(m.path);
-      if (
-        !routeMatch ||
-        (routeMatch[1] ?? 'en') !== m.lang ||
-        typeof m.page !== 'string'
-      )
-        return;
-      route = m.path;
-      clearTimeout(timeout);
-      if (m.version !== data.built || latest.version !== data.built) {
-        void reconcileFrame(m.version);
-        return;
-      }
-      mismatch = undefined;
-      page = m.page;
-      known.clear();
-      if (pendingReset) {
-        pendingReset = false;
-        send({ kind: 'reset' });
-        return;
-      }
-      const jump = jumpOnReady;
-      jumpOnReady = false;
-      if (latest.lang !== m.lang) {
-        latest = { ...latest, lang: m.lang };
-        onRoute(m.lang);
-      } else deliver(jump);
-      return;
-    }
+    if (m?.kind === 'ready') return frameReady(m);
     if (!page || m?.page !== page) return;
     if (m.kind === 'select' && latest.pick && !latest.before)
       onPick(m.group, m.id, m.key);

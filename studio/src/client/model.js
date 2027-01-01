@@ -51,6 +51,140 @@ export const move = (list, i, j) => {
   if (i >= 0 && j >= 0 && i < list.length && j < list.length)
     list.splice(j, 0, ...list.splice(i, 1));
 };
+function checkCopy({ group, id, key, shot }, title, values, original, add) {
+  for (const lang of keys) {
+    const field = { group, id, key, lang, shot };
+    const text = values[lang];
+    const prefix = title + ' / ' + lang.toUpperCase();
+    if (!text?.trim()) {
+      add(field, prefix + ' is empty');
+      continue;
+    }
+    if (/[<>{}]/.test(text)) {
+      add(field, prefix + ' requires plain text');
+      continue;
+    }
+    if (
+      original &&
+      lang !== 'en' &&
+      values.en !== original.en &&
+      text === original[lang]
+    )
+      add(field, prefix + ' needs review after the English edit', 'review');
+  }
+}
+
+function checkProfile(profile, base, add) {
+  for (const [key, values] of Object.entries(profile))
+    checkCopy(
+      { group: 'profile', id: 'profile', key },
+      'Profile · ' + profileFields[key],
+      values,
+      base[key],
+      add,
+    );
+}
+
+function checkCover(p, base, index, assets, add) {
+  const shot = p.shots[index];
+  const target = { group: 'projects', id: p.id, key: 'caption', shot: index };
+  const original = base?.shots.find((x) => x.asset === shot.asset);
+  const title = p.name + ' · image ' + (index + 1);
+  checkCopy(target, title + ' · ' + fields.caption, shot.alt, original?.alt, add);
+  const asset = assets.get(shot.asset);
+  if (asset?.format === 'JPEG' || asset?.lossy)
+    add(
+      target,
+      p.name + ' · convert JPEG or use the lossless source before publication.',
+    );
+  if (!asset?.original)
+    add(target, title + ' needs rights and provenance review.', 'review');
+}
+
+function checkProjectCard(p, base, assets, add) {
+  const target = { group: 'projects', id: p.id };
+  if (!base) add(target, p.name + ' needs a verified repository and complete records.');
+  if (!p.name.trim()) add({ ...target, key: 'name' }, 'Project name is empty');
+  for (const [key, values] of Object.entries(p.copy))
+    checkCopy(
+      { ...target, key },
+      p.name + ' · ' + fields[key],
+      values,
+      base?.copy[key],
+      add,
+    );
+  if (!p.shots.length)
+    add({ ...target, key: 'caption' }, p.name + ' needs a cover image.');
+  for (const index of p.shots.keys()) checkCover(p, base, index, assets, add);
+}
+
+function checkProjectIntro(d, add) {
+  for (const lang of keys)
+    if (!d.projectIntro[lang]?.trim() || /[<>{}]/.test(d.projectIntro[lang]))
+      add(
+        { group: 'order', key: 'projectIntro', lang },
+        'Enter plain introduction text in ' + langs[lang] + '.',
+      );
+}
+
+function checkCollection(d, data, add) {
+  if (d.highlights.length !== data.baseIds.length)
+    add(
+      { group: 'contrib' },
+      'Choose ' + data.baseIds.length + ' highlights for this collection.',
+    );
+  for (const l of keys)
+    if (!d.subtitle[l].trim())
+      add(
+        { group: 'contrib', key: 'subtitle', lang: l },
+        'Complete the collection subtitle in ' + langs[l],
+      );
+  if (stale(data))
+    add(
+      { group: 'contrib' },
+      'Refresh GitHub before relying on this observation.',
+      'review',
+    );
+}
+
+function checkStoryField(target, label, values, original, add) {
+  for (const lang of keys) {
+    const field = { ...target, lang };
+    const name = storyFields[target.key];
+    if (!values[lang]?.trim()) add(field, label + name + ' missing in ' + langs[lang]);
+    else if (
+      lang !== 'en' &&
+      values.en !== original?.en &&
+      values[lang] === original?.[lang]
+    )
+      add(field, label + 'Review ' + langs[lang] + ' ' + name.toLowerCase(), 'review');
+  }
+}
+
+function checkProof(target, label, sources, add) {
+  for (const [key, value] of Object.entries(sources)) {
+    if (key === 'testSource' && !value) continue;
+    if (!pinned(value))
+      add(
+        { ...target, key },
+        label + proofKeys[key] + ' needs a file link pinned to a commit.',
+      );
+  }
+}
+
+function checkStory(uid, story, original, pull, add) {
+  const target = { group: 'contrib', id: uid };
+  if (!pull || pull.unavailable)
+    add(target, 'Source unavailable. Review eligibility or choose a replacement.');
+  if (!story || !pull) return add(target, 'Missing story record.');
+  const label = '#' + pull.number + ' · ';
+  for (const key of Object.keys(storyFields)) {
+    if (story.locked && ['before', 'after'].includes(key)) continue;
+    checkStoryField({ ...target, key }, label, story[key], original?.[key], add);
+  }
+  checkProof(target, label, story.sources, add);
+}
+
 export function createModel(data) {
   const localized = (ref) => {
     const [file, ...key] = ref.substring(6).split('.');
@@ -205,59 +339,9 @@ export function createModel(data) {
     const list = [];
     const add = (target, message, level = 'block') =>
       list.push({ target, message, level });
-    function check(group, id, record, base, labels, title, shot) {
-      for (const [key, values] of Object.entries(record)) {
-        for (const lang of keys) {
-          const target = { group, id, key, lang, shot };
-          const text = values[lang];
-          const prefix = title + ' · ' + labels[key] + ' / ' + lang.toUpperCase();
-          if (!text?.trim()) add(target, prefix + ' is empty');
-          else if (/[<>{}]/.test(text)) add(target, prefix + ' requires plain text');
-          else if (
-            base &&
-            lang !== 'en' &&
-            values.en !== base[key]?.en &&
-            text === base[key]?.[lang]
-          )
-            add(target, prefix + ' needs review after the English edit', 'review');
-        }
-      }
-    }
-    check('profile', 'profile', d.profile, initial.profile, profileFields, 'Profile');
-    for (const p of d.projects) {
-      const base = project(initial, p.id);
-      const target = { group: 'projects', id: p.id };
-      if (!base)
-        add(target, p.name + ' needs a verified repository and complete records.');
-      if (!p.name.trim()) add({ ...target, key: 'name' }, 'Project name is empty');
-      check('projects', p.id, p.copy, base?.copy, fields, p.name);
-      if (!p.shots.length)
-        add({ ...target, key: 'caption' }, p.name + ' needs a cover image.');
-      p.shots.forEach((s, i) => {
-        const old = base?.shots.find((x) => x.asset === s.asset);
-        check(
-          'projects',
-          p.id,
-          { caption: s.alt },
-          old ? { caption: old.alt } : null,
-          fields,
-          p.name + ' · image ' + (i + 1),
-          i,
-        );
-        const a = assets.get(s.asset);
-        if (a?.format === 'JPEG' || a?.lossy)
-          add(
-            { ...target, key: 'caption', shot: i },
-            p.name + ' · convert JPEG or use the lossless source before publication.',
-          );
-        if (!a?.original)
-          add(
-            { ...target, key: 'caption', shot: i },
-            p.name + ' · image ' + (i + 1) + ' needs rights and provenance review.',
-            'review',
-          );
-      });
-    }
+    checkProfile(d.profile, initial.profile, add);
+    for (const p of d.projects)
+      checkProjectCard(p, project(initial, p.id), assets, add);
     if (!d.projects.some((x) => x.shown))
       add(
         { group: 'order' },
@@ -269,76 +353,13 @@ export function createModel(data) {
     if (budget(d).covers > data.limits.budget)
       add({ group: 'media' }, 'Unique visible covers exceed the lazy image budget.');
     list.push(...projectIssues(d, initial, data));
-    for (const lang of keys)
-      if (!d.projectIntro[lang]?.trim() || /[<>{}]/.test(d.projectIntro[lang]))
-        add(
-          { group: 'order', key: 'projectIntro', lang },
-          'Enter plain introduction text in ' + langs[lang] + '.',
-        );
-    if (d.highlights.length !== data.baseIds.length)
-      add(
-        { group: 'contrib' },
-        'Choose ' + data.baseIds.length + ' highlights for this collection.',
-      );
-    for (const l of keys)
-      if (!d.subtitle[l].trim())
-        add(
-          { group: 'contrib', key: 'subtitle', lang: l },
-          'Complete the collection subtitle in ' + langs[l],
-        );
-    if (stale(data))
-      add(
-        { group: 'contrib' },
-        'Refresh GitHub before relying on this observation.',
-        'review',
-      );
-    for (const uid of new Set([
-      ...d.highlights,
-      ...Object.keys(d.stories).filter((k) => !same(d.stories[k], initial.stories[k])),
-    ])) {
-      const p = pulls[uid],
-        r = d.stories[uid];
-      const dest = { group: 'contrib', id: uid };
-      if (!p || p.unavailable)
-        add(dest, 'Source unavailable. Review eligibility or choose a replacement.');
-      if (!r || !p) {
-        add(dest, 'Missing story record.');
-        continue;
-      }
-      for (const k of Object.keys(storyFields)) {
-        if (r.locked && ['before', 'after'].includes(k)) continue;
-        for (const l of keys) {
-          const t = { ...dest, key: k, lang: l };
-          if (!r[k][l]?.trim())
-            add(t, '#' + p.number + ' · ' + storyFields[k] + ' missing in ' + langs[l]);
-          else if (
-            l !== 'en' &&
-            r[k].en !== stories[uid]?.[k].en &&
-            r[k][l] === stories[uid]?.[k][l]
-          )
-            add(
-              t,
-              '#' +
-                p.number +
-                ' · Review ' +
-                langs[l] +
-                ' ' +
-                storyFields[k].toLowerCase(),
-              'review',
-            );
-        }
-      }
-      for (const [k, v] of Object.entries(r.sources))
-        if ((k !== 'testSource' || v) && !pinned(v))
-          add(
-            { ...dest, key: k },
-            '#' +
-              p.number +
-              ' · ' +
-              proofKeys[k] +
-              ' needs a file link pinned to a commit.',
-          );
-    }
+    checkProjectIntro(d, add);
+    checkCollection(d, data, add);
+    const changed = Object.keys(d.stories).filter(
+      (uid) => !same(d.stories[uid], initial.stories[uid]),
+    );
+    for (const uid of new Set([...d.highlights, ...changed]))
+      checkStory(uid, d.stories[uid], stories[uid], pulls[uid], add);
     if (!same(d.highlights, initial.highlights) && same(d.subtitle, initial.subtitle))
       add(
         { group: 'contrib', key: 'subtitle' },

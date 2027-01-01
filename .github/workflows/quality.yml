@@ -307,6 +307,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      # Checkout's temporary Git config is gone when the container reads the
+      # revision and tracked input list. Trust only this runner-mounted checkout.
+      - name: Register the mounted checkout for Studio
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Check Studio contracts and isolation
         id: source
         run: npm run studio:check

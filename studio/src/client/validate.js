@@ -20,6 +20,85 @@ export const assert = (test) => {
 function localized(x, names) {
   return exact(x, names) && names.every((k) => language(x[k]));
 }
+function validateProjectRows(p, original) {
+  assert(
+    list(p.facts, language) &&
+      p.facts.length === original.facts.length &&
+      list(p.details, language) &&
+      list(p.notes, (n) => localized(n, ['heading', 'text'])),
+  );
+  assert(
+    list(
+      p.sources,
+      (s) =>
+        exact(s, ['target', 'label', 'detail']) &&
+        text(s.target) &&
+        language(s.detail) &&
+        language(s.label),
+    ),
+  );
+  assert(list(p.tech, text) && exact(p.rowKeys, Object.keys(original.rowKeys)));
+  for (const k of Object.keys(original.rowKeys))
+    assert(
+      list(p.rowKeys[k], (n) => Number.isSafeInteger(n) && n >= 0) &&
+        p.rowKeys[k].length === p[k].length &&
+        new Set(p.rowKeys[k]).size === p[k].length,
+    );
+}
+
+function validateProjectCover(p, model, fileIds) {
+  assert(
+    list(
+      p.shots,
+      (s) =>
+        exact(s, ['asset', 'alt']) &&
+        text(s.asset) &&
+        language(s.alt) &&
+        (model.assets.get(s.asset)?.original ||
+          (/^img-[\da-f-]{12}$/.test(s.asset) && fileIds.has(s.asset))),
+    ) && p.shots.length <= 1,
+  );
+}
+
+function validateProjectRecord(p, model, fileIds) {
+  const original = model.project(model.initial, p.id);
+  assert(
+    original && exact(p, Object.keys(original)) && p.template === original.template,
+  );
+  assert(
+    [p.name, p.slug, p.editorialId, p.repoId].every(text) &&
+      typeof p.shown === 'boolean' &&
+      typeof p.recentWork === 'boolean',
+  );
+  assert(['standard', 'featured', 'portrait'].includes(p.variant));
+  assert(
+    localized(p.copy, Object.keys(original.copy)) &&
+      language(p.headline) &&
+      language(p.scope),
+  );
+  validateProjectRows(p, original);
+  validateProjectCover(p, model, fileIds);
+}
+
+function validateStory(k, story, model) {
+  const original = model.initial.stories[k];
+  assert(
+    Object.hasOwn(model.pulls, k) &&
+      exact(story, [...Object.keys(storyFields), 'sources', 'locked', 'code']),
+  );
+  assert(
+    typeof story.code === 'boolean' && story.locked === (original?.locked ?? false),
+  );
+  assert(
+    Object.keys(storyFields).every((f) => language(story[f])) &&
+      exact(story.sources, Object.keys(proofKeys)) &&
+      Object.values(story.sources).every(text),
+  );
+  if (!story.locked) return;
+  for (const field of ['sources', 'before', 'after', 'code'])
+    assert(JSON.stringify(story[field]) === JSON.stringify(original[field]));
+}
+
 export function validateDraft(draft, model, fileIds) {
   const initial = model.initial;
   assert(exact(draft, Object.keys(initial)));
@@ -34,57 +113,7 @@ export function validateDraft(draft, model, fileIds) {
       draft.projects.length === initial.projects.length &&
       new Set(draft.projects.map((p) => p.id)).size === initial.projects.length,
   );
-  for (const p of draft.projects) {
-    const original = model.project(initial, p.id);
-    assert(
-      original && exact(p, Object.keys(original)) && p.template === original.template,
-    );
-    assert(
-      [p.name, p.slug, p.editorialId, p.repoId].every(text) &&
-        typeof p.shown === 'boolean' &&
-        typeof p.recentWork === 'boolean',
-    );
-    assert(['standard', 'featured', 'portrait'].includes(p.variant));
-    assert(
-      localized(p.copy, Object.keys(original.copy)) &&
-        language(p.headline) &&
-        language(p.scope),
-    );
-    assert(
-      list(p.facts, language) &&
-        p.facts.length === original.facts.length &&
-        list(p.details, language) &&
-        list(p.notes, (n) => localized(n, ['heading', 'text'])),
-    );
-    assert(
-      list(
-        p.sources,
-        (s) =>
-          exact(s, ['target', 'label', 'detail']) &&
-          text(s.target) &&
-          language(s.detail) &&
-          language(s.label),
-      ),
-    );
-    assert(list(p.tech, text) && exact(p.rowKeys, Object.keys(original.rowKeys)));
-    for (const k of Object.keys(original.rowKeys))
-      assert(
-        list(p.rowKeys[k], (n) => Number.isSafeInteger(n) && n >= 0) &&
-          p.rowKeys[k].length === p[k].length &&
-          new Set(p.rowKeys[k]).size === p[k].length,
-      );
-    assert(
-      list(
-        p.shots,
-        (s) =>
-          exact(s, ['asset', 'alt']) &&
-          text(s.asset) &&
-          language(s.alt) &&
-          (model.assets.get(s.asset)?.original ||
-            (/^img-[\da-f-]{12}$/.test(s.asset) && fileIds.has(s.asset))),
-      ) && p.shots.length <= 1,
-    );
-  }
+  for (const p of draft.projects) validateProjectRecord(p, model, fileIds);
   assert(
     record(draft.stories) &&
       Object.keys(initial.stories).every((k) => Object.hasOwn(draft.stories, k)),
@@ -94,26 +123,8 @@ export function validateDraft(draft, model, fileIds) {
       new Set(draft.highlights).size === draft.highlights.length &&
       draft.highlights.length <= initial.highlights.length,
   );
-  for (const [k, story] of Object.entries(draft.stories)) {
-    assert(
-      Object.hasOwn(model.pulls, k) &&
-        exact(story, [...Object.keys(storyFields), 'sources', 'locked', 'code']),
-    );
-    assert(
-      typeof story.code === 'boolean' &&
-        story.locked === (initial.stories[k]?.locked ?? false),
-    );
-    assert(
-      Object.keys(storyFields).every((f) => language(story[f])) &&
-        exact(story.sources, Object.keys(proofKeys)) &&
-        Object.values(story.sources).every(text),
-    );
-    if (story.locked)
-      for (const field of ['sources', 'before', 'after', 'code'])
-        assert(
-          JSON.stringify(story[field]) === JSON.stringify(initial.stories[k][field]),
-        );
-  }
+  for (const [k, story] of Object.entries(draft.stories))
+    validateStory(k, story, model);
 }
 export function sourceIdentities(draft, model) {
   return Object.keys(draft.stories).map((uid) => {

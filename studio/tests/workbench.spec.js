@@ -136,6 +136,29 @@ test('synchronized archive, authored stories, draft recovery and responsive prev
   await expect(page.locator('#app')).not.toHaveClass(/full/);
 });
 
+test('story fields keep literal text and only link to pinned evidence after navigation', async ({
+  page,
+}) => {
+  await action(page, 'nav:contrib').click();
+  const first = page.locator('.pin .storybtn').first();
+  await first.click();
+  const title = field(page, 'title');
+  const literal = 'A "quote" & <label> in a draft';
+  await title.fill(literal);
+  const proof = field(page, 'beforeSource');
+  const link = page.locator('[data-proof="beforeSource"]');
+  const original = await proof.inputValue();
+  await expect(link).toHaveAttribute('href', original);
+  await proof.fill('https://github.com/github/spec-kit');
+  await expect(link).toBeHidden();
+  await action(page, 'back').click();
+  await first.click();
+  await expect(title).toHaveValue(literal);
+  await expect(link).not.toHaveAttribute('href');
+  await proof.fill(original);
+  await expect(link).toHaveAttribute('href', original);
+});
+
 test('profile, locale and linked standalone preview follow the draft', async ({
   page,
 }) => {

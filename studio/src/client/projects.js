@@ -351,6 +351,23 @@ function problemText(issues, tab, l) {
     ? `<p class="note">${missing.length} translation issue${missing.length === 1 ? '' : 's'} in other languages. Open Review to jump to each field.</p>`
     : '';
 }
+function updateDestinations(panel, p, data) {
+  for (const node of panel.querySelectorAll('[data-project-dest]')) {
+    const k = node.dataset.projectDest;
+    const target = k === 'repo' ? 'repository' : p.sources[+k].target;
+    const href = resolveTarget(p, target, data);
+    if ((node.querySelector('a')?.href || '') !== href)
+      node.innerHTML = destination(p, target, data, k);
+  }
+  const live = panel.querySelector('.pr-live');
+  if (!live) return;
+  live.textContent = liveHint(p, data);
+  const fallback = panel.querySelector('.pr-fallback');
+  if (fallback)
+    fallback.innerHTML = validSlug(p.slug)
+      ? ex('https://github.com/' + p.slug, 'Inspect catalog fallback')
+      : '';
+}
 function updateFeedback(edit, p, base, l, data) {
   const panel = edit.querySelector('.pr-pane');
   if (!panel) return;
@@ -388,22 +405,7 @@ function updateFeedback(edit, p, base, l, data) {
     state.textContent = errors.length ? 'Check' : problems.length ? 'Review' : '';
     state.classList.toggle('bad', errors.length > 0);
   }
-  for (const node of panel.querySelectorAll('[data-project-dest]')) {
-    const k = node.dataset.projectDest;
-    const target = k === 'repo' ? 'repository' : p.sources[+k].target;
-    const href = resolveTarget(p, target, data);
-    if ((node.querySelector('a')?.href || '') !== href)
-      node.innerHTML = destination(p, target, data, k);
-  }
-  const live = panel.querySelector('.pr-live');
-  if (live) {
-    live.textContent = liveHint(p, data);
-    const fallback = panel.querySelector('.pr-fallback');
-    if (fallback)
-      fallback.innerHTML = validSlug(p.slug)
-        ? ex('https://github.com/' + p.slug, 'Inspect catalog fallback')
-        : '';
-  }
+  updateDestinations(panel, p, data);
   for (const b of panel.querySelectorAll('[data-project-action^="listReset:"]')) {
     const group = b.dataset.projectAction.split(':')[1];
     b.disabled =

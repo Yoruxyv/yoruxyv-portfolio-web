@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, open, readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
+import { assertPrivateDirectory, cache } from '../server/workspace.js';
 
 const client = new URL('../client/', import.meta.url);
 const scripts = new Map([
@@ -14,22 +16,9 @@ const scripts = new Map([
   ['/bindings/stories.js', new URL('./bindings/stories.js', import.meta.url)],
 ]);
 
-// Only the disposable copy is eligible for preview inputs. Leave the real
-// catalog, application source, output directory and normal Astro config alone.
-async function expandCatalog(work, data) {
-  const cache = await realpath(new URL('../../.cache/', import.meta.url));
-  const path = join(work, 'src/content/projects.json');
-  const file = await lstat(path);
-  const local = relative(cache, await realpath(path)).split(sep);
-  if (
-    !file.isFile() ||
-    file.nlink !== 1 ||
-    local.length !== 4 ||
-    !local[0].startsWith('preview-') ||
-    local.slice(1).join('/') !== 'src/content/projects.json'
-  )
-    throw new Error('Expected a private portfolio copy for rendering.');
-  const catalog = JSON.parse(await readFile(path, 'utf8'));
+function expandedCatalog(data) {
+  // Use the same validated input as the editor. Never mutate the baseline.
+  const catalog = structuredClone(data.projects);
   const cards = catalog.projects.filter((p) => p.card);
   if (!cards.length) throw new Error('The catalog has no cards for the preview.');
   // Ask Astro for every existing card and its bound evidence, including
@@ -41,7 +30,42 @@ async function expandCatalog(work, data) {
     p.highlighted = true;
   }
   cards[0].card.tech = data.tech;
-  await writeFile(path, JSON.stringify(catalog));
+  return JSON.stringify(catalog);
+}
+
+async function verifyCatalog(work, path, handle) {
+  await assertPrivateDirectory(work, path);
+  const file = await handle.stat({ bigint: true });
+  const named = await lstat(path, { bigint: true });
+  if (
+    !file.isFile() ||
+    !named.isFile() ||
+    file.nlink !== 1n ||
+    named.nlink !== 1n ||
+    file.dev !== named.dev ||
+    file.ino !== named.ino
+  )
+    throw new Error('Expected a private project catalog without additional links.');
+}
+
+// Open without truncating. Even where O_NOFOLLOW is unavailable, the
+// validated handle is the only destination for both truncation and writing.
+async function expandCatalog(work, data) {
+  if (dirname(work) !== cache || !basename(work).startsWith('preview-'))
+    throw new Error('Expected a private portfolio copy for rendering.');
+  const path = join(work, 'src/content/projects.json');
+  await assertPrivateDirectory(work, dirname(path));
+  const contents = expandedCatalog(data);
+  const flags =
+    constants.O_WRONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  const handle = await open(path, flags);
+  try {
+    await verifyCatalog(work, path, handle);
+    await handle.truncate(0);
+    await handle.writeFile(contents);
+  } finally {
+    await handle.close();
+  }
 }
 
 /** Produce a static rendering using the portfolio workspace's own Astro binary. */
@@ -75,69 +99,81 @@ export function instrument(html, editorOrigin, inventory) {
   return html.replace(head, (start) => start + boot);
 }
 
-/** Publish a fresh allowlist only after the entire build and verification succeed. */
-export async function render({ work, data, run, live, editorOrigin }) {
-  await expandCatalog(work, data);
-  await buildPortfolio(work, live, run);
-  const files = new Map();
-  const root = join(work, 'dist');
+function inventoryFor(key, data) {
+  const home = /^\/(?:(id|zh)\/)?index\.html$/.exec(key);
+  if (!home) return { version: data.built };
   const cards = data.projects.projects.filter((p) => p.card);
-  function inventory(key) {
-    const home = /^\/(?:(id|zh)\/)?index\.html$/.exec(key);
-    if (!home) return { version: data.built };
-    const copy = data.texts[home[1] ?? 'en'].projects;
-    return {
-      version: data.built,
-      tech: data.tech,
-      firstTech: cards[0].card.tech,
-      visible: cards.filter((p) => p.highlighted).map((p) => p.id),
-      intro: {
-        introduction: copy.introduction,
-        fourHighlighted: copy.fourHighlighted,
-        highlightedCount: copy.highlightedCount,
-        trademark: copy.trademark,
-        flutterDisclaimer: copy.flutterDisclaimer,
-      },
-    };
+  const copy = data.texts[home[1] ?? 'en'].projects;
+  return {
+    version: data.built,
+    tech: data.tech,
+    firstTech: cards[0].card.tech,
+    visible: cards.filter((p) => p.highlighted).map((p) => p.id),
+    intro: {
+      introduction: copy.introduction,
+      fourHighlighted: copy.fourHighlighted,
+      highlightedCount: copy.highlightedCount,
+      trademark: copy.trademark,
+      flutterDisclaimer: copy.flutterDisclaimer,
+    },
+  };
+}
+
+async function* outputFiles(dir) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* outputFiles(path);
+    else if (entry.isFile()) yield path;
+    else throw new Error('Unexpected file type in the isolated build.');
   }
-  async function collect(dir) {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        await collect(path);
-        continue;
-      }
-      if (!entry.isFile())
-        throw new Error('Unexpected file type in the isolated build.');
-      const key = '/' + relative(root, path).split(sep).join('/');
-      const bytes = await readFile(path);
-      files.set(
-        key,
-        key.endsWith('.html')
-          ? Buffer.from(instrument(bytes.toString(), editorOrigin, inventory(key)))
-          : bytes,
-      );
-    }
+}
+
+async function collect(root, data, editorOrigin) {
+  const files = new Map();
+  for await (const path of outputFiles(root)) {
+    const key = '/' + relative(root, path).split(sep).join('/');
+    const bytes = await readFile(path);
+    files.set(
+      key,
+      key.endsWith('.html')
+        ? Buffer.from(
+            instrument(bytes.toString(), editorOrigin, inventoryFor(key, data)),
+          )
+        : bytes,
+    );
   }
-  await collect(root);
-  for (const prefix of ['/', '/id/', '/zh/']) {
-    const html = files.get(prefix + 'index.html')?.toString();
-    if (
-      !html?.includes('id="work-dialog"') ||
-      !html.includes('class="project-grid"') ||
-      [...html.matchAll(/class="repo-group /g)].length !==
-        data.live.repositories.length ||
-      data.projects.projects.some(
-        (p) => p.card && !html.includes('id="project-' + p.id + '"'),
-      ) ||
-      data.stories.stories.some((s) => !html.includes('data-open-story="' + s.id + '"'))
-    )
-      throw new Error('The preview does not match the selected editorial data.');
-  }
+  return files;
+}
+
+function verifyPage(html, data) {
+  if (
+    !html?.includes('id="work-dialog"') ||
+    !html.includes('class="project-grid"') ||
+    [...html.matchAll(/class="repo-group /g)].length !==
+      data.live.repositories.length ||
+    data.projects.projects.some(
+      (p) => p.card && !html.includes('id="project-' + p.id + '"'),
+    ) ||
+    data.stories.stories.some((s) => !html.includes('data-open-story="' + s.id + '"'))
+  )
+    throw new Error('The preview does not match the selected editorial data.');
+}
+
+async function addBridge(files) {
   for (const [key, source] of scripts) {
     if (files.has(key))
       throw new Error('Private preview route collides with a public file.');
     files.set(key, await readFile(source));
   }
+}
+
+/** Publish a fresh allowlist only after the entire build and verification succeed. */
+export async function render({ work, data, run, live, editorOrigin }) {
+  await expandCatalog(work, data);
+  await buildPortfolio(work, live, run);
+  const files = await collect(join(work, 'dist'), data, editorOrigin);
+  for (const prefix of ['/', '/id/', '/zh/'])
+    verifyPage(files.get(prefix + 'index.html')?.toString(), data);
+  await addBridge(files);
   return files;
 }

@@ -132,57 +132,68 @@ function normalized(url) {
   }
   return u.href.replace(/\/$/, '');
 }
-export function validateProject(p, base, data, others) {
-  const list = [];
-  const issue = (key, message, level = 'block', lang) =>
-    list.push({
-      target: { group: 'projects', id: p.id, key, lang },
-      message: (p.name || 'New project') + ' · ' + message,
-      level,
-    });
-  for (const [key, name] of localEntries(p)) {
-    const v = valueAt(p, key),
-      original = valueAt(base, originalKey(p, key));
-    for (const l of locales) {
-      const prefix = name + ' / ' + l.toUpperCase();
-      if (!v[l]?.trim()) issue(key, prefix + ' is empty', 'block', l);
-      else if (/[<>{}]/.test(v[l]))
-        issue(key, prefix + ' needs plain text', 'block', l);
-      else if (l !== 'en' && original && original.en !== v.en && v[l] === original[l])
-        issue(key, prefix + ' needs review after the English edit', 'review', l);
+function checkProjectText(p, base, key, name, issue) {
+  const values = valueAt(p, key);
+  const original = valueAt(base, originalKey(p, key));
+  for (const lang of locales) {
+    const prefix = name + ' / ' + lang.toUpperCase();
+    const value = values[lang];
+    if (!value?.trim()) {
+      issue(key, prefix + ' is empty', 'block', lang);
+      continue;
     }
+    if (/[<>{}]/.test(value)) {
+      issue(key, prefix + ' needs plain text', 'block', lang);
+      continue;
+    }
+    if (
+      lang !== 'en' &&
+      original &&
+      original.en !== values.en &&
+      value === original[lang]
+    )
+      issue(key, prefix + ' needs review after the English edit', 'review', lang);
   }
+}
+
+function checkRepositorySlug(p, data, others, issue) {
+  if (!validSlug(p.slug))
+    return issue('slug', 'Use just owner/repository, without the website address.');
+  if (others.some((x) => label(x.slug) === label(p.slug)))
+    return issue('slug', 'This repository is already in the catalog.');
+  const observed = liveSlug(p, data);
+  if (!observed || label(observed) === label(p.slug)) return;
+  if (label(observed.split('/')[0]) !== label(p.slug.split('/')[0]))
+    return issue(
+      'slug',
+      'The synchronized owner differs from this owner. Verify the ID and destination.',
+    );
+  issue(
+    'slug',
+    'The synchronized repository name takes precedence. Review both destinations.',
+    'review',
+  );
+}
+
+function checkEditorialId(p, base, others, issue) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p.editorialId))
-    issue('editorialId', 'Use lowercase letters, digits and single hyphens.');
-  else if (others.some((x) => x.editorialId === p.editorialId))
-    issue('editorialId', 'This project identifier is already used.');
-  else if (base && base.editorialId !== p.editorialId)
+    return issue('editorialId', 'Use lowercase letters, digits and single hyphens.');
+  if (others.some((x) => x.editorialId === p.editorialId))
+    return issue('editorialId', 'This project identifier is already used.');
+  if (base && base.editorialId !== p.editorialId)
     issue(
       'editorialId',
       'Rename requires link, translation and test migration. Preview keeps the existing anchors.',
       'review',
     );
+}
+
+function checkRepositoryIdentity(p, base, data, others, issue) {
   if (!validId(p.repoId))
     issue('repoId', 'Provide a positive numeric GitHub repository ID.');
   else if (others.some((x) => x.repoId === p.repoId))
     issue('repoId', 'This repository ID is already in the catalog.');
-  if (!validSlug(p.slug))
-    issue('slug', 'Use just owner/repository, without the website address.');
-  else if (others.some((x) => label(x.slug) === label(p.slug)))
-    issue('slug', 'This repository is already in the catalog.');
-  else if (liveSlug(p, data) && label(liveSlug(p, data)) !== label(p.slug)) {
-    if (label(liveSlug(p, data).split('/')[0]) !== label(p.slug.split('/')[0]))
-      issue(
-        'slug',
-        'The synchronized owner differs from this owner. Verify the ID and destination.',
-      );
-    else
-      issue(
-        'slug',
-        'The synchronized repository name takes precedence. Review both destinations.',
-        'review',
-      );
-  }
+  checkRepositorySlug(p, data, others, issue);
   if (benchmark(p, data) && !authorized(p, data))
     issue(
       'repoId',
@@ -200,6 +211,43 @@ export function validateProject(p, base, data, others) {
       'Recheck GitHub observations before changing Recent Work eligibility.',
       'review',
     );
+}
+
+function targetError(target, data) {
+  if (target === 'repository') return 'Fix the repository identity.';
+  if (Object.hasOwn(data.benchmark?.sourceUrls || {}, target))
+    return 'Benchmark reference unavailable.';
+  return 'Use a valid HTTPS address without credentials.';
+}
+
+function checkSourceLinks(p, data, issue) {
+  const urls = new Set();
+  for (const [i, source] of p.sources.entries()) {
+    const key = 'sources.' + i + '.target';
+    const tag = 'Source ' + (i + 1) + ' · ';
+    const url = resolveTarget(p, source.target, data);
+    if (!url) {
+      issue(key, tag + targetError(source.target, data));
+      continue;
+    }
+    const destination = normalized(url);
+    if (urls.has(destination)) issue(key, tag + 'This destination is already listed.');
+    urls.add(destination);
+  }
+}
+
+export function validateProject(p, base, data, others) {
+  const list = [];
+  const issue = (key, message, level = 'block', lang) =>
+    list.push({
+      target: { group: 'projects', id: p.id, key, lang },
+      message: (p.name || 'New project') + ' · ' + message,
+      level,
+    });
+  for (const [key, name] of localEntries(p))
+    checkProjectText(p, base, key, name, issue);
+  checkEditorialId(p, base, others, issue);
+  checkRepositoryIdentity(p, base, data, others, issue);
   if (!p.tech.length) issue('tech', 'Add a technology.');
   if (p.tech.some((t) => !t.trim() || /[<>{}]/.test(t)))
     issue('tech', 'Use plain text for technologies.');
@@ -208,25 +256,7 @@ export function validateProject(p, base, data, others) {
   if (!p.sources.length) issue('sources', 'Keep at least one source.');
   if (!p.notes.length) issue('notes', 'Keep at least one technical note.');
   if (!p.details.length) issue('details', 'Keep at least one project note.');
-  const urls = new Set();
-  for (const [i, s] of p.sources.entries()) {
-    const key = 'sources.' + i + '.target',
-      tag = 'Source ' + (i + 1) + ' · ';
-    const url = resolveTarget(p, s.target, data),
-      k = normalized(url);
-    if (!url)
-      issue(
-        key,
-        tag +
-          (s.target === 'repository'
-            ? 'Fix the repository identity.'
-            : Object.hasOwn(data.benchmark?.sourceUrls || {}, s.target)
-              ? 'Benchmark reference unavailable.'
-              : 'Use a valid HTTPS address without credentials.'),
-      );
-    else if (urls.has(k)) issue(key, tag + 'This destination is already listed.');
-    if (url) urls.add(k);
-  }
+  checkSourceLinks(p, data, issue);
   return list;
 }
 export const peers = (p, projects, data) => [

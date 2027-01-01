@@ -95,7 +95,7 @@ export function contributionViews({
  ${r.locked ? '' : btn('code', r.code ? 'Code excerpts' : 'Text excerpts', '', 'secondary', 'aria-pressed="' + r.code + '"')}
  <h2>Supporting evidence</h2>
  <p class="muted">Use GitHub file links pinned to a full commit. Check the file and line range. Changing a link requires editorial verification.</p>
- ${join(Object.keys(proofKeys), (k) => (r.locked ? `<p>${pinned(r.sources[k]) ? `<a class="link" target="_blank" rel="noreferrer" href="${e(r.sources[k])}">${proofKeys[k]} ↗</a>` : ''}</p>` : field(k) + `<a class="link proofLink" data-proof="${k}" target="_blank" rel="noreferrer" ${pinned(r.sources[k]) ? 'href="' + e(r.sources[k]) + '"' : 'hidden'}>Inspect file ↗</a>`))}
+ ${join(Object.keys(proofKeys), (k) => (r.locked ? `<p><a class="link" data-proof="${k}" target="_blank" rel="noreferrer" hidden>${proofKeys[k]} ↗</a></p>` : field(k) + `<a class="link proofLink" data-proof="${k}" target="_blank" rel="noreferrer" hidden>Inspect file ↗</a>`))}
  <details><summary>Story diagnostics</summary><p>PR identity and date come from the observation. The GitHub PR and Files changed links are derived. Review checks proposed records against portfolio contracts. Confirm the upstream evidence separately.</p></details>`
     );
   }
@@ -111,12 +111,12 @@ export function contributionViews({
  })}</div>
  <details><summary>Subtitle & story library (${library.length})</summary>${field('subtitle')}${join(library, (id) => `<div class="row between">${btn('story:' + id, e(m.pulls[id].slug) + ' #' + m.pulls[id].number, '', 'link')}${star(id, false, 'PR ' + m.pulls[id].number)}</div>`)}</details>
  <div class="lookup">${progressMarkup()}
- <div class="search-field">${icon('search')}<input data-filter="q" type="search" placeholder="Repository, title or #PR" aria-label="Find merged pull requests" value="${e(filters.q)}"></div>
+ <div class="search-field">${icon('search')}<input data-filter="q" type="search" placeholder="Repository, title or #PR" aria-label="Find merged pull requests"></div>
  <details ${Object.entries(filters).some(([k, v]) => k !== 'q' && v) ? 'open' : ''}><summary>Filters</summary><div class="filtergrid">
  ${filterBy('slug', 'Repository', [...new Set(m.all.map((x) => x.slug))].sort())}${filterBy('tag', 'Category', ['code', 'documentation', 'localization'])}
  ${filterBy('sort', 'Sort by', ['Oldest merged', 'Repository', 'Most stars'])}
  ${filterBy('language', 'Language in title', ['Indonesian', 'Other or unknown'])}
- <label>Merged since<input type="date" data-filter="date" value="${filters.date}"></label></div><p class="hint">Language matches title text. The snapshot contains no programming-language field.</p>${btn('clear', 'Clear filters', '', 'link')}</details>
+ <label>Merged since<input type="date" data-filter="date"></label></div><p class="hint">Language matches title text. The snapshot contains no programming-language field.</p>${btn('clear', 'Clear filters', '', 'link')}</details>
  <div id="results">${listResults()}</div></div>`
     );
   }

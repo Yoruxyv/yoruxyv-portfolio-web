@@ -100,6 +100,9 @@ it('keeps Studio tests in a read-only job isolated from the release and public b
   expect(setup?.uses).toMatch(/^actions\/setup-node@[a-f0-9]{40}$/);
   expect(checks).toEqual([
     { run: 'npm ci --ignore-scripts --no-audit --no-fund' },
+    expect.objectContaining({
+      run: 'git config --global --add safe.directory "$GITHUB_WORKSPACE"',
+    }),
     expect.objectContaining({ id: 'source', run: 'npm run studio:check' }),
     expect.objectContaining({
       id: 'browsers',

@@ -284,14 +284,29 @@ function field(k, l = lang, multi = false) {
           : section === 'contrib'
             ? { ...storyFields, ...proofKeys, subtitle: 'Collection subtitle' }
             : fields)[k] || 'Name';
-  const key = k === 'name' || proofKeys[k] ? k : l;
-  const value = fieldSource(k)?.[key] ?? '';
   const short =
     proofKeys[k] || ['name', 'kind', 'role', 'stage', 'location'].includes(k);
   const token = k + ':' + l;
   return `<div class="field ${short ? 'short' : ''}"><div class="row"><label for="${token}">${multi ? langs[l] : label}</label><span class="space"></span><span class="length"></span>${ib('reset:' + token, 'Reset ' + label + ' ' + l, 'undo', 'reset')}</div>
- <${short ? 'input' : 'textarea'} id="${token}" lang="${locale(l)}" data-field="${token}" aria-label="${label} · ${langs[l]}" aria-describedby="hint-${token}" maxlength="${proofKeys[k] ? 2048 : short ? 160 : 2600}" ${short ? `value="${e(value)}">` : `rows="3">${e(value)}</textarea>`}
+ <${short ? 'input' : 'textarea'} id="${token}" lang="${locale(l)}" data-field="${token}" aria-label="${label} · ${langs[l]}" aria-describedby="hint-${token}" maxlength="${proofKeys[k] ? 2048 : short ? 160 : 2600}" ${short ? '>' : 'rows="3"></textarea>'}
  <span id="hint-${token}" class="hint"></span></div>`;
+}
+function updateEvidenceLink(link, value) {
+  const url = pinned(value) ? new URL(value) : null;
+  link.hidden = !url || url.origin !== 'https://github.com' || !pinned(url.href);
+  if (link.hidden) link.removeAttribute('href');
+  else link.href = url.href;
+}
+function populateFields() {
+  // Set draft text as control values after rendering the pane, including on undo.
+  for (const input of edit.querySelectorAll('[data-field]')) {
+    const [key, l] = input.dataset.field.split(':');
+    input.value = fieldSource(key)?.[key === 'name' || proofKeys[key] ? key : l] ?? '';
+  }
+  for (const input of edit.querySelectorAll('input[data-filter]'))
+    input.value = filters[input.dataset.filter];
+  for (const link of edit.querySelectorAll('[data-proof]'))
+    updateEvidenceLink(link, d.stories[story].sources[link.dataset.proof]);
 }
 function translation(labels) {
   return `<div class="translations">${join(
@@ -490,6 +505,7 @@ function render(jump = false, fresh = false) {
   header();
   navigation();
   edit.innerHTML = pane();
+  populateFields();
   controls();
   feedback();
   nav.scrollTop = side;
@@ -796,6 +812,24 @@ function promote() {
   <div class="stack">${old ? btn('promote:replace', 'Replace ' + e(old.name) + ' · remove its highlight', 'spark', 'primary') : ''}${btn('promote:keep', old ? 'Keep ' + e(old.name) + ' highlighted' : 'Make flagship', 'star', old ? 'secondary' : 'primary')}${btn('close', 'Cancel', '', 'link')}</div>`,
   );
 }
+function toggleHighlight(id) {
+  if (d.highlights.includes(id))
+    return open(
+      'Remove highlight?',
+      `<p>The story will remain in your draft library. The archive entry stays intact.</p><div class="modalFoot">${btn('close', 'Cancel', '', 'secondary')}${btn('unpin:' + id, 'Remove highlight', '', 'danger')}</div>`,
+    );
+  if (d.highlights.length >= m.initial.highlights.length)
+    return open(
+      'Replace a highlight',
+      `<p>Choose a place for ${e(m.pulls[id].slug)} #${m.pulls[id].number}. The previous story will stay in your library.</p><div class="stack">${join(d.highlights, (uid, i) => btn('swap:' + id + ':' + i, i + 1 + ' · ' + e(m.pulls[uid].slug) + ' #' + m.pulls[uid].number, '', 'secondary'))}${btn('close', 'Cancel', '', 'link')}</div>`,
+    );
+  commit(() => {
+    d.stories[id] ??= m.candidate(id);
+    d.highlights.push(id);
+  });
+  return navigate('contrib', id);
+}
+
 // Commands belong to the control that emitted them. Untrusted identifiers
 // always travel as arguments, never as selectors for arbitrary functions.
 const commands = {
@@ -1020,28 +1054,10 @@ const commands = {
     return render();
   },
   star(id) {
-    if (m.pulls[id]) {
-      if (d.highlights.includes(id))
-        return open(
-          'Remove highlight?',
-          `<p>The story will remain in your draft library. The archive entry stays intact.</p><div class="modalFoot">${btn('close', 'Cancel', '', 'secondary')}${btn('unpin:' + id, 'Remove highlight', '', 'danger')}</div>`,
-        );
-      if (d.highlights.length >= m.initial.highlights.length)
-        return open(
-          'Replace a highlight',
-          `<p>Choose a place for ${e(m.pulls[id].slug)} #${m.pulls[id].number}. The previous story will stay in your library.</p><div class="stack">${join(d.highlights, (uid, i) => btn('swap:' + id + ':' + i, i + 1 + ' · ' + e(m.pulls[uid].slug) + ' #' + m.pulls[uid].number, '', 'secondary'))}${btn('close', 'Cancel', '', 'link')}</div>`,
-        );
-      commit(() => {
-        d.stories[id] ??= m.candidate(id);
-        d.highlights.push(id);
-      });
-      return navigate('contrib', id);
-    } else {
-      const p = m.project(d, id);
-      visibility(p);
-      if (!p.shown) tell('Card hidden · Recent Work stays unchanged');
-    }
-
+    if (m.pulls[id]) return toggleHighlight(id);
+    const p = m.project(d, id);
+    visibility(p);
+    if (!p.shown) tell('Card hidden · Recent Work stays unchanged');
     render(true);
   },
   move(id, a, b) {
@@ -1164,6 +1180,13 @@ function wire() {
   wireMedia();
   wireDivider();
 }
+function updateStoryStatus(k, value) {
+  if (!story || section !== 'contrib') return;
+  const link = edit.querySelector('[data-proof="' + k + '"]');
+  if (link) updateEvidenceLink(link, value);
+  const button = edit.querySelector('[data-do^="correct:"]');
+  if (button) button.textContent = stories().storyState(story)[0];
+}
 function wireFields() {
   document.addEventListener(
     'input',
@@ -1184,7 +1207,7 @@ function wireFields() {
   );
   edit.addEventListener('input', (ev) => {
     const x = ev.target;
-    if (x.dataset.filter) {
+    if (Object.hasOwn(filters, x.dataset.filter)) {
       filters[x.dataset.filter] = x.value;
       $('#results').innerHTML = stories().listResults();
       return;
@@ -1206,18 +1229,7 @@ function wireFields() {
       navigation();
       $('h1').textContent = current().name || 'Untitled';
     }
-    if (proofKeys[k]) {
-      const a = edit.querySelector('[data-proof="' + k + '"]');
-      if (a) {
-        a.hidden = !pinned(x.value);
-        if (!a.hidden) a.href = x.value;
-        else a.removeAttribute('href');
-      }
-    }
-    if (story && section === 'contrib') {
-      const button = edit.querySelector('[data-do^="correct:"]');
-      if (button) button.textContent = stories().storyState(story)[0];
-    }
+    updateStoryStatus(k, x.value);
     feedback();
     preview();
   });
@@ -1376,76 +1388,76 @@ function bindPopup() {
     waiting.hidden = false;
     waiting.textContent = 'Editor closed. Reopen the linked preview from Workbench.';
   }
-  window.addEventListener('message', async (ev) => {
-    if (ev.origin !== location.origin || !ev.source || !ev.data) return;
-    if (separate && ev.source === opener && ev.data.channel === previewChannel) {
-      if (ev.data.kind === 'disconnect') return disconnected();
-      if (ev.data.kind === 'refresh-needed') {
-        clearTimeout(handshake);
-        waiting.hidden = false;
-        waiting.textContent = 'Refresh Workbench data, then reopen this preview.';
-        return;
-      }
-      const { value, jump, sequence } = ev.data;
-      if (
-        ev.data.kind !== 'draft' ||
-        !Number.isSafeInteger(sequence) ||
-        sequence <= received
-      )
-        return;
+  async function connectDraft(value) {
+    waiting.hidden = false;
+    waiting.textContent = 'Connecting to the current observation…';
+    try {
+      await acceptSnapshot();
+    } catch {
+      if (remote === value) waiting.textContent = 'Reload to reconnect the preview.';
+      return false;
+    }
+    if (remote !== value) return false;
+    if (data.built === value.version) return true;
+    const mismatch = value.version + '/' + data.built;
+    if (mismatch === retry) waiting.textContent = 'Refresh the Workbench to reconnect.';
+    else {
+      retry = mismatch;
+      requestDraft();
+    }
+    return false;
+  }
+  async function receiveDraft({ kind, value, jump, sequence }) {
+    if (kind === 'disconnect') return disconnected();
+    if (kind === 'refresh-needed') {
       clearTimeout(handshake);
-      received = sequence;
-      remote = value;
-      if (value.version !== data.built) {
-        waiting.hidden = false;
-        waiting.textContent = 'Connecting to the current observation…';
-        try {
-          await acceptSnapshot();
-        } catch {
-          if (remote === value)
-            waiting.textContent = 'Reload to reconnect the preview.';
-          return;
-        }
-        if (remote !== value) return;
-        if (data.built !== value.version) {
-          const mismatch = value.version + '/' + data.built;
-          if (mismatch === retry)
-            waiting.textContent = 'Refresh the Workbench to reconnect.';
-          else {
-            retry = mismatch;
-            requestDraft();
-          }
-          return;
-        }
-      }
-      retry = '';
-      lang = value.lang;
-      controls();
-      preview(jump);
+      waiting.hidden = false;
+      waiting.textContent = 'Refresh Workbench data, then reopen this preview.';
       return;
     }
+    if (
+      kind !== 'draft' ||
+      !Number.isSafeInteger(sequence) ||
+      sequence <= received ||
+      typeof value?.version !== 'string'
+    )
+      return;
+    clearTimeout(handshake);
+    received = sequence;
+    remote = value;
+    if (value.version !== data.built && !(await connectDraft(value))) return;
+    if (remote !== value) return;
+    retry = '';
+    lang = value.lang;
+    controls();
+    preview(jump);
+  }
+  async function replyToPreview({ channel, version }) {
+    connected = channel;
+    try {
+      if (version !== data.built && (await acceptSnapshot())) refreshView();
+      else send(true);
+    } catch (error) {
+      if (connected !== channel || !popup || popup.closed) return;
+      popup.postMessage({ kind: 'refresh-needed', channel }, location.origin);
+      tell(
+        error.name === 'Error'
+          ? error.message
+          : 'Refresh data before reopening the preview.',
+      );
+    }
+  }
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin || !ev.source || !ev.data) return;
+    if (separate && ev.source === opener && ev.data.channel === previewChannel)
+      return receiveDraft(ev.data);
     if (
       !separate &&
       ev.source === popup &&
       ev.data.kind === 'request' &&
       typeof ev.data.channel === 'string'
-    ) {
-      connected = ev.data.channel;
-      try {
-        if (ev.data.version !== data.built && (await acceptSnapshot())) refreshView();
-        else send(true);
-      } catch (error) {
-        popup.postMessage(
-          { kind: 'refresh-needed', channel: connected },
-          location.origin,
-        );
-        tell(
-          error.name === 'Error'
-            ? error.message
-            : 'Refresh data before reopening the preview.',
-        );
-      }
-    }
+    )
+      return replyToPreview(ev.data);
   });
   if (separate) {
     // The browser initially copies the opening tab's storage into a linked window.

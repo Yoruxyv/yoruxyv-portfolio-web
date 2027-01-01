@@ -4,6 +4,65 @@ import { storyFields, profileFields, same } from '../client/model.js';
 import { uidForStory } from '../client/identity.js';
 import { folder } from './data.js';
 
+function projectRow(group, item, ref, prefix, translate) {
+  const field = (key, values) => {
+    const original = key ? ref?.[key] : ref;
+    const name = original ?? (key ? prefix + '.' + key : prefix);
+    translate(name, values);
+    return name;
+  };
+  if (group === 'details') return field('', item);
+  if (group === 'notes')
+    return {
+      heading: field('heading', item.heading),
+      text: field('text', item.text),
+    };
+  return {
+    label: field('label', item.label),
+    detail: field('detail', item.detail),
+    target: item.target,
+  };
+}
+
+function projectRows(row, group, existing, translate) {
+  return row[group].map((item, index) => {
+    const id = row.rowKeys[group][index];
+    const prefix = '@i18n:projects.' + [row.id, group, id].join('.');
+    return projectRow(group, item, existing[id], prefix, translate);
+  });
+}
+
+function projectCover(card, shot, screenshots, translate) {
+  if (!shot) {
+    card.screenshot = '';
+    return;
+  }
+  translate(card.caption, shot.alt);
+  if (screenshots.some((s) => s.name === shot.asset)) card.screenshot = shot.asset;
+}
+
+function projectCard(record, row, screenshots, translate) {
+  const next = structuredClone(record);
+  next.id = row.editorialId;
+  next.name = row.name;
+  next.highlighted = row.shown;
+  next.recentWork = row.recentWork;
+  next.repository = {
+    id: /^[1-9]\d*$/.test(row.repoId) ? Number(row.repoId) : row.repoId,
+    slug: row.slug,
+  };
+  const card = next.card;
+  card.tech = row.tech;
+  card.variant = row.variant;
+  for (const [key, values] of Object.entries(row.copy)) translate(card[key], values);
+  for (const key of ['headline', 'scope']) translate(card[key], row[key]);
+  for (const [i, values] of row.facts.entries()) translate(card.facts[i], values);
+  projectCover(card, row.shots[0], screenshots, translate);
+  for (const group of ['details', 'notes', 'sources'])
+    card[group] = projectRows(row, group, card[group], translate);
+  return next;
+}
+
 // Workbench groups hidden cards at the bottom. Keep their real catalog slots
 // and all non-card records intact when projecting the visible order.
 function projectCatalog(source, draft, translate) {
@@ -16,56 +75,50 @@ function projectCatalog(source, draft, translate) {
     const own = rows.get(record.id);
     if (!own) return record;
     const row = own.shown ? visible.shift() : own;
-    const next = structuredClone(records.get(row.id));
-    next.id = row.editorialId;
-    next.name = row.name;
-    next.highlighted = row.shown;
-    next.recentWork = row.recentWork;
-    next.repository = {
-      id: /^[1-9]\d*$/.test(row.repoId) ? Number(row.repoId) : row.repoId,
-      slug: row.slug,
-    };
-    const card = next.card;
-    card.tech = row.tech;
-    card.variant = row.variant;
-    for (const [key, values] of Object.entries(row.copy)) translate(card[key], values);
-    for (const key of ['headline', 'scope']) translate(card[key], row[key]);
-    for (const [i, values] of row.facts.entries()) translate(card.facts[i], values);
-    const shot = row.shots[0];
-    if (shot) {
-      translate(card.caption, shot.alt);
-      if (source.screenshots.some((s) => s.name === shot.asset))
-        card.screenshot = shot.asset;
-    } else card.screenshot = '';
-    for (const group of ['details', 'notes', 'sources']) {
-      const existing = card[group];
-      card[group] = row[group].map((item, index) => {
-        const id = row.rowKeys[group][index];
-        const ref = existing[id];
-        const field = (key, values) => {
-          const original = key ? ref?.[key] : ref;
-          const name =
-            original ??
-            '@i18n:projects.' +
-              [row.id, group, id, key].filter((k) => k !== '').join('.');
-          translate(name, values);
-          return name;
-        };
-        if (group === 'details') return field('', item);
-        if (group === 'notes')
-          return {
-            heading: field('heading', item.heading),
-            text: field('text', item.text),
-          };
-        return {
-          label: field('label', item.label),
-          detail: field('detail', item.detail),
-          target: item.target,
-        };
-      });
-    }
-    return next;
+    return projectCard(records.get(row.id), row, source.screenshots, translate);
   });
+}
+
+function checkUnselectedStories(draft, model, issues) {
+  for (const [uid, story] of Object.entries(draft.stories)) {
+    if (!draft.highlights.includes(uid) && !same(model.initial.stories[uid], story))
+      issues.push(
+        'Unselected story #' +
+          model.pulls[uid].number +
+          ' stays in this draft only. The source collection contains selected stories.',
+      );
+  }
+}
+
+function newStory(pull) {
+  return {
+    id:
+      'pull-' + pull.slug.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + pull.number,
+    repository: pull.slug,
+    number: pull.number,
+    date: pull.day,
+  };
+}
+
+function projectEvidence(record, sources) {
+  for (const [key, value] of Object.entries(sources)) {
+    const absentTest = key === 'testSource' && !value;
+    if (absentTest && !Object.hasOwn(record, key)) continue;
+    record[key] = absentTest ? null : value;
+  }
+}
+
+function projectStoryText(record, story, initial, translate, issues) {
+  for (const key of Object.keys(storyFields)) {
+    if (record[key] === undefined || record[key].startsWith('@i18n:')) {
+      record[key] ??= '@i18n:contributions.stories.' + record.id + '.' + key;
+      translate(record[key], story[key]);
+      continue;
+    }
+    // The bilingual localization example uses literal source excerpts.
+    if (!same(initial[key], story[key]))
+      issues.push('Literal evidence must be reviewed at its source.');
+  }
 }
 
 function projectStories(source, draft, model, translate, issues) {
@@ -77,40 +130,13 @@ function projectStories(source, draft, model, translate, issues) {
       structuredClone(s),
     ]),
   );
-  for (const [uid, story] of Object.entries(draft.stories)) {
-    if (!draft.highlights.includes(uid) && !same(model.initial.stories[uid], story))
-      issues.push(
-        'Unselected story #' +
-          model.pulls[uid].number +
-          ' stays in this draft only. The source collection contains selected stories.',
-      );
-  }
+  checkUnselectedStories(draft, model, issues);
   catalog.stories = draft.highlights.map((uid) => {
-    const pull = model.pulls[uid];
-    const draftStory = draft.stories[uid];
-    const generated =
-      'pull-' + pull.slug.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + pull.number;
-    const record = original.get(uid) ?? {
-      id: generated,
-      repository: pull.slug,
-      number: pull.number,
-      date: pull.day,
-    };
-    record.code = draftStory.code;
-    for (const [key, value] of Object.entries(draftStory.sources)) {
-      if (key === 'testSource' && !value && !Object.hasOwn(record, key)) continue;
-      record[key] = key === 'testSource' && !value ? null : value;
-    }
-    for (const key of Object.keys(storyFields)) {
-      // The bilingual localization example uses literal source excerpts.
-      if (record[key] !== undefined && !record[key].startsWith('@i18n:')) {
-        if (!same(model.initial.stories[uid][key], draftStory[key]))
-          issues.push('Literal evidence must be reviewed at its source.');
-        continue;
-      }
-      record[key] ??= '@i18n:contributions.stories.' + record.id + '.' + key;
-      translate(record[key], draftStory[key]);
-    }
+    const story = draft.stories[uid];
+    const record = original.get(uid) ?? newStory(model.pulls[uid]);
+    record.code = story.code;
+    projectEvidence(record, story.sources);
+    projectStoryText(record, story, model.initial.stories[uid], translate, issues);
     return record;
   });
 }
