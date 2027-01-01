@@ -173,6 +173,7 @@ for (const [density, elapsed] of [
   [1, 40],
   [2.75, 159],
   [2.75, 160],
+  [2.75, 161],
 ] as const) {
   test.describe(`Visitor at ${elapsed} ms on ${density} dppx touch`, () => {
     test.use({ deviceScaleFactor: density });
@@ -209,6 +210,17 @@ for (const [density, elapsed] of [
       const coarse = await touchOnly(page);
       if (browserName === 'chromium') expect(coarse).toBe(true);
       const paced = coarse && density >= 2 && elapsed < 160;
+      const room = scene.locator('.visitor-room');
+      await expect(room.locator('#mv-frame > g[clip-path]')).toHaveCSS('opacity', '1');
+      await expect(room).toHaveCSS(
+        'animation-name',
+        paced ? 'visitor-enter, visitor-layer' : 'none',
+      );
+      if (paced) {
+        await expect(room).toHaveCSS('animation-delay', '0.154s, 0.872s');
+        await expect(room).toHaveCSS('will-change', 'auto');
+        await expect(scene.locator('#mv-spot')).toHaveCSS('animation-delay', '1.196s');
+      }
       await expect(dialog.locator('.gold-flight i')).toHaveCount(20);
       await expect(scene.locator('#mv-gaze')).toHaveCSS(
         'animation-name',
@@ -222,12 +234,22 @@ for (const [density, elapsed] of [
       await expect(dialog.locator('.gold-flight')).toHaveCount(0);
       await expect(scene).not.toHaveAttribute('inert');
       await expect(scene.locator('#mv-gaze')).toHaveCSS('animation-name', 'none');
-      await expect(scene.locator('.visitor-room')).toHaveCSS('will-change', 'auto');
+      await expect(room).toHaveCSS('will-change', 'auto');
       await expect(scene.locator('.visitor-lights')).toBeVisible();
       await expect(dialog.locator('[data-dismiss]')).toBeFocused();
       await page.clock.resume();
       await page.keyboard.press('Escape');
       await expect(trigger).toBeFocused();
+      await expect(scene).toHaveCount(0);
+      if (elapsed === 159) {
+        await clickVillageWindow(trigger, 'touch');
+        await expect(room).toBeVisible();
+        await expect(room).toHaveCSS('will-change', 'auto');
+        await expect(dialog).toHaveAttribute('data-window-flight', '');
+        await expect(dialog.locator('.gold-flight,[data-paced]')).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(trigger).toBeFocused();
+      }
     });
   });
 }

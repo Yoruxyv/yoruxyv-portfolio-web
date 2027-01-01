@@ -69,6 +69,7 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
               rate: star?.playbackRate,
               backdrop: getComputedStyle(el, '::backdrop').animationDuration,
               opacity: getComputedStyle(el).opacity,
+              mounted: el.classList.contains(el.id),
               pending: el.classList.contains('boarding'),
               transparent: layer?.matches('[inert][aria-hidden="true"]:popover-open'),
               lights: lights.length,
@@ -105,7 +106,10 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
           rate: 1,
           backdrop: '1.46s',
           pending: true,
-          opacity: '0.004',
+          // The desktop Visitor skips painting only the empty shell.
+          // The popover and native backdrop keep their independent clocks.
+          mounted: false,
+          opacity: name === 'visitor' ? '0' : '0.004',
           transparent: true,
           lights: 20,
           sparks: 10,
@@ -121,6 +125,10 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
         await expect(ink).toHaveCSS('opacity', '1');
         await expect(ink.locator('path:not([d])')).toHaveCount(0);
         await expect(progress).toHaveText(/\S/);
+        if (name === 'visitor') {
+          await expect(dialog.locator('[data-visitor]')).toHaveCount(0);
+          await expect(dialog).toHaveCSS('opacity', '0');
+        }
         const figure = ink.locator('svg').first();
         await expect(figure).toBeVisible();
         expect(
@@ -258,7 +266,7 @@ test('a late Moonkeeper paint keeps both ripples through the handoff', async ({
   await waves.dispose();
 });
 
-async function expectVisitorDetails(scene: Locator, paced: boolean) {
+async function expectVisitorDetails(scene: Locator, unit: number) {
   const details = await scene.evaluate((root) => {
     const style = (selector: string, pseudo?: string) => {
       const node = root.querySelector(selector);
@@ -268,7 +276,7 @@ async function expectVisitorDetails(scene: Locator, paced: boolean) {
     const delay = (selector: string, pseudo?: string) => {
       const item = style(selector, pseudo);
       return item.animationName === 'visitor-enter'
-        ? Math.round(parseFloat(item.animationDelay) * 1000)
+        ? parseFloat(item.animationDelay) * 1000
         : 0;
     };
     return {
@@ -284,162 +292,289 @@ async function expectVisitorDetails(scene: Locator, paced: boolean) {
     };
   });
   expect(details).toEqual({
-    title: paced ? 117 : 0,
-    ornament: paced ? 136 : 0,
+    title: expect.closeTo(117 * unit, 1),
+    ornament: expect.closeTo(136 * unit, 1),
     firstBook: 0,
-    nextBook: paced ? 340 : 0,
-    tail: paced ? 1045 : 0,
-    light: paced ? 1114 : 0,
-    eyes: paced ? ['visitor-enter', 'visitor-enter'] : ['', ''],
+    nextBook: expect.closeTo(340 * unit, 1),
+    tail: expect.closeTo(1045 * unit, 1),
+    light: expect.closeTo(1114 * unit, 1),
+    eyes: unit ? ['visitor-enter', 'visitor-enter'] : ['', ''],
   });
 }
 
-for (const [name, elapsed, touch, paced] of [
-  ['early desktop', 40, false, true],
-  ['desktop skip', 40, false, true],
-  ['just before cutoff', 159, false, true],
-  ['at cutoff', 160, false, false],
-  ['late desktop', 340, false, false],
-  ['small desktop', 40, false, false],
-  ['touch', 40, true, false],
+// A high-density desktop retains the two-stage room and the exclusive 160 ms
+// cutoff. Only the low-density desktop can shorten the concealed paints.
+// Each case fixes the last eye delay in ms independently of the CSS time unit.
+type FlightAge = number | 'missing' | '40' | null;
+
+async function startVisitor(
+  button: Locator,
+  age: FlightAge,
+  touch: boolean,
+  hidden: boolean,
+) {
+  const page = button.page();
+  const dialog = page.locator('#visitor-dialog');
+  const gate = Promise.withResolvers<undefined>();
+  await page.route('**/visitor.*.txt', async (route) => {
+    await gate.promise;
+    await route.continue();
+  });
+  await page.goto('./');
+  // Keep the shadow and room at the first paint until the test advances them.
+  await page.addStyleTag({
+    content: `#visitor-dialog.boarding:not(.landing),
+      #visitor-dialog.boarding:not(.landing) .visitor-room {
+        animation-play-state: paused !important;
+      }`,
+  });
+  try {
+    await clickVillageWindow(button, touch ? 'touch' : 'mouse');
+    // Only the optional lookup on this light is replaced for unrepresentable
+    // ages. The original flight and the independent landing timer stay intact.
+    await dialog.locator('.wisp').evaluate((wisp, time) => {
+      const flight = wisp.getAnimations()[0];
+      if (!flight) throw Error('Missing flight');
+      flight.pause();
+      if (typeof time === 'number' && Number.isFinite(time)) {
+        flight.currentTime = time;
+        if (Math.abs(flight.currentTime - time) > 0.05)
+          throw Error('Flight clock moved');
+      } else {
+        Object.defineProperty(wisp, 'getAnimations', {
+          configurable: true,
+          value: time === 'missing' ? undefined : () => [{ currentTime: time }],
+        });
+      }
+    }, age);
+    if (age === 1450) await page.clock.runFor(1450);
+    await expect(dialog).not.toHaveClass(/\blanding\b/);
+    await expect(dialog.locator('[data-visitor]')).toHaveCount(0);
+    await expect(dialog).toHaveCSS('opacity', hidden ? '0' : '0.004');
+  } finally {
+    gate.resolve(undefined);
+  }
+}
+
+async function expectVisitorSchedule(
+  scene: Locator,
+  age: FlightAge,
+  lastDelay: number,
+  surface: boolean,
+) {
+  const dialog = scene.page().locator('#visitor-dialog');
+  const room = scene.locator('.visitor-room');
+  const unit = lastDelay / 1196;
+  await expect(dialog).toHaveAttribute('data-paused', '');
+  await expect(dialog).toHaveCSS('opacity', '0.004');
+  await expectVisitorDetails(scene, unit);
+  const stages = await scene.evaluate((root) =>
+    [
+      '.visitor-room',
+      '#mv-frame',
+      '#mv-frame > g > g:not([class])',
+      '.visitor-lantern',
+      '.visitor-lights',
+      '#mv-frame > g > rect:first-child',
+      '#mv-frame > g > rect[fill="url(#mv-dust)"]',
+      '.visitor-glass',
+      '.visitor-field',
+      '#mv-kitten',
+      '#mv-head',
+      '#mv-muzzle',
+      '#mv-gaze',
+    ].map((selector) => {
+      const node = root.querySelector(selector);
+      if (!node) throw Error('Missing ' + selector);
+      const style = getComputedStyle(node);
+      const index = style.animationName.split(', ').indexOf('visitor-enter');
+      return index < 0
+        ? 0
+        : parseFloat(style.animationDelay.split(', ')[index] ?? '') * 1000;
+    }),
+  );
+  if (lastDelay) {
+    expect(stages).toEqual(
+      [154, 210, 294, 582, 624, 355, 537, 669, 833, 918, 1012, 1083, 1129].map((ms) =>
+        expect.closeTo(ms * unit, 1),
+      ),
+    );
+    await expect(dialog).toHaveCSS('animation-name', 'visitor-shadow');
+    await expect(dialog).toHaveCSS('animation-delay', '0.175s');
+    // Both <use> instances inherit their gate from the gaze. Check the
+    // definition itself, including its final millisecond of visibility hold.
+    const [delay, duration] = await scene.locator('#mv-spot').evaluate((spot) => {
+      const style = getComputedStyle(spot);
+      return [
+        parseFloat(style.animationDelay) * 1000,
+        parseFloat(style.animationDuration) * 1000,
+      ] as const;
+    });
+    expect(delay).toBeCloseTo(lastDelay, 1);
+    expect(duration).toBeCloseTo(1, 2);
+    expect(Number(age) + delay + duration).toBeLessThan(1360);
+    await expect(room).toHaveCSS('transform', 'none');
+    await expect(room).toBeHidden();
+    if (surface) {
+      await expect(room).toHaveCSS('animation-name', 'visitor-enter');
+      await expect(room).toHaveCSS('will-change', 'transform');
+    } else {
+      expect(160 + delay + duration).toBeLessThan(1360);
+      await expect(room).toHaveCSS('will-change', 'auto');
+      await expect(room).toHaveCSS('animation-name', 'visitor-enter, visitor-layer');
+      await expect(room).toHaveCSS('animation-delay', '0.154s, 0.872s');
+      await room.evaluate((el) => {
+        for (const animation of el.getAnimations()) animation.currentTime = 888;
+      });
+      await expect(room).not.toHaveCSS('transform', 'none');
+      await expect(room).toBeVisible();
+    }
+  } else {
+    expect(stages).toEqual([0, 0, 0, 277, 277, 0, 0, 277, 562, 0, 0, 0, 0]);
+    await expect(dialog).toHaveCSS('animation-name', 'none');
+    await expect(room).toHaveCSS('will-change', 'transform');
+    await expect(scene).not.toHaveAttribute('data-paced');
+  }
+}
+
+async function expectVisitorLanding(dialog: Locator, late: boolean) {
+  const page = dialog.page();
+  const scene = dialog.locator('[data-visitor]');
+  if (!late) {
+    // Put the light on time so the late-frame allowance cannot mask early landing.
+    await dialog.locator('.wisp').evaluate((wisp) => {
+      Reflect.deleteProperty(wisp, 'getAnimations');
+      const flight = wisp.getAnimations()[0];
+      if (!flight) throw Error('Missing flight');
+      flight.currentTime = 1360;
+    });
+    await page.clock.runFor(1359);
+    await expect(dialog).not.toHaveClass(/\blanding\b/);
+    await expect(dialog).toHaveAttribute('data-paused', '');
+    await expect(scene).toHaveAttribute('inert', '');
+    await page.clock.runFor(1);
+  }
+  await expect(dialog).toHaveClass(/\blanding\b/);
+  await expect(dialog).not.toHaveAttribute('data-paused');
+  await expect(dialog).toHaveCSS('animation-duration', '0.31s');
+  await expect(dialog).toHaveCSS('animation-name', 'night-open');
+  await expect(scene.locator('.visitor-room')).toHaveCSS('will-change', 'transform');
+  await expect(scene.locator('.visitor-room')).toHaveCSS('transform', 'none');
+  await expectVisitorDetails(scene, 0);
+  await page.clock.runFor(309);
+  await expect(scene).toHaveAttribute('inert', '');
+  await page.clock.runFor(1);
+}
+
+async function expectVisitorReturn(button: Locator, earned: boolean) {
+  const page = button.page();
+  const dialog = page.locator('#visitor-dialog');
+  const room = dialog.locator('.visitor-room');
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(room).toBeVisible();
+  await expect(dialog.locator('.desk-close')).toBeFocused();
+  await expect(dialog).not.toHaveAttribute('data-window-flight');
+  await expect(dialog.locator('.gold-flight,[data-paced]')).toHaveCount(0);
+  await expect(room).toHaveCSS('will-change', earned ? 'transform' : 'auto');
+  if (earned) {
+    const body = page.locator('body');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(body).toHaveClass(/\bmotion-off\b/);
+    await expect(room).toHaveCSS('will-change', 'auto');
+    await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' });
+    await expect(body).not.toHaveClass(/\bmotion-off\b/);
+    expect(
+      await page.evaluate(() => matchMedia('(forced-colors: active)').matches),
+    ).toBe(true);
+    await expect(room).toHaveCSS('will-change', 'auto');
+    await page.emulateMedia({ forcedColors: 'none' });
+    await expect(room).toHaveCSS('will-change', 'transform');
+    await page.keyboard.press('Escape');
+    await expect(room).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await clickVillageWindow(button);
+    await expect(room).toHaveCSS('will-change', 'transform');
+    await expect(dialog).toHaveAttribute('data-window-flight', '');
+    await expect(dialog.locator('.gold-flight,[data-paced]')).toHaveCount(0);
+  }
+  await page.keyboard.press('Escape');
+  await expect(button).toBeFocused();
+  await expect(room).toHaveCount(0);
+}
+
+for (const [name, elapsed, profile, lastDelay] of [
+  ['early desktop', 40, 'desktop', 1196],
+  ['desktop skip', 40, 'desktop', 1196],
+  ['desktop cancellation', 40, 'desktop', 1196],
+  ['desktop at zero', 0, 'desktop', 1196],
+  ['desktop at 110 ms', 110, 'desktop', 1196],
+  ['desktop at 111 ms', 111, 'desktop', 1196],
+  ['desktop at 112 ms', 112, 'desktop', 1195],
+  ['desktop at 159 ms', 159, 'desktop', 1148],
+  ['desktop at 160 ms', 160, 'desktop', 1147],
+  ['desktop at 161 ms', 161, 'desktop', 1146],
+  ['late desktop', 340, 'desktop', 967],
+  ['desktop at 579 ms', 579, 'desktop', 728],
+  ['desktop at 580 ms', 580, 'desktop', 0],
+  ['desktop at 581 ms', 581, 'desktop', 0],
+  ['after the landing timer', 1450, 'desktop', 0],
+  ['dense desktop at 159 ms', 159, 'dense', 1196],
+  ['dense desktop at 160 ms', 160, 'dense', 0],
+  ['dense desktop at 161 ms', 161, 'dense', 0],
+  ['small desktop', 40, 'small', 0],
+  ['touch', 40, 'touch', 0],
+  ['negative age', -1, 'desktop', 0],
+  ['nonfinite age', Number.NEGATIVE_INFINITY, 'desktop', 0],
+  ['unresolved number', Number.NaN, 'desktop', 0],
+  ['unresolved age', null, 'desktop', 0],
+  ['string age', '40', 'desktop', 0],
+  ['missing clock', 'missing', 'desktop', 0],
 ] as const) {
   test.describe('Visitor first paint on ' + name, () => {
-    test.use({ hasTouch: touch });
+    const touch = profile === 'touch';
+    const desktop = profile === 'desktop';
+    const surface = desktop && lastDelay > 0;
+    test.use({ hasTouch: touch, deviceScaleFactor: profile === 'dense' ? 2 : 1.25 });
     test('stages only with enough time and releases the complete room', async ({
       page,
     }) => {
       await returningTab(page);
       await page.clock.install({ time: new Date(0) });
       await page.clock.pauseAt(new Date(60_000));
-      if (name === 'small desktop')
-        await page.setViewportSize({ width: 800, height: 690 });
-      const gate = Promise.withResolvers<undefined>();
-      await page.route('**/visitor.*.txt', async (route) => {
-        await gate.promise;
-        await route.continue();
-      });
-      await page.goto('./');
-      if (paced) {
-        // Keep the shadow and room at the first paint until the test advances them.
-        await page.addStyleTag({
-          content: `#visitor-dialog.boarding:not(.landing),
-            #visitor-dialog.boarding:not(.landing) .visitor-room {
-              animation-play-state: paused !important;
-            }`,
-        });
-      }
+      if (profile === 'small') await page.setViewportSize({ width: 800, height: 690 });
       const dialog = page.locator('#visitor-dialog');
       const button = page.locator('[aria-controls="visitor-dialog"]');
-      try {
-        if (touch) await button.tap();
-        else await clickVillageWindow(button);
-        // The JS test clock controls landing timers, not the compositor clock.
-        await dialog.locator('.wisp').evaluate((wisp, time) => {
-          const flight = wisp.getAnimations()[0];
-          if (!flight) throw Error('Missing flight');
-          flight.pause();
-          flight.currentTime = time;
-        }, elapsed);
-      } finally {
-        gate.resolve(undefined);
-      }
+      await startVisitor(button, elapsed, touch, desktop);
       const scene = dialog.locator('[data-visitor]');
       const room = scene.locator('.visitor-room');
       await expect(scene).toHaveAttribute('inert', '');
-      await expectVisitorDetails(scene, paced);
-      const shadow = await dialog.evaluate((el) => getComputedStyle(el).boxShadow);
-      const stages = await scene.evaluate((root) =>
-        [
-          '.visitor-room',
-          '#mv-frame',
-          '#mv-frame > g > g:not([class])',
-          '.visitor-lantern',
-          '.visitor-lights',
-          '#mv-frame > g > rect:first-child',
-          '#mv-frame > g > rect[fill="url(#mv-dust)"]',
-          '.visitor-glass',
-          '.visitor-field',
-          '#mv-kitten',
-          '#mv-head',
-          '#mv-muzzle',
-          '#mv-gaze',
-        ].map((selector) => {
-          const node = root.querySelector(selector);
-          if (!node) throw Error('Missing ' + selector);
-          const style = getComputedStyle(node);
-          const index = style.animationName.split(', ').indexOf('visitor-enter');
-          return index < 0
-            ? 0
-            : Math.round(
-                parseFloat(style.animationDelay.split(', ')[index] ?? '') * 1000,
-              );
-        }),
+      await expect(room.locator('#mv-frame > g[clip-path]')).toHaveCSS(
+        'opacity',
+        desktop ? '0.99999' : '1',
       );
-      if (paced) {
-        expect(stages).toEqual([
-          154, 210, 294, 582, 624, 355, 537, 669, 833, 918, 1012, 1083, 1129,
-        ]);
-        await expect(dialog).toHaveCSS('animation-name', 'visitor-shadow');
-        await expect(dialog).toHaveCSS('animation-delay', '0.175s');
-        await expect(room).toHaveCSS('will-change', 'auto');
-        await expect(room).toHaveCSS('animation-name', 'visitor-enter, visitor-layer');
-        await expect(room).toHaveCSS('animation-delay', '0.154s, 0.872s');
-        await expect(room).toHaveCSS('transform', 'none');
-        if (name === 'early desktop') {
-          await room.evaluate((el) => {
-            for (const animation of el.getAnimations()) animation.currentTime = 888;
-          });
-          await expect(room).not.toHaveCSS('transform', 'none');
-          await expect(room).toBeVisible();
-        }
-      } else {
-        expect(stages).toEqual([0, 0, 0, 277, 277, 0, 0, 277, 562, 0, 0, 0, 0]);
-        await expect(dialog).toHaveCSS('animation-name', 'none');
-        await expect(room).toHaveCSS('will-change', 'transform');
+      const shadow = await dialog.evaluate((el) => getComputedStyle(el).boxShadow);
+      if (elapsed === 1450) await expect(scene).not.toHaveAttribute('data-paced');
+      else await expectVisitorSchedule(scene, elapsed, lastDelay, surface);
+      if (name === 'desktop cancellation') {
+        await page.keyboard.press('Escape');
+        await page.clock.resume();
+        await expect(scene).toHaveCount(0);
+        await expect(button).toBeFocused();
+        await expectVisitorReturn(button, false);
+        return;
       }
       if (name === 'desktop skip') {
-        // A keyboard skip can happen before any of these paints.
         await page.keyboard.press('ArrowRight');
         await expect(dialog.locator('.gold-flight')).toHaveCount(0);
-      } else {
-        if (name === 'just before cutoff') {
-          // The last eye detail inherits its animation name through <use>.
-          // Measure the definition's hold against the full mount window.
-          const hold = await scene.locator('#mv-spot').evaluate((spot) => {
-            const style = getComputedStyle(spot);
-            return Math.round(
-              (parseFloat(style.animationDelay) + parseFloat(style.animationDuration)) *
-                1000,
-            );
-          });
-          expect(hold).toBe(1197);
-          expect(160 + hold).toBeLessThan(1360);
-          // Put the star on time so the late-frame allowance cannot mask early landing.
-          await dialog.locator('.wisp').evaluate((wisp) => {
-            const flight = wisp.getAnimations()[0];
-            if (!flight) throw Error('Missing flight');
-            flight.currentTime = 1360;
-          });
-          await page.clock.runFor(1359);
-          await expect(dialog).not.toHaveClass(/\blanding\b/);
-          await page.clock.runFor(1);
-          await expect(dialog).toHaveClass(/\blanding\b/);
-          await expect(dialog).toHaveCSS('animation-duration', '0.31s');
-          await page.clock.runFor(70);
-        } else await page.clock.runFor(1430);
-        await expect(dialog).toHaveClass(/\blanding\b/);
-        await expect(room).toHaveCSS('will-change', 'transform');
-        await expect(room).toHaveCSS('transform', 'none');
-        await expect(dialog).toHaveCSS('animation-name', 'night-open');
-        await page.clock.runFor(400);
-      }
+      } else await expectVisitorLanding(dialog, elapsed === 1450);
       await expect(scene).not.toHaveAttribute('inert');
-      await expectVisitorDetails(scene, false);
-      await expect(room).toHaveCSS('will-change', 'auto');
+      await expectVisitorDetails(scene, 0);
+      await expect(room).toHaveCSS('will-change', surface ? 'transform' : 'auto');
       await expect(room).toHaveCSS('transform', 'none');
       await expect(room).toHaveCSS('animation-name', 'none');
       await expect(dialog).not.toHaveCSS('box-shadow', 'none');
-      if (paced) await expect(dialog).not.toHaveCSS('box-shadow', shadow);
+      if (lastDelay) await expect(dialog).not.toHaveCSS('box-shadow', shadow);
       else await expect(dialog).toHaveCSS('box-shadow', shadow);
       await expect(scene.locator('#mv-gaze')).toBeVisible();
       const glass = room.locator('.visitor-glass');
@@ -460,10 +595,22 @@ for (const [name, elapsed, touch, paced] of [
       ).toEqual(['url(#mv-arch)', 'url(#mv-glass)', -475, -642, 950, 642]);
       await expect(scene.locator('.visitor-lights')).toBeVisible();
       await expect(scene.locator('.visitor-field')).toHaveCSS('animation-name', 'none');
+      await page.keyboard.press('Tab');
+      await expect(scene.locator('.visitor-field')).toBeFocused();
+      await page.keyboard.press('Enter');
+      await page.clock.runFor(32);
+      await expect(scene.locator('[role=status]')).toContainText('The kitten leans');
       await page.clock.resume();
       await page.keyboard.press('Escape');
       await expect(scene).toHaveCount(0);
       await expect(button).toBeFocused();
+      if (
+        name === 'desktop skip' ||
+        elapsed === 579 ||
+        elapsed === 580 ||
+        elapsed === 1450
+      )
+        await expectVisitorReturn(button, elapsed === 579);
     });
   });
 }
@@ -483,8 +630,9 @@ test('a failed arrival focuses Retry and recovers without a second departure', a
   await page.goto('./');
   const dialog = page.locator('#visitor-dialog');
   const retry = dialog.locator('[data-loading] + button');
+  const button = page.locator('[aria-controls="visitor-dialog"]');
   try {
-    await clickVillageWindow(page.locator('[aria-controls="visitor-dialog"]'));
+    await clickVillageWindow(button);
     await expect(dialog.locator('.gold-flight .wisp')).toHaveCount(1);
     gate.resolve(undefined);
     await expect(retry).toBeFocused();
@@ -496,6 +644,9 @@ test('a failed arrival focuses Retry and recovers without a second departure', a
     await expect(dialog.locator('.desk-close')).toBeFocused();
     await expect(dialog).not.toHaveAttribute('data-window-flight');
     await expect(dialog.locator('.gold-flight')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog.locator('.visitor-room')).toHaveCount(0);
+    await expectVisitorReturn(button, false);
   } finally {
     gate.resolve(undefined);
   }

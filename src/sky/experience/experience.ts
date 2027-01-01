@@ -54,7 +54,7 @@ export interface Package {
  * @param resource - Verified plain-text Astro fragment or this dialog's package.
  * @param texture - Verified compressed artwork for a cold textured visit.
  * @param control - Optional scene audio factory for Train and Wind.
- * @returns A reusable package after setup, or undefined if closed or aborted
+ * @returns The reusable package and the mounted clone after setup, or undefined if closed or aborted
  * at the pre-clone check. A late bitmap is closed before that early return.
  * @throws On invalid markup, failed decode or setup, or abort during mount.
  */
@@ -110,12 +110,12 @@ export async function present(
     launch,
     signal,
     scene,
-    still: () => document.body.classList.contains('motion-off'),
+    still: () => document.body.matches('.motion-off'),
   });
   signal.throwIfAborted();
   trackVisit(dialog, signal, controls);
   cached.clear = clear;
-  return cached;
+  return [cached, scene] as const;
 }
 
 function trackVisit(
@@ -149,9 +149,8 @@ function trackVisit(
   // Keep the first full-resolution paint. No hidden rain, bells or kitten
   // loop should compete with the crossing. Resume at the start of the
   // crossfade, or as soon as a skipped journey releases the dialog.
-  const covered = () =>
-    dialog.classList.contains('boarding') && !dialog.classList.contains('landing');
-  if (!covered() || dialog.id === 'atlas-dialog') return;
+  const covered = () => dialog.matches('.boarding:not(.landing, #atlas-dialog)');
+  if (!covered()) return;
   holding = true;
   update();
   const watcher = new MutationObserver(() => {

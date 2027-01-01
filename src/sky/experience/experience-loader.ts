@@ -326,18 +326,18 @@ export function bindExperience(
           sound?.soundControl,
         );
         if (!active() || !ready) return;
-        cached = ready;
+        const [source, scene] = ready;
+        cached = source;
         refresh = false;
         clearTimeout(timer);
         progress.textContent = '';
         if (show && classList.contains('boarding')) {
-          const scene = dialog.lastElementChild;
-          if (scene instanceof HTMLElement) {
-            scene.inert = true;
-            await show();
-            if (!active()) return;
-            scene.inert = false;
-          }
+          scene.inert = true;
+          await show();
+          if (!active()) return;
+          scene.inert = false;
+          // A completed backed arrival earns reuse for this dialog, even from the keyboard.
+          if (data.windowFlight && scene.dataset.paced === '2') data.backed = '';
         }
         arrived = true;
       })

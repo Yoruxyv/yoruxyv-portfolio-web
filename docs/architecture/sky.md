@@ -101,7 +101,12 @@ The [portrait opening policy](../engineering/portrait-openings.md) keeps the nat
 
 ## Midnight Visitor first paint
 
-[Visitor](../../src/sky/visitor/visitor.ts) reads the wisp clock once at mount. A flight younger than 160 ms can use [smaller SVG paint groups](../../src/sky/visitor/visitor.css) on two layouts. A fine, hover-capable pointer requires a viewport over 800 px wide and at least 500 px tall. A coarse pointer requires the same portrait policy that omits the unsized roots. Other layouts, a missing clock and later responses keep the short schedule. Landing or skipping clears the holds. No Visitor request starts on hover.
+[Visitor](../../src/sky/visitor/visitor.ts) samples the wisp clock and the computed `--flight-paced` policy once at mount. Only a finite, nonnegative age can admit [staged SVG paints](../../src/sky/visitor/visitor.css). A missing or invalid clock, an unqualified layout or a late response keeps the short schedule. No Visitor request starts on hover.
+
+- Policy 1 keeps the strict 160 ms cutoff. It applies to the existing portrait flight and to fine, hover-capable layouts over 800 CSS pixels wide and at least 500 tall that do not qualify for policy 2. The room starts at 154 ms and requests a separate layer at 872 ms.
+- [Flight CSS](../../src/sky/village/flight.css) selects policy 2 on the same large fine-hover layout only through 1.25 dppx, with no coarse pointer reported, motion enabled and forced colors off. The empty shell stays transparent until the scene mounts. The curved glass group uses near-opaque compositing and a paced room requests its layer at mount. At 580 ms or later the short schedule applies.
+
+The layer and glass rules follow current capabilities. A completed policy 2 flight earns the room hint on short returns, including Enter at restored focus. The loader releases the exact clone returned by `present` and caches only the reusable package. Cancellation, failure, a skipped flight and a keyboard-first visit cannot earn the hint. No hint keeps a detached room alive.
 
 During the first seconds after load, [one optional pass](../../src/sky/experience/preparation.ts) can initialize graphics on a qualifying desktop. A WebGL draw can reserve one idle callback. Only that callback may advance the [inert sample](../../src/sky/village/VisitorSample.astro). The [transparent mask](../../src/sky/village/preparation.css) keeps it outside the visible composition. This has a cost even when the visitor never opens the window. It makes no scene requests.
 
@@ -109,7 +114,7 @@ Moving the mouse with no buttons down leaves the next slot available. Other poin
 
 The glass gradient covers the same 950 × 642 bounds as the dust. Its upper corners stop outside the Bézier control points, so the original clip still shapes the arch. The pattern and window behind the glass keep their original rectangles.
 
-While the room is concealed, the panel shadow paints separately. The title and ornament enter on different frames, and the first book on each shelf paints before the rest of the row. At 872 ms after mount a zero-distance transform requests a separate room layer. The kitten, head and face paint in stages. Both eyes inherit the same timing through their SVG instances, with the last highlight scheduled at 1,196 ms. Landing restores the usual layers for the crossfade. Skipping clears every hold immediately. See the [preparation measurements](../engineering/midnight-visitor-preparation.md) and [handoff tests](../../tests/e2e/sky/village/adaptive.spec.ts).
+The panel shadow has its own 175 ms delay. The title, ornament, books, room, kitten and both eye instances share a sequence whose last highlight starts at 1,196 ms. Policy 2 keeps these offsets through flight age 111 ms. Older admitted arrivals scale them by `(1307 - age) / 1196`, leaving room for the final 1 ms step before the 1,360 ms landing. These are scheduled delays. The browser can still paint late. Landing or skipping clears the holds, and the existing 310 ms control deadline never waits for a paint. See the [preparation measurements](../engineering/midnight-visitor-preparation.md) and [handoff tests](../../tests/e2e/sky/village/adaptive.spec.ts).
 
 ## Train before selection
 

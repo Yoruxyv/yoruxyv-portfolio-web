@@ -20,18 +20,20 @@ export function mount({ scene, signal, dialog, still }: Visit) {
   const art = field?.querySelector('svg');
   if (!field || !room || !toggle || !status || !art)
     throw new Error('Window unavailable');
-  // Cinematic arrivals, 28 December 2026. Only an early mount leaves room
-  // for the paced eye paints before the reveal. Landing lifts every hold.
-  // Flight CSS already identifies portrait visits that defer the unsized roots.
+  // Sample the policy once. Landing lifts every hold, even with a suspended clock.
+  const markers = scene.dataset;
   const wisp: { getAnimations?: () => Animation[] } | null =
     dialog.querySelector('.wisp');
   const flightTime = wisp?.getAnimations?.()[0]?.currentTime;
-  if (
+  const policy =
     typeof flightTime === 'number' &&
-    flightTime < 160 &&
-    getComputedStyle(dialog).getPropertyValue('--flight-paced')
-  )
-    scene.dataset.paced = '';
+    flightTime >= 0 &&
+    getComputedStyle(dialog).getPropertyValue('--flight-paced');
+  const paced = policy && flightTime < (policy === '2' ? 580 : 160);
+  if (paced) markers.paced = policy;
+  // Compress only when the 1,196 ticks would finish after 1,307 ms.
+  if (paced && policy === '2' && flightTime > 111)
+    scene.style.setProperty('--tick', `${(1307 - flightTime) / 1196}ms`);
   const visitor = visitorMotion();
   const draw = illustrator(art, visitor);
   const on = listeners(signal);
@@ -78,8 +80,8 @@ export function mount({ scene, signal, dialog, still }: Visit) {
     if (message && message !== status.textContent) {
       status.textContent = message;
       // Let a story beat linger through the smaller tracking movements.
-      if (['bat', 'pet', 'doze'].includes(state)) scene.dataset.moment = state;
-      else if (scene.dataset.moment === 'doze') delete scene.dataset.moment;
+      if (['bat', 'pet', 'doze'].includes(state)) markers.moment = state;
+      else if (markers.moment === 'doze') delete markers.moment;
     }
     draw(stillFrame);
     if (!stillFrame) request();
