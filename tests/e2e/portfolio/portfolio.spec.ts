@@ -241,6 +241,43 @@ test('the current project and story rows open their own accessible dialogs', asy
   }
 });
 
+test('story links open the matching evidence and keep PR numbers white', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./#story-keep-feature-paths-relative');
+  const dialog = page.locator('#work-dialog');
+  for (const [id, repository, number] of [
+    ['keep-feature-paths-relative', 'github/spec-kit', 5871],
+    ['keep-first-valid-minute', 'openclaw/openclaw', 223384],
+    ['indonesian-website-ui', 'alibaba/open-code-review', 2112],
+  ] as const) {
+    const card = page.locator('#story-' + id);
+    if (number !== 5871)
+      await page.evaluate((hash) => {
+        location.hash = hash;
+      }, 'story-' + id);
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog
+        .locator(`a[href="https://github.com/${repository}/pull/${number}"]`)
+        .first(),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card).toBeFocused();
+    await expect(card.locator('.story-number')).toHaveText(`#${number}`);
+    await expect(card.locator('.story-number')).toHaveCSS(
+      'color',
+      'rgb(255, 255, 255)',
+    );
+    await expect(card.locator('.story-bottom svg')).toBeVisible();
+  }
+  await page.evaluate(() => {
+    location.hash = 'contributions';
+  });
+  await expect(dialog).toBeHidden();
+});
+
 test('the localization showcase switches the entire preview and retains its evidence', async ({
   page,
 }) => {

@@ -40,7 +40,6 @@
   border-radius: 20px;
   padding: 0;
   width: min(1120px, calc(100vw - 52px));
-  max-width: 1120px;
   max-height: calc(100dvh - 60px);
   overflow: auto;
   box-shadow: 0 30px 140px #020611b3;
@@ -542,8 +541,7 @@
   color: #8fa6cb;
 }
 .story-shelf {
-  margin-top: 29px;
-  margin-bottom: 34px;
+  margin-block: 29px 34px;
 }
 .story-shelf-heading {
   display: flex;
@@ -577,6 +575,7 @@
   background: linear-gradient(145deg, #152341b0, #0b152ceb);
   min-width: 0;
   min-height: 224px;
+  overflow-wrap: anywhere;
   transition:
     border-color 0.2s,
     transform 0.2s,
@@ -587,7 +586,10 @@
   border-color: #ecdeb285;
   background: #162341e8;
 }
-.story-card .story-kind {
+.story-bottom b {
+  color: #fff;
+}
+.story-kind {
   font-size: 12px;
   color: #dacb9d;
   letter-spacing: 0.045em;
@@ -600,23 +602,26 @@
   color: #e9e4d7;
   margin-top: 15px;
 }
-.story-card .story-teaser {
+.story-teaser {
   font-size: 14px;
   color: #a7bbdb;
   line-height: 1.75;
   margin-top: 11px;
 }
-.story-card .story-bottom {
+.story-bottom {
   margin-top: auto;
   padding-top: 21px;
   font-size: 12px;
   color: #98afd3;
+}
+.story-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 .story-bottom svg {
+  flex: none;
   width: 19px;
   height: 19px;
   color: #dacb9d;

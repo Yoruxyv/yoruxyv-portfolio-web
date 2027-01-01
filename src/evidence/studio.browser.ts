@@ -5,20 +5,18 @@ import { bindAction, listeners } from '@/shared/listen';
 import { byId } from '@/shared/by-id';
 import { pageDialog } from '@/browser/dialogs';
 
-const tabs = (root: Element) => [
-  ...root.querySelectorAll<HTMLElement>('[data-studio-tab]'),
-];
+const tabs = (root: Element) => root.querySelectorAll<HTMLElement>('[data-studio-tab]');
 
 function selectTab(root: Element, id: string, focus = false) {
   for (const button of tabs(root)) {
     const active = button.dataset.studioTab === id;
-    button.setAttribute('aria-selected', String(active));
+    button.ariaSelected = String(active);
     button.tabIndex = active ? 0 : -1;
     if (active && focus) button.focus();
   }
   if (id === 'lab') {
     for (const observations of root.querySelectorAll<HTMLDetailsElement>(
-      'details.lab-observations',
+      '.lab-observations',
     ))
       observations.open = false;
   }
@@ -33,29 +31,25 @@ function selectOption(
   panelKey: 'device-panel' | 'version-panel' | 'worker-stat',
   value: string,
 ) {
-  for (const button of root.querySelectorAll(`[data-${selector}]`)) {
-    button.setAttribute(
-      'aria-pressed',
-      String(button.getAttribute(`data-${selector}`) === value),
-    );
+  const attribute = 'data-' + selector;
+  const panel = 'data-' + panelKey;
+  for (const button of root.querySelectorAll('[' + attribute + ']')) {
+    button.ariaPressed = String(button.getAttribute(attribute) === value);
   }
-  for (const panel of root.querySelectorAll<HTMLElement>(`[data-${panelKey}]`)) {
-    panel.hidden = panel.getAttribute(`data-${panelKey}`) !== value;
+  for (const item of root.querySelectorAll<HTMLElement>('[' + panel + ']')) {
+    item.hidden = item.getAttribute(panel) !== value;
   }
 }
 
-function bindTabs(content: HTMLElement, signal: AbortSignal) {
-  listeners(signal)(content, 'keydown', (event) => {
+function bindTabs(content: HTMLElement, on: ReturnType<typeof listeners>) {
+  on(content, 'keydown', (event) => {
     const key = ['ArrowRight', 'ArrowLeft', 'Home', 'End'].indexOf(event.key);
     if (key < 0) return;
-    const items = tabs(content);
-    const position = items.findIndex((tab) => tab === event.target);
+    const items = [...tabs(content)];
+    const position = (items as (EventTarget | null)[]).indexOf(event.target);
     if (position < 0) return;
-    const size = items.length;
-    const next = [(position + 1) % size, (position + size - 1) % size, 0, size - 1][
-      key
-    ];
-    const id = items[next ?? position]?.dataset.studioTab;
+    const next = [(position + 1) % items.length, position - 1, 0, -1][key];
+    const id = items.at(next ?? position)?.dataset.studioTab;
     if (!id) return;
     event.preventDefault();
     selectTab(content, id, true);
@@ -63,7 +57,7 @@ function bindTabs(content: HTMLElement, signal: AbortSignal) {
 }
 
 /** Restore the active device and worker count after replacing the dialog body. */
-function bindControls(content: HTMLElement, signal: AbortSignal) {
+function bindControls(content: HTMLElement, on: ReturnType<typeof listeners>) {
   let device: string | undefined;
   let workers: string | undefined;
   const current = () =>
@@ -76,26 +70,34 @@ function bindControls(content: HTMLElement, signal: AbortSignal) {
     selectOption(content, 'device', 'device-panel', device);
     const panel = current();
     if (!panel) return;
-    workers ??= panel.querySelector<HTMLElement>('[data-workers][aria-pressed="true"]')
+    workers ??= panel.querySelector<HTMLElement>('[data-workers][aria-pressed=true]')
       ?.dataset.workers;
     if (workers) selectOption(panel, 'workers', 'worker-stat', workers);
   };
 
-  listeners(signal)(content, 'click', (event) => {
-    if (!(event.target instanceof Element)) return;
-    const data = event.target.closest('button')?.dataset;
+  on(content, 'click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const data = target.closest('button')?.dataset;
     if (!data) return;
-    const tab = data.selectTab ?? data.studioTab;
-    if (tab) selectTab(content, tab, !!data.selectTab);
-    if (data.storyVersion)
-      selectOption(content, 'story-version', 'version-panel', data.storyVersion);
-    if (data.device || data.workers) {
+    const {
+      selectTab: jump,
+      studioTab,
+      storyVersion,
+      device: machine,
+      workers: count,
+    } = data;
+    const tab = jump ?? studioTab;
+    if (tab) selectTab(content, tab, !!jump);
+    if (storyVersion)
+      selectOption(content, 'story-version', 'version-panel', storyVersion);
+    if (machine || count) {
       const expanded = observations()?.open;
-      device = data.device ?? device;
-      workers = data.workers ?? workers;
+      device = machine ?? device;
+      workers = count ?? workers;
       restore();
       const next = observations();
-      if (next) next.open = expanded ?? false;
+      if (next) next.open = !!expanded;
     }
   });
   return restore;
@@ -110,12 +112,12 @@ export function mountEvidence(signal: AbortSignal) {
   if (!viewer || !title || !kicker || !content) return;
 
   const on = listeners(signal);
-  const restoreBenchmark = bindControls(content, signal);
+  const restoreBenchmark = bindControls(content, on);
   for (const button of document.querySelectorAll<HTMLButtonElement>(
     '[data-open-project], [data-open-story]',
   )) {
-    const { openProject, openStory } = button.dataset;
-    const key = openProject ? `project-${openProject}` : `story-${openStory ?? ''}`;
+    const { openProject, openTab } = button.dataset;
+    const key = openProject ? 'project-' + openProject : button.id;
     const template = byId('evidence-' + key);
     if (!(template instanceof HTMLTemplateElement)) continue;
     bindAction(button, signal, () => {
@@ -123,11 +125,21 @@ export function mountEvidence(signal: AbortSignal) {
       kicker.textContent = template.dataset.kicker ?? '';
       content.replaceChildren(template.content.cloneNode(true));
       restoreBenchmark();
-      selectTab(content, button.dataset.openTab ?? 'overview');
+      selectTab(content, openTab ?? 'overview');
       viewer.show(button);
     });
   }
-  bindTabs(content, signal);
+  // A first navigation can run the module before CSS :target is available.
+  const followStory = () => {
+    const id = location.hash.slice(1);
+    if (id) {
+      const trigger = byId(id);
+      if (trigger?.dataset.openStory) trigger.click();
+    }
+  };
+  bindTabs(content, on);
+  on(window, 'hashchange', followStory);
+  followStory();
   on(viewer.dialog, 'close', () => {
     if (!viewer.dialog.open) content.replaceChildren();
   });

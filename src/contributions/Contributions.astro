@@ -38,6 +38,13 @@ const filters = [
   ['all', t('contributions.filterAll')] as const,
   ...categories.map((key) => [key, categoryLabel(locale, key)] as const),
 ];
+const cards = stories.map((story) => {
+  const repo = repositories.find(
+    ({ owner, name }) =>
+      (owner + '/' + name).toLowerCase() === story.repository.toLowerCase(),
+  );
+  return { story, stars: repo?.stars };
+});
 const archiveDate = date(snapshot.observedAt);
 ---
 
@@ -79,14 +86,36 @@ const archiveDate = date(snapshot.observedAt);
       <p>{copy(storySubtitle)}</p>
     </div>
     <div class="story-grid">
-      {stories.map((story) => (
-        <button class="story-card" hidden type="button" data-open-story={story.id}>
-          <span class="story-kind">{copy(story.kind)}</span>
+      {cards.map(({ story, stars }) => (
+        <button
+          id={'story-' + story.id}
+          class="story-card"
+          hidden
+          type="button"
+          data-open-story={story.id}
+        >
+          <span class="story-heading story-line">
+            <span class="story-kind">{copy(story.kind)}</span>
+            {stars !== undefined && (
+              <span
+                class="repo-stars story-stars"
+                role="img"
+                aria-label={t('contributions.starsLabel', { count: number(stars) })}
+                title={t('contributions.starsLabel', { count: number(stars) })}
+              >
+                <svg viewBox="0 0 24 24" fill="#f5c960" aria-hidden="true">
+                  <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3L7 14.2 2 9.3l6.9-1Z" />
+                </svg>
+                {number(stars, { notation: 'compact', maximumFractionDigits: 1 })}
+              </span>
+            )}
+          </span>
           <strong>{copy(story.title)}</strong>
           <span class="story-teaser">{copy(story.teaser)}</span>
-          <span class="story-bottom">
+          <span class="story-bottom story-line">
             <span>
-              {story.repository.split('/')[1]} · #{story.number}
+              {story.repository.split('/')[1]} ·{' '}
+              <b class="story-number">#{story.number}</b>
             </span>
             <Spark />
           </span>

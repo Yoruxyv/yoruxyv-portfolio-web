@@ -1,0 +1,42 @@
+[
+  {
+    "id": "preserve-exception-expressions",
+    "kind": "@i18n:contributions.stories.preserve-exception-expressions.kind",
+    "headline": "@i18n:contributions.stories.preserve-exception-expressions.headline",
+    "repository": "astral-sh/ruff",
+    "number": 31587,
+    "problem": "@i18n:contributions.stories.preserve-exception-expressions.problem",
+    "title": "@i18n:contributions.stories.preserve-exception-expressions.title",
+    "teaser": "@i18n:contributions.stories.preserve-exception-expressions.teaser",
+    "validation": "@i18n:contributions.stories.preserve-exception-expressions.validation",
+    "change": "@i18n:contributions.stories.preserve-exception-expressions.change",
+    "date": "2026-12-07",
+    "before": "@i18n:contributions.stories.preserve-exception-expressions.before",
+    "after": "@i18n:contributions.stories.preserve-exception-expressions.after",
+    "code": true,
+    "excerptNote": "@i18n:contributions.stories.preserve-exception-expressions.excerptNote",
+    "beforeSource": "https://github.com/astral-sh/ruff/blob/d98e9b53c326b79a6f627877eebf23662ea81b40/crates/ruff_linter/src/rules/flake8_bugbear/rules/duplicate_exceptions.rs#L141-L146",
+    "afterSource": "https://github.com/Yoruxyv/ruff/blob/9f784b24f41025713453e0834c55edb17bcfe8a8/crates/ruff_linter/src/rules/flake8_bugbear/rules/duplicate_exceptions.rs#L141-L148",
+    "testSource": "https://github.com/Yoruxyv/ruff/blob/9f784b24f41025713453e0834c55edb17bcfe8a8/crates/ruff_linter/resources/mdtest/flake8-bugbear/duplicate-handler-exception.md#L233-L278"
+  },
+  {
+    "id": "preserve-posting-dates",
+    "kind": "@i18n:contributions.stories.preserve-posting-dates.kind",
+    "headline": "@i18n:contributions.stories.preserve-posting-dates.headline",
+    "repository": "career-ops-hq/career-ops",
+    "number": 5690,
+    "problem": "@i18n:contributions.stories.preserve-posting-dates.problem",
+    "title": "@i18n:contributions.stories.preserve-posting-dates.title",
+    "teaser": "@i18n:contributions.stories.preserve-posting-dates.teaser",
+    "validation": "@i18n:contributions.stories.preserve-posting-dates.validation",
+    "change": "@i18n:contributions.stories.preserve-posting-dates.change",
+    "date": "2026-10-24",
+    "before": "@i18n:contributions.stories.preserve-posting-dates.before",
+    "after": "@i18n:contributions.stories.preserve-posting-dates.after",
+    "code": true,
+    "excerptNote": "@i18n:contributions.stories.preserve-posting-dates.excerptNote",
+    "beforeSource": "https://github.com/career-ops-hq/career-ops/blob/dff9703a092e2872245aef09b096edcee054ac69/web/src/lib/core/pipeline.ts#L28-L30",
+    "afterSource": "https://github.com/career-ops-hq/career-ops/blob/104d1c0579710c52c4332d3f2a79f0cd7968c0a3/web/src/lib/core/pipeline.ts#L44-L47",
+    "testSource": "https://github.com/career-ops-hq/career-ops/blob/104d1c0579710c52c4332d3f2a79f0cd7968c0a3/web/tests/lib/explore-posted-at.test.mjs#L105-L133"
+  }
+]

@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import { story } from '../../fixtures/editorial';
 import profileSource from '@/content/profile.json';
 import storySource from '@/content/stories.json';
+import retired from '../../../docs/editorial/retired-stories.json';
 import { parseContributionStories } from '@/contributions/stories';
 import {
   localizedProfile,
@@ -58,19 +59,29 @@ it('rejects an invalid social link and reports its source field', () => {
 it('keeps the approved production story destinations and dates', () => {
   const { stories, subtitle } = parseContributionStories(storySource);
   expect(subtitle).toBe(storySource.subtitle);
+  expect(stories.map(({ url, date }) => [url, date])).toEqual([
+    ['https://github.com/github/spec-kit/pull/5871', '16 Dec 2026'],
+    ['https://github.com/openclaw/openclaw/pull/223384', '30 Dec 2026'],
+    ['https://github.com/alibaba/open-code-review/pull/2112', '30 Nov 2026'],
+  ]);
+});
+
+it('retains the previous contribution evidence for reuse', () => {
+  const { stories } = parseContributionStories({
+    subtitle: storySource.subtitle,
+    stories: retired,
+  });
   expect(stories.map(({ url }) => url)).toEqual([
     'https://github.com/astral-sh/ruff/pull/31587',
     'https://github.com/career-ops-hq/career-ops/pull/5690',
-    'https://github.com/alibaba/open-code-review/pull/2112',
   ]);
   expect(stories[1]).toMatchObject({
     date: '24 Oct 2026',
     url: 'https://github.com/career-ops-hq/career-ops/pull/5690',
     diffUrl: 'https://github.com/career-ops-hq/career-ops/pull/5690/files',
-    beforeSource: storySource.stories[1]?.beforeSource,
+    beforeSource: retired[1]?.beforeSource,
   });
   expect(stories[0]?.date).toBe('7 Dec 2026');
-  expect(stories[2]?.date).toBe('30 Nov 2026');
 });
 
 it('rejects a duplicate story ID and unpinned source', () => {
