@@ -462,7 +462,8 @@ async function expectVisitorReturn(button: Locator, earned: boolean) {
   const page = button.page();
   const dialog = page.locator('#visitor-dialog');
   const room = dialog.locator('.visitor-room');
-  await button.press('Enter');
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(room).toBeVisible();
   await expect(dialog.locator('.desk-close')).toBeFocused();
   await expect(dialog).not.toHaveAttribute('data-window-flight');
@@ -621,8 +622,9 @@ test('a failed arrival focuses Retry and recovers without a second departure', a
   await page.goto('./');
   const dialog = page.locator('#visitor-dialog');
   const retry = dialog.locator('[data-loading] + button');
+  const button = page.locator('[aria-controls="visitor-dialog"]');
   try {
-    await clickVillageWindow(page.locator('[aria-controls="visitor-dialog"]'));
+    await clickVillageWindow(button);
     await expect(dialog.locator('.gold-flight .wisp')).toHaveCount(1);
     gate.resolve(undefined);
     await expect(retry).toBeFocused();
@@ -634,6 +636,9 @@ test('a failed arrival focuses Retry and recovers without a second departure', a
     await expect(dialog.locator('.desk-close')).toBeFocused();
     await expect(dialog).not.toHaveAttribute('data-window-flight');
     await expect(dialog.locator('.gold-flight')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog.locator('.visitor-room')).toHaveCount(0);
+    await expectVisitorReturn(button, false);
   } finally {
     gate.resolve(undefined);
   }

@@ -11,6 +11,57 @@ const field = '.visitor-field';
 const motion = '.visitor-motion';
 const face = '#mv-head';
 
+test('a completed pointer flight earns the room layer on an eligible Enter return', async ({
+  page,
+}) => {
+  await returningTab(page);
+  const gate = Promise.withResolvers<undefined>();
+  await page.route('**/visitor.*.txt', async (route) => {
+    await gate.promise;
+    await route.continue();
+  });
+  await page.goto('./');
+  const trigger = page.locator(opener);
+  const dialog = page.locator('#visitor-dialog');
+  const room = dialog.locator('.visitor-room');
+  const eligible = await page.evaluate(
+    () =>
+      matchMedia(
+        '(hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) and (width > 800px) and (height >= 500px) and (resolution <= 1.25dppx)',
+      ).matches,
+  );
+  try {
+    await clickVillageWindow(trigger);
+    // Fix the admission age even on slower engines. Leave the bounded reveal
+    // and the actual Escape and Enter events under application control.
+    await dialog.locator('.wisp').evaluate((wisp) => {
+      const flight = wisp.getAnimations()[0];
+      if (!flight) throw Error('Missing Visitor flight');
+      flight.pause();
+      flight.currentTime = 40;
+    });
+  } finally {
+    gate.resolve(undefined);
+  }
+  await expect(room).toBeVisible();
+  await expect(dialog).not.toHaveClass(/\bboarding\b/);
+  await expect(dialog).toHaveAttribute('data-window-flight', 'journey');
+  if (eligible)
+    await expect(dialog.locator('[data-visitor]')).toHaveAttribute('data-paced', '2');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(room).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(room).toBeVisible();
+  await expect(room).toHaveCSS('will-change', eligible ? 'transform' : 'auto');
+  await expect(dialog.locator('.desk-close')).toBeFocused();
+  await expect(dialog).not.toHaveAttribute('data-window-flight');
+  await expect(dialog.locator('.gold-flight,[data-paced]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(room).toHaveCount(0);
+});
+
 test('a keyboard first visit keeps ordinary keyboard and pointer returns', async ({
   page,
 }) => {
