@@ -1,5 +1,7 @@
 # Maintainer guides
 
+Run `npm ci` from the repository root. [The public Astro application](../portfolio/) owns its source, static assets, tests and tools. The root [npm scripts](../package.json) forward application commands to that workspace.
+
 ## Architecture
 
 Start with the [page and renderer overview](architecture/overview.md). Use the [dependency and ownership guide](architecture/boundaries.md) when changing a scene, adding a resource or moving tests.

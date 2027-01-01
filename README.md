@@ -185,7 +185,7 @@ My [contribution archive](https://yoruxyv.dev/#contributions) links back to merg
 
 ## Run it locally
 
-Use the Node.js version in [`.nvmrc`](.nvmrc) and npm.
+The Astro site lives in [`portfolio/`](portfolio/). Use the Node.js version in [`.nvmrc`](.nvmrc) and run these commands from the repository root. The workspace uses a single `package-lock.json` at the root.
 
 ```sh
 npm ci

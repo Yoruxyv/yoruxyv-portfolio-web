@@ -1,5 +1,5 @@
 * text=auto eol=lf
 *.pdf binary
-src/evidence/tachyron/* -text
-public/media/manrope-OFL.txt -text whitespace=-trailing-space
-public/media/noto-sans-sc-OFL.txt -text whitespace=-trailing-space
+portfolio/src/evidence/tachyron/* -text
+portfolio/public/media/manrope-OFL.txt -text whitespace=-trailing-space
+portfolio/public/media/noto-sans-sc-OFL.txt -text whitespace=-trailing-space

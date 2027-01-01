@@ -1,20 +1,4 @@
 {
-  "extends": "astro/tsconfigs/strictest",
-  "include": [
-    ".astro/types.d.ts",
-    "src/**/*",
-    "scripts/**/*",
-    "tests/**/*",
-    "*.mjs",
-    "*.ts",
-    ".github/**/*.ts"
-  ],
-  "exclude": ["dist", "node_modules", "src/evidence/tachyron/*.json"],
-  "compilerOptions": {
-    "types": ["astro/client", "node"],
-    "paths": {
-      "@/*": ["./src/*"]
-    },
-    "allowJs": true
-  }
+  "extends": "./portfolio/tsconfig.json",
+  "include": [".github/**/*.ts"]
 }

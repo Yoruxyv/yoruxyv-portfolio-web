@@ -185,7 +185,7 @@ _Where the River Keeps the Sky_ 渐渐过渡到 _Two Windows Away_，接着 _The
 
 ## 在本地运行
 
-使用 [`.nvmrc`](.nvmrc) 中指定的 Node.js 版本，并使用 npm。
+Astro 网站位于 [`portfolio/`](portfolio/) 目录中。请使用 [`.nvmrc`](.nvmrc) 中指定的 Node.js 版本，在仓库根目录运行以下命令。整个工作区共用根目录下的 `package-lock.json`。
 
 ```sh
 npm ci

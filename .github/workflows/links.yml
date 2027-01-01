@@ -43,7 +43,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: node scripts/links/production.ts
+        run: node portfolio/scripts/links/production.ts
       - name: Download the PR URL inventory
         id: inventory
         if: env.LINK_MODE == 'pr' && !inputs.authored_only
@@ -56,6 +56,7 @@ jobs:
         if: env.LINK_MODE == 'full' && steps.production.outputs.inventory == ''
         run: |
           npm ci
+          cd portfolio
           npm run build
           npx --no-install tsx scripts/links/rendered-links.ts
       - name: Read the current Pages publishing status
@@ -137,13 +138,13 @@ jobs:
           LINK_REPORT: ${{ runner.temp }}/observations.json
           LINK_AUTHORED_ONLY: ${{ inputs.authored_only }}
           LINK_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          LINK_INVENTORY: ${{ steps.production.outputs.inventory || env.LINK_MODE == 'full' && '.quality/rendered-links.json' || steps.inventory.outcome == 'success' && format('{0}/portfolio-link-input/rendered-links.json', runner.temp) || '' }}
+          LINK_INVENTORY: ${{ steps.production.outputs.inventory || env.LINK_MODE == 'full' && 'portfolio/.quality/rendered-links.json' || steps.inventory.outcome == 'success' && format('{0}/portfolio-link-input/rendered-links.json', runner.temp) || '' }}
           LINK_REUSED_PRODUCTION: ${{ steps.production.outputs.inventory != '' }}
           LINK_PRODUCTION: ${{ vars.VERCEL_PUBLISH_ENABLED == 'true' }}
           LINK_SERVING_REVISION: ${{ steps.production.outputs.revision }}
           LINK_SERVING_DIGEST: ${{ steps.production.outputs.digest }}
           LINK_PAGES_DISABLED: ${{ steps.pages.outputs.disabled }}
-        run: node scripts/links/external-links.ts
+        run: node portfolio/scripts/links/external-links.ts
       - name: Preserve scheduled link outcomes including retry results
         if: always() && github.event_name == 'schedule'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
