@@ -132,10 +132,9 @@ export function mountEvidence(signal: AbortSignal) {
   // A first navigation can run the module before CSS :target is available.
   const followStory = () => {
     const id = location.hash.slice(1);
-    if (id) {
-      const trigger = byId(id);
-      if (trigger?.dataset.openStory) trigger.click();
-    }
+    if (!id) return;
+    const trigger = byId(id);
+    if (trigger?.dataset.openStory) trigger.click();
   };
   bindTabs(content, on);
   on(window, 'hashchange', followStory);
