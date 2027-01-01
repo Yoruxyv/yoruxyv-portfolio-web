@@ -25,13 +25,13 @@
 
 ## 作品集里有什么
 
-画的下方就是我做的东西。以 [Tachyron](https://github.com/Yoruxyv/tachyron) 为例，你可以看看它的仪表盘，也可以比较同一项图像处理任务在五台电脑上的运行结果。
+我的主打项目是 [Folio Parade](https://github.com/Yoruxyv/folio-parade)，一个可以逐个预览和下载 Astro 模板的作品库。下方截图展示的是之前的精选内容，包括 Tachyron。
 
 <p align="center">
   <img src="docs/assets/showcase/projects.webp" alt="Tachyron 的项目页面，展示仪表盘截图、工程笔记和基准测试结果链接">
 </p>
 
-近期动态记录了我最近合并的改动。再往下一点，是我为别人的项目做过的几项改动，从 Ruff 的自动修复到印度尼西亚语翻译。
+近期动态展示了我最近合并的改动。现在的三篇精选故事分别介绍了 Spec Kit 的 Windows 路径处理、OpenClaw 的时钟跳变处理和阿里巴巴 Open Code Review 的印度尼西亚语本地化。
 
 <p align="center">
   <img src="docs/assets/showcase/activity.webp" alt="Tachyron 最近合并的两项改动，以及相应的日期和拉取请求链接">

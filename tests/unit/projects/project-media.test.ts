@@ -14,7 +14,11 @@ describe('project screenshot integrity', () => {
     expect(output.has('pangankita.png')).toBe(false);
     expect(output.get('repoditor.webp')?.length).toBeLessThan(32_000);
     expect(output.has('repoditor.png')).toBe(false);
-    for (const name of ['semantix', 'tachyron']) {
+    expect(output.has('tachyron.webp')).toBe(false);
+    expect(projectScreenshots.find((item) => item.name === 'tachyron')?.file).toBe(
+      'tachyron.webp',
+    );
+    for (const name of ['semantix', 'folio-parade']) {
       expect(output.has(name + '.webp')).toBe(true);
       expect(output.has(name + '.png')).toBe(false);
     }

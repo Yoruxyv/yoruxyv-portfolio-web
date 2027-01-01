@@ -155,9 +155,9 @@ export const modules = new Map<string, string>([
 // Review serialized content for each locale before updating these locks.
 export const templates = {
   authored: {
-    'index.html': 'fb3328d51f5a97bbcc58a5b0c12d715d3a5e2e77b05b8ba988ddf3884155b9a9',
-    'id/index.html': 'e6314a8fdfbffb25777e4172ffacb1885441c5d9e6da225c9cdc7f4b15f18168',
-    'zh/index.html': '1b6ef71ea968a412c7bc3201f9e001ba3bf833bbd83e556e76c259b1055f27ed',
+    'index.html': '1e55b0c209e30006f3796793aebf8fa6a197b29628d8ae82a98ed08a6750615f',
+    'id/index.html': '8bc2d9ff3fc8ee677d8906ae7432024d8f8a3a737decdbf9c00ca1362df1b353',
+    'zh/index.html': '7ff0499bacca56bc213b2fafc074e8c71646d601660545dd40276be7bc70c059',
   },
   fixture: {
     'index.html': 'a12f361021b74b7fa9f7a94c488ebed6b5ac5e3a770023fd0b596bb792aeffe6',
@@ -181,7 +181,6 @@ export const publicFiles = [
     'noto-sans-sc-OFL.txt',
     'painting-depth.png',
     'painting-shader.glsl',
-    'pangankita.webp',
     'technologies.svg',
     'starry-night.jpg',
     ...[768, 1080, 1440, 1879].map((w) => `starry-night-${w}.avif`),

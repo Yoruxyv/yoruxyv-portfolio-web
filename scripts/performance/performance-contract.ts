@@ -23,6 +23,7 @@ import {
 import { invitation, railwayLayers } from '@/engineering/build/media';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { projectSelections, projectScreenshot } from '@/projects/definition';
 import { parse } from 'parse5';
 import { z } from 'zod';
 import { checkCvActions, verifyCv } from '@/profile/cv';
@@ -343,6 +344,17 @@ function checkStandalonePage(report: Report, file: string) {
     throw new Error(`${file} must remain standalone and within ${limit} Brotli bytes.`);
 }
 
+function screenshotFiles(fixture: boolean) {
+  // The frozen visual build uses its own catalog and original media.
+  if (fixture)
+    return ['repoditor.png', 'semantix.png', 'tachyron.png', 'pangankita.webp'];
+  return Array.from(projectSelections.screenshots, (name) => {
+    const image = projectScreenshot(name);
+    if (!image) throw new Error('Missing selected screenshot ' + name);
+    return image.file;
+  });
+}
+
 function assignPages(
   report: Report,
   paths: string[],
@@ -355,8 +367,7 @@ function assignPages(
     checkStandalonePage(report, file);
     assign(file, 'page', file);
   }
-  for (const name of ['repoditor', 'semantix', 'tachyron'])
-    assign('media/' + name + (fixture ? '.png' : '.webp'));
+  for (const file of screenshotFiles(fixture)) assign('media/' + file);
   assign('media/' + invitation.file);
   for (const { file } of railwayLayers) assign('media/' + file, 'engineering');
   for (const pattern of engineeringAssets) assign(one(paths, pattern), 'engineering');

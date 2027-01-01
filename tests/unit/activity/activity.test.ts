@@ -524,9 +524,15 @@ it('discovers personal and approved organization merges across short pages witho
       href: 'https://github.com/PanganKita-Labs/android/pull/5',
     },
   ]);
-  expect(projectSelections.featured?.id).toBe('tachyron');
+  expect(projectSelections.featured?.id).toBe('folio-parade');
+  expect(projectSelections.featured?.card.evidence).toBeUndefined();
+  expect(projectDefinition.projects.find((p) => p.id === 'tachyron')).toMatchObject({
+    highlighted: false,
+    recentWork: true,
+    card: { evidence: 'tachyron-cross-device' },
+  });
   expect(projectSelections.highlighted.map((p) => p.id)).toEqual([
-    'tachyron',
+    'folio-parade',
     'semantix',
     'repoditor',
     'pangankita',

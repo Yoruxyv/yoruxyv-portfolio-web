@@ -25,13 +25,13 @@ Jendela yang menyala adalah tombol. Kamu bisa membukanya dengan papan ketik, tet
 
 ## Isi portofolio
 
-Di bawah lukisan, ada karya-karya saya. Di [Tachyron](https://github.com/Yoruxyv/tachyron), kamu bisa melihat dasbor dan membandingkan hasil ketika saya menjalankan tugas pemrosesan gambar yang sama di lima komputer.
+Proyek unggulan saya adalah [Folio Parade](https://github.com/Yoruxyv/folio-parade), galeri templat Astro yang bisa kamu pratinjau dan unduh satu per satu. Tangkapan layar berikut menampilkan pilihan sebelumnya, termasuk Tachyron.
 
 <p align="center">
   <img src="docs/assets/showcase/projects.webp" alt="Halaman proyek Tachyron dengan tangkapan layar dasbor, catatan teknis, dan tautan ke hasil tolok ukur">
 </p>
 
-Catatan aktivitas menampilkan perubahan yang baru-baru ini saya gabungkan. Sedikit lebih ke bawah, ada beberapa kontribusi pilihan saya untuk proyek orang lain, mulai dari perbaikan otomatis di Ruff hingga terjemahan bahasa Indonesia.
+Catatan aktivitas menampilkan perubahan terbaru yang saya gabungkan. Tiga cerita pilihan kini membahas jalur berkas Windows di Spec Kit, perubahan jam di OpenClaw, dan lokalisasi bahasa Indonesia di Open Code Review milik Alibaba.
 
 <p align="center">
   <img src="docs/assets/showcase/activity.webp" alt="Dua perubahan Tachyron yang baru digabungkan, beserta tanggal dan tautan ke pull request masing-masing">
