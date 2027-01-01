@@ -1,0 +1,304 @@
+/* Workbench responsive controls */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 5px;
+  margin: 14px 0 16px;
+  border: 0;
+}
+.tabs button {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  min-height: 30px;
+  padding: 5px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tabs button.active {
+  border-color: #dcae6540;
+  background: #e5b96412;
+  color: var(--gold);
+}
+.tools {
+  display: grid;
+  gap: 1px;
+  height: auto;
+  padding: 6px 12px;
+}
+#stage {
+  background: #0b111c;
+}
+#device {
+  border-radius: 3px;
+}
+#device iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.syncblock {
+  margin-bottom: 12px;
+}
+.syncblock p {
+  font-size: 13px;
+  margin: 5px 0;
+}
+#progress {
+  color: var(--gold);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.pin {
+  padding: 7px 8px;
+}
+.pin .storybtn small {
+  font-size: 11px;
+  margin-top: 3px;
+}
+.starmode {
+  margin-block: 10px 5px;
+}
+.starmode button,
+.syncblock .link,
+.pull .link {
+  font-size: 11px;
+}
+.proofLink {
+  display: inline-flex;
+  margin: -4px 0 12px;
+}
+#edit h2 {
+  margin-top: 17px;
+}
+#edit .form {
+  gap: 11px;
+}
+#edit .heading {
+  margin-top: 0;
+}
+.props::after {
+  content: 'Highlight adds a card. The flagship uses the wide layout.';
+  color: var(--hint);
+  font-size: 11px;
+  line-height: 1.35;
+  width: 100%;
+}
+#edit {
+  padding-top: 20px;
+}
+.pin,
+.pin button,
+.pull {
+  min-width: 0;
+}
+#edit .pin .storybtn {
+  overflow-wrap: anywhere;
+}
+#edit .pin .storybtn span {
+  min-width: 0;
+}
+.pin .favorite {
+  flex-shrink: 0;
+}
+@media (max-width: 800px) {
+  .layout:not(.full) .tabs {
+    gap: 3px;
+  }
+  .tabs button {
+    font-size: 11px;
+    min-height: 27px;
+    padding: 4px 6px;
+  }
+  .top {
+    gap: 4px;
+  }
+  #edit {
+    padding-top: 14px;
+  }
+  .full .tools {
+    display: grid;
+    height: auto;
+  }
+}
+
+@media (max-width: 355px) {
+  .top .brand {
+    display: none;
+  }
+  .top {
+    gap: 2px;
+    padding-inline: 5px;
+  }
+  .top .primary {
+    padding: 5px 7px;
+  }
+  .top .seg button {
+    min-width: 27px;
+  }
+}
+.lookup .pull {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.lookup .pull .row {
+  margin: 0;
+}
+.lookup .pull .row.between {
+  margin-top: 1px;
+}
+.lookup .pull .link {
+  min-height: 26px;
+  padding: 3px;
+}
+.lookup .pull b {
+  margin: 0;
+}
+.syncblock {
+  margin-top: 1px;
+}
+.lookup {
+  margin-top: 17px;
+  padding-top: 15px;
+}
+
+.actionSample {
+  margin: 12px 0;
+  padding: 16px;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #101935;
+  font-size: 12px;
+}
+.actionSample span:first-child {
+  color: var(--gold);
+  border: 1px solid #e2c36c70;
+  border-radius: 24px;
+  padding: 5px 9px;
+}
+#demoSample {
+  overflow-wrap: anywhere;
+}
+#edit .pull .row small {
+  margin-top: 0;
+}
+#edit .lookup .row {
+  margin-bottom: 4px;
+}
+#edit .lookup .pull .row {
+  margin-bottom: 0;
+}
+#edit .lookup .pull .link {
+  margin: 0;
+  padding: 0;
+}
+#edit .pin small {
+  font-size: 11px;
+}
+
+#preview .tools {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  padding: 8px 10px;
+}
+.toolActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.tools .screenSet {
+  justify-self: center;
+}
+.tools button,
+.tools .ib,
+.tools .screenSet button {
+  min-height: 30px;
+  padding: 4px 7px;
+  font-size: 12px;
+  white-space: nowrap;
+  gap: 5px;
+}
+.tools .ib {
+  width: 32px;
+  padding-inline: 4px;
+  color: var(--soft);
+}
+.tools .dims {
+  font-size: 11px;
+}
+.tools button.active,
+.tools button:hover {
+  color: var(--gold);
+}
+@container (max-width:660px) {
+  #preview .tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px;
+    padding: 6px 8px;
+  }
+  .tools .modeSet {
+    justify-self: start;
+  }
+  .tools .screenSet {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-self: stretch;
+    justify-content: space-between;
+  }
+  .tools .toolActions {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+@container (max-width:390px) {
+  .tools .modeSet .ico {
+    display: none;
+  }
+  .tools .modeSet button {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+  .tools .toolActions .ib {
+    width: 27px;
+  }
+  #preview .tools {
+    padding: 5px;
+  }
+}
+@container (max-width:305px) {
+  .tools .modeSet button {
+    font-size: 10px;
+    padding-inline: 3px;
+  }
+  .tools .toolActions .ib {
+    width: 23px;
+  }
+}
+#preview .tools button:focus-visible,
+.search-field:focus-within {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.search-field input:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
+.cv-info code {
+  overflow-wrap: anywhere;
+}
+#pickCV {
+  margin-block: 10px;
+  max-width: 100%;
+}
+.issue {
+  overflow-wrap: anywhere;
+}
+input[type='checkbox'] {
+  width: auto;
+  accent-color: var(--gold);
+}

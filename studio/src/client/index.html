@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Workbench · Portfolio Studio</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/projects.css" />
+    <link rel="stylesheet" href="/refine.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div id="loading">Opening the private Workbench…</div>
+    <div id="app" hidden>
+      <header class="top"></header>
+      <main class="layout">
+        <aside id="nav" aria-label="Portfolio content"></aside>
+        <section id="edit" aria-label="Editor"></section>
+        <div
+          id="resize"
+          role="separator"
+          tabindex="0"
+          aria-orientation="vertical"
+          aria-label="Panel width"
+        ></div>
+        <section id="preview" aria-label="Astro preview">
+          <div class="tools"></div>
+          <div id="stage">
+            <div id="device"></div>
+            <div id="waiting" role="status">Loading the portfolio…</div>
+          </div>
+          <div class="status"></div>
+        </section>
+      </main>
+    </div>
+    <dialog aria-labelledby="title"></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

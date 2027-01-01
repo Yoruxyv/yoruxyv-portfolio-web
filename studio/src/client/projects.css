@@ -1,0 +1,303 @@
+/* Only the Workbench panel uses these rules. */
+.pr-pane {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.pr-pane h2 {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.pr-pane h2 small {
+  display: inline-block;
+  margin-left: 3px;
+  color: var(--hint);
+  font-size: 12px;
+}
+.pr-pane .muted {
+  margin: 6px 0 12px;
+}
+.pr-pane .field {
+  margin: 11px 0;
+}
+.pr-pane .field .row {
+  min-height: 24px;
+}
+.pr-pane .field small {
+  color: var(--green);
+  font-size: 10px;
+  letter-spacing: 0.55px;
+  font-weight: 750;
+}
+.pr-pane .field input:not([type='range'], [type='search']),
+.pr-pane .field select {
+  padding: 8px 10px;
+}
+.pr-pane .field select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pr-pane [readonly] {
+  background-color: var(--pane) !important;
+  color: var(--soft) !important;
+  font-family: var(--mono);
+}
+.pr-pane select[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.pr-pane .link {
+  min-height: 25px;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.pr-pane .ib {
+  width: 28px;
+  min-height: 31px;
+}
+.pr-pane .reset {
+  width: 24px;
+  min-height: 24px;
+}
+.pr-pane .pr-head,
+.pr-pane .pr-divider {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin-top: 18px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pr-pane .pr-head:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.pr-head .secondary {
+  padding: 5px 9px;
+  gap: 4px;
+  font-size: 11.5px;
+  min-height: 32px;
+}
+.pr-pane .secondary .ico,
+.pr-pane a .ico {
+  width: 14px;
+  height: 14px;
+}
+.pr-entry {
+  margin-top: 7px;
+  border-radius: 8px;
+  background: var(--nav);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.pr-entry[open] {
+  background: #131e2e;
+  border-color: #42516a;
+}
+.pr-entry summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 7px;
+  color: var(--paper);
+  list-style: none;
+}
+.pr-entry summary::-webkit-details-marker {
+  display: none;
+}
+.pr-entry summary::after {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: solid var(--soft);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+  margin: -2px 3px 0 0;
+}
+.pr-entry[open] summary::after {
+  transform: rotate(-135deg);
+  margin-top: 3px;
+}
+.pr-entry summary:hover {
+  background: var(--hover);
+}
+.pr-idx {
+  color: var(--hint);
+  font: 11px var(--mono);
+}
+.pr-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pr-state {
+  color: var(--gold);
+  font-size: 10px;
+}
+.pr-body {
+  padding: 0 12px 10px;
+}
+.pr-body > .field:first-child {
+  margin-top: 0;
+}
+.pr-body .pr-move,
+.pr-chosen .row {
+  gap: 6px;
+}
+.pr-move small::first-letter {
+  text-transform: uppercase;
+}
+.pr-pane .pr-info {
+  margin-top: 5px;
+}
+.pr-pane .pr-info summary {
+  color: var(--soft);
+  padding-block: 8px;
+}
+.pr-pane .pr-info dl {
+  margin: 0 0 12px;
+}
+.pr-pane dt {
+  font-size: 11px;
+  color: var(--hint);
+}
+.pr-pane dd {
+  margin: 0 0 7px;
+  font: 11px/1.5 var(--mono);
+}
+.pr-refs {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.pr-url {
+  border-left: 2px solid #44697b;
+  padding-left: 10px;
+  margin-top: 6px;
+}
+.pr-url > span {
+  display: block;
+  font: 12px/1.55 var(--mono);
+  color: #c4dafe;
+  user-select: all;
+}
+.pr-pane a {
+  color: #a3c6fa;
+  white-space: normal;
+  font-size: 12px;
+  gap: 4px;
+  padding: 4px 1px;
+  line-height: 1.5;
+}
+.pr-pane a:hover {
+  text-decoration: underline;
+}
+.pr-live {
+  margin-top: 6px;
+}
+.pr-setting {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  justify-content: space-between;
+  margin-block: 13px;
+}
+.pr-setting b {
+  font-size: 12.5px;
+}
+.pr-setting small {
+  font-weight: 500;
+  margin-top: 2px;
+}
+.pr-setting [aria-pressed='true'] {
+  background: #eac47710;
+  color: var(--gold);
+  border-color: #eac4774d;
+}
+.pr-chosen {
+  margin: 5px 0 21px;
+}
+.pr-chosen .row {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pr-chosen img {
+  vertical-align: -3px;
+  margin-right: 9px;
+}
+.pr-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 13px;
+}
+.pr-options button {
+  font-size: 11.5px;
+  padding: 6px 9px;
+  gap: 6px;
+  min-height: 31px;
+}
+.pr-custom button {
+  margin-bottom: 9px;
+  color: var(--gold);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pr-confirm {
+  font-size: 12px;
+  border-radius: 7px;
+  border: 1px solid #f1ca8644;
+  background: #f1ca860a;
+  padding: 11px;
+  margin-block: 10px;
+}
+.pr-pane .pr-confirm .row {
+  margin-top: 9px;
+  flex-wrap: wrap;
+  border-bottom: none;
+}
+.pr-confirm button {
+  font-size: 12px;
+}
+@container (max-width:320px) {
+  .pr-pane .pr-head {
+    gap: 3px;
+  }
+  .pr-pane h2 {
+    font-size: 13px;
+  }
+  .pr-head .secondary {
+    padding-inline: 6px;
+  }
+  .pr-pane .pr-move,
+  .pr-chosen .row {
+    gap: 3px;
+  }
+  .pr-pane .movers .ib {
+    width: 24px;
+  }
+}
+
+.pr-matches {
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 8px;
+}
+.pr-options button,
+.pr-custom button,
+.pr-chosen b {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  min-width: 0;
+  max-width: 100%;
+}
+.pr-options img,
+.pr-chosen img {
+  flex-shrink: 0;
+}
+.pr-matches button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
