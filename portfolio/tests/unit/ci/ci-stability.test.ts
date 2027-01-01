@@ -11,6 +11,7 @@ import { transientAptFailure } from '../../../scripts/ci/browser-runtime';
 import {
   affectsRendering,
   auditOutcome,
+  auditsAuthoredLinks,
   checkedArtifactFiles,
   classifyLink,
   classifyReport,
@@ -21,6 +22,19 @@ import {
   planPrScan,
   renderedInventory,
 } from '../../../scripts/links/external-links';
+
+it('audits the Studio guide as authored text without treating it as public output', () => {
+  for (const path of [
+    'README.md',
+    'studio/README.md',
+    'docs/architecture/overview.md',
+  ]) {
+    expect(auditsAuthoredLinks(path), path).toBe(true);
+    expect(affectsRendering(path), path).toBe(false);
+  }
+  expect(auditsAuthoredLinks('studio/.cache/README.md')).toBe(false);
+  expect(auditsAuthoredLinks('studio/src/client/app.js')).toBe(false);
+});
 
 it('requires rendered URLs across the portfolio move and isolates unrelated source trees', () => {
   for (const path of [

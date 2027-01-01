@@ -216,10 +216,15 @@ function git(...args: string[]) {
 }
 
 // Git reports repository-relative names on either side of the migration.
-const auditSource =
-  /^(?:README\.md|docs\/.*\.md|(?:portfolio\/)?src\/content\/provenance\.json)$/;
 const dailySource =
   /^(?:portfolio\/)?src\/content\/(?:profile|projects|stories)\.json$/;
+
+/** Include both maintained guides without treating Studio code as public output. */
+export function auditsAuthoredLinks(path: string) {
+  return /^(?:(?:studio\/)?README\.md|docs\/.*\.md|(?:portfolio\/)?src\/content\/provenance\.json)$/.test(
+    path,
+  );
+}
 
 /** Identify changes that need a rendered inventory, including shared installation inputs. */
 export function affectsRendering(path: string) {
@@ -243,7 +248,7 @@ function collectSource(
       const path = match?.[2];
       if (!blob || !path || (paths && !paths.has(path))) return [];
       if (
-        !auditSource.test(path) &&
+        !auditsAuthoredLinks(path) &&
         !(
           paths &&
           /^(?:README\.(?:id|zh-CN)|CHANGELOG|CONTRIBUTING|SECURITY)\.md$/.test(path)

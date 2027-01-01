@@ -75,6 +75,8 @@ function accepts(overrides: Record<string, string> = {}) {
       VERIFICATION: 'skipped',
       REQUIRED: '',
       VISUAL: 'skipped',
+      STUDIO: 'skipped',
+      STUDIO_VERIFIED: '',
       REQUIRE_LIVE: 'false',
       LIVE_SYNC: 'skipped',
       REQUIRE_SHOWCASE: 'true',
@@ -210,6 +212,8 @@ it('shares one read-only capture and keeps the writer outside the PR graph', () 
 
 const full = {
   CHECKS: 'full',
+  STUDIO: 'success',
+  STUDIO_VERIFIED: 'success',
   VERIFICATION: 'success',
   REQUIRED: 'success',
   VISUAL: 'success',
@@ -221,6 +225,39 @@ const full = {
   LIVE_SYNC: 'success',
 };
 const unrelated = { REQUIRE_SHOWCASE: 'false', SHOWCASE: 'skipped', CAPTURED: '' };
+const studio = {
+  ...unrelated,
+  CHECKS: 'studio',
+  STUDIO: 'success',
+  STUDIO_VERIFIED: 'success',
+};
+
+it('connects the Studio result and step evidence to the required gate', () => {
+  expect(gate.env).toMatchObject({
+    STUDIO: '${{ needs.studio.result }}',
+    STUDIO_VERIFIED: '${{ needs.studio.outputs.verified }}',
+  });
+});
+
+it('requires Studio evidence on full and isolated runs and rejects unexpected execution', () => {
+  expect(accepts(studio)).toBe(true);
+  expect(accepts({ ...studio, SECURITY: 'skipped' })).toBe(false);
+  expect(accepts({ ...studio, LINKS: 'skipped' })).toBe(false);
+  expect(accepts({ ...studio, GITHUB_EVENT_NAME: 'push' })).toBe(false);
+  expect(accepts({ ...studio, CHECKS: 'docs' })).toBe(false);
+  expect(accepts({ STUDIO: 'success', STUDIO_VERIFIED: 'success' })).toBe(false);
+});
+
+it.each(['STUDIO', 'STUDIO_VERIFIED'])(
+  'rejects skipped, missing and unsuccessful %s',
+  (key) => {
+    for (const status of ['skipped', 'failure', 'cancelled', '']) {
+      expect(accepts({ ...studio, [key]: status })).toBe(false);
+      expect(accepts({ ...full, [key]: status })).toBe(false);
+    }
+  },
+);
+
 it('requires the trial for focused and mixed showcase changes, including its output', () => {
   expect(accepts()).toBe(true);
   expect(accepts(full)).toBe(true);
