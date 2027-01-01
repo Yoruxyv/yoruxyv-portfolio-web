@@ -167,7 +167,14 @@ test('the story follows play, a slow blink and sleep without moving the sill', a
   await page.clock.runFor(800);
   await expect(page.locator('.visitor-tale .bat')).toHaveCSS('opacity', '1');
   await stage.press('Enter');
-  await page.clock.runFor(500);
+  // The pet spring briefly overshoots closed. All three upper lid coordinates
+  // must cross zero together, without emitting an invalid double minus.
+  await page.clock.runFor(144);
+  await expect(stage.locator('#mv-lid')).toHaveAttribute(
+    'd',
+    /C-31 [\d.]+ 15 [\d.]+ 30 [\d.]+Q36 -/,
+  );
+  await page.clock.runFor(356);
   await expect(page.locator('.visitor-tale .pet')).toHaveCSS('opacity', '1');
   await page.clock.runFor(5500);
   await expect(page.locator('.visitor-tale .doze')).toHaveCSS('opacity', '1');

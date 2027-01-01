@@ -59,7 +59,7 @@ export function illustrator(svg: SVGSVGElement, visitor: Visitor) {
     opacity('gaze', Number(h >= 7));
     path(
       'lid',
-      `M-31 1C-31 -${h * 1.27} 15 -${h * 1.35} 30 -${h * 0.39}Q36 ${h * 1.04} 0 ${h * 0.91}Q-29 ${h * 0.92} -31 1`,
+      `M-31 1C-31 ${-h * 1.27} 15 ${-h * 1.35} 30 ${-h * 0.39}Q36 ${h * 1.04} 0 ${h * 0.91}Q-29 ${h * 0.92} -31 1`,
     );
     place('look', yaw * 8, pitch * 6);
     set('reflex', 'cx', 7 * yaw);
