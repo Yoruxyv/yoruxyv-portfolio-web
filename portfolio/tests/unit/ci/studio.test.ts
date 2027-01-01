@@ -98,6 +98,7 @@ it('keeps Studio tests in a read-only job isolated from the release and public b
   expect(checkout?.uses).toMatch(/^actions\/checkout@[a-f0-9]{40}$/);
   expect(checkout?.with?.['persist-credentials']).toBe(false);
   expect(setup?.uses).toMatch(/^actions\/setup-node@[a-f0-9]{40}$/);
+  for (const step of checks.slice(1)) expect(step['env']).toEqual({ HOME: '/root' });
   expect(checks).toEqual([
     { run: 'npm ci --ignore-scripts --no-audit --no-fund' },
     expect.objectContaining({

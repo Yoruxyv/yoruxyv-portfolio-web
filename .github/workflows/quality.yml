@@ -310,15 +310,22 @@ jobs:
       # Checkout's temporary Git config is gone when the container reads the
       # revision and tracked input list. Trust only this runner-mounted checkout.
       - name: Register the mounted checkout for Studio
+        # Firefox requires a home owned by the container user. Keep Git and
+        # Playwright in that same home, away from the runner's mounted HOME.
+        env: &studio-home
+          HOME: /root
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Check Studio contracts and isolation
         id: source
+        env: *studio-home
         run: npm run studio:check
       - name: Provision the three pinned browser engines
         id: browsers
+        env: *studio-home
         run: npx --no-install --workspace=studio playwright install --only-shell chromium firefox webkit
       - name: Test editing and live portfolio preview
         id: preview
+        env: *studio-home
         run: npm run studio:e2e
 
   external-links:
