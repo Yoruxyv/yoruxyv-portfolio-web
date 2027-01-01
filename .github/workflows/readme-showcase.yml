@@ -74,4 +74,4 @@ jobs:
           EXPECTED: ${{ needs.capture.outputs.expected }}
           PLANNED_KEY: ${{ needs.capture.outputs.key }}
           PAIR_DIGEST: ${{ needs.capture.outputs.digest }}
-        run: node scripts/showcase/publish.cjs
+        run: node portfolio/scripts/showcase/publish.cjs

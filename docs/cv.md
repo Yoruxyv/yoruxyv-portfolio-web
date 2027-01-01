@@ -1,6 +1,6 @@
 # Replacing the portfolio CV
 
-The only source is the reviewed English PDF in `public/documents/Hans-Valerie-CV.pdf`. The [site paths](../src/seo/site.ts) define `cvPath` and derive the download filename. All three About sections use this URL under the configured site base. Astro copies the file as a static asset. The two native links leave viewing to the browser or request a download. There is no PDF viewer bundle, preload, build-time injection or publication switch.
+The only source is the reviewed English PDF in `portfolio/public/documents/Hans-Valerie-CV.pdf`. The [site paths](../portfolio/src/seo/site.ts) define `cvPath` and derive the download filename. All three About sections use this URL under the configured site base. Astro copies the file as a static asset. The two native links leave viewing to the browser or request a download. There is no PDF viewer bundle, preload, build-time injection or publication switch.
 
 ## Before replacing the PDF
 
@@ -15,14 +15,16 @@ The only source is the reviewed English PDF in `public/documents/Hans-Valerie-CV
 Use the existing Node setup. For the document check only, activate an isolated Python environment, then run the following commands from the repository root.
 
 ```sh
-python -m pip install --require-hashes --only-binary=:all: --no-deps -r scripts/media/requirements-cv.txt
+python -m pip install --require-hashes --only-binary=:all: --no-deps -r portfolio/scripts/media/requirements-cv.txt
+cd portfolio
 python -B -m unittest discover -s tests/cv
+cd ..
 npm run cv:check
 npm run quality:build
 ```
 
-The [CI job](../.github/workflows/verify.yml) installs the pinned parser in a temporary environment. It rejects extra tracked PDFs and editable Word documents. [Document checks](../scripts/media/check_cv.py) inspect structure, permitted actions, language, title, text and explicit invisible text modes. Missing tags produce a review notice. A visible text layer alone cannot establish correct reading order.
+The [CI job](../.github/workflows/verify.yml) installs the pinned parser in a temporary environment. It checks the entire repository for extra tracked PDFs and editable Word documents. [Document checks](../portfolio/scripts/media/check_cv.py) inspect structure, permitted actions, language, title, text and explicit invisible text modes. Missing tags produce a review notice. A visible text layer alone cannot establish correct reading order.
 
-The [asset checks](../src/profile/cv.ts) compare the source and built bytes and check the localized native links. The live build computes its own SHA-256 using those bytes. The release verifies that digest, one PDF in the package, the page digests and the delivered file at staging and production. The stable URL uses `application/pdf` with revalidation on every reuse. The digest is evidence, never a value to edit by hand. The repository and build contain no dependency on a maintainer's desktop.
+The [asset checks](../portfolio/src/profile/cv.ts) compare the source and built bytes and check the localized native links. The live build computes its own SHA-256 using those bytes. The release verifies that digest, one PDF in the package, the page digests and the delivered file at staging and production. The stable URL uses `application/pdf` with revalidation on every reuse. The digest is evidence, never a value to edit by hand. The repository and build contain no dependency on a maintainer's desktop.
 
 A future local editor can read the same path definition, replace the file atomically, invoke `npm run cv:check` and show the resulting size, digest and validation status. It should keep drafts and backups outside the checkout and restore the previous file if validation fails. No editor or upload service is required today.

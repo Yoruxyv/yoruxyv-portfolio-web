@@ -1,7 +1,7 @@
 package-lock.json
-src/evidence/tachyron/*
-public/media/*
-src/contributions/live.json
+portfolio/src/evidence/tachyron/*
+portfolio/public/media/*
+portfolio/src/contributions/live.json
 .lycheecache
-src/profile/live.json
-src/activity/live.json
+portfolio/src/profile/live.json
+portfolio/src/activity/live.json

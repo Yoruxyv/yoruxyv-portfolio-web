@@ -185,7 +185,7 @@ Saya [Hans Valerie](https://github.com/Yoruxyv), pengembang di Indonesia. Saya s
 
 ## Menjalankan secara lokal
 
-Gunakan versi Node.js yang tercantum di [`.nvmrc`](.nvmrc) dan gunakan npm.
+Situs Astro ada di [`portfolio/`](portfolio/). Gunakan versi Node.js yang tercantum di [`.nvmrc`](.nvmrc), lalu jalankan perintah berikut dari direktori utama repositori. Workspace ini menggunakan satu `package-lock.json` di direktori utama.
 
 ```sh
 npm ci

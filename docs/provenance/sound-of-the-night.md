@@ -6,11 +6,11 @@ Use the waveform at the lower right of the painting to enable music and effects.
 
 The three original stereo Ogg Opus files are the approved listening-room exports. The score runs in this order and returns to the first track with the same six-second equal-power crossfade.
 
-| Composition                   | Length | File in `src/sky/audio/music` |     Bytes | Integrated loudness |
-| ----------------------------- | -----: | ----------------------------- | --------: | ------------------: |
-| Where the River Keeps the Sky |   2:48 | river.ogg                     | 2,211,570 |          −20.5 LUFS |
-| Two Windows Away              |   2:36 | windows.ogg                   | 2,135,213 |          −20.6 LUFS |
-| The Far Side of Blue          |   3:04 | blue.ogg                      | 2,391,822 |          −20.6 LUFS |
+| Composition                   | Length | File in `portfolio/src/sky/audio/music` |     Bytes | Integrated loudness |
+| ----------------------------- | -----: | --------------------------------------- | --------: | ------------------: |
+| Where the River Keeps the Sky |   2:48 | river.ogg                               | 2,211,570 |          −20.5 LUFS |
+| Two Windows Away              |   2:36 | windows.ogg                             | 2,135,213 |          −20.6 LUFS |
+| The Far Side of Blue          |   3:04 | blue.ogg                                | 2,391,822 |          −20.6 LUFS |
 
 These AI-assisted compositions were scored and synthesized for Hans Valerie’s portfolio in December 2026. Piano, strings, water, wind, rain and reverberation were synthesized offline. The listening reference supplied artistic direction only. No third-party recordings, sample packs or instrument libraries are included in the music. The recordings are portfolio assets under the [licensing scope](../licensing.md). No additional software dependency is required for playback.
 
@@ -62,4 +62,4 @@ Both excerpts are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 | [Cat trilling by jsbarrett](https://freesound.org/people/jsbarrett/sounds/200336/) | [MP3](https://cdn.freesound.org/previews/200/200336_3159560-hq.mp3) | 9.780–10.310 s | 152–6,500 Hz |
 | [Cat Purring by Worldsday](https://freesound.org/people/Worldsday/sounds/449926/)  | [MP3](https://cdn.freesound.org/previews/449/449926_1227830-hq.mp3) | 2.240–4.550 s  | 62–4,600 Hz  |
 
-The cuts were mixed down to mono, filtered, levelled, faded and joined in order as 24 kHz, 16-bit PCM. The resulting `src/sky/audio/kitten.wav` is 136,364 bytes and lasts 2.84 seconds. Existing [Train](train-recordings.md) and [Wind](wind-recordings.md) recording credits still apply.
+The cuts were mixed down to mono, filtered, levelled, faded and joined in order as 24 kHz, 16-bit PCM. The resulting `portfolio/src/sky/audio/kitten.wav` is 136,364 bytes and lasts 2.84 seconds. Existing [Train](train-recordings.md) and [Wind](wind-recordings.md) recording credits still apply.

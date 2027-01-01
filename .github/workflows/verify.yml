@@ -30,6 +30,10 @@ env:
 jobs:
   site:
     name: Static site
+    # Shell commands run in the app. Action paths and hashFiles use the checkout root.
+    defaults:
+      run:
+        working-directory: portfolio
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -45,6 +49,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        working-directory: .
       - name: Validate the static CV before building
         env:
           CV_WEB_LINKS: ${{ runner.temp }}/cv-links.json
@@ -71,7 +76,7 @@ jobs:
       - name: Scan the built site before uploading any artifacts
         id: content-scan
         # Keep partial PR link evidence only if the generated content is safe.
-        if: ${{ !cancelled() && (success() || hashFiles('dist/index.html') != '') }}
+        if: ${{ !cancelled() && (success() || hashFiles('portfolio/dist/index.html') != '') }}
         run: bash scripts/ci/gitleaks.sh dist
       - name: Bundle the release and its client graph for browser checks
         id: bundle
@@ -99,7 +104,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: portfolio-production-release
-          path: .quality/production-release/
+          path: portfolio/.quality/production-release/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
@@ -111,7 +116,7 @@ jobs:
         if: >-
           !cancelled() && steps.content-scan.outcome == 'success' &&
           ((inputs.production && !inputs.legacy_pages && success()) ||
-          (github.event_name == 'pull_request' && hashFiles('dist/index.html') != ''))
+          (github.event_name == 'pull_request' && hashFiles('portfolio/dist/index.html') != ''))
         run: npx --no-install tsx scripts/links/rendered-links.ts
       - name: Preserve rendered URL inventory
         if: ${{ !cancelled() && steps.external.outcome == 'success' }}
@@ -119,7 +124,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: external-links-rendered
-          path: .quality/rendered-links.json
+          path: portfolio/.quality/rendered-links.json
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 2
@@ -130,9 +135,9 @@ jobs:
           name: portfolio-validation
           include-hidden-files: true
           path: |
-            .quality/
-            !.quality/production-release/**
-            coverage/coverage-summary.json
+            portfolio/.quality/
+            !portfolio/.quality/production-release/**
+            portfolio/coverage/coverage-summary.json
           if-no-files-found: warn
           retention-days: 14
       - name: Read current GitHub Pages status
@@ -152,7 +157,7 @@ jobs:
         if: inputs.legacy_pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: dist
+          path: portfolio/dist
   external-links:
     needs: site
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
@@ -161,6 +166,9 @@ jobs:
       contents: read
       actions: read
   browser:
+    defaults:
+      run:
+        working-directory: portfolio
     name: Browser checks (${{ matrix.part && format('{0}-{1}', matrix.task, matrix.part) || matrix.task }})
     needs: site
     runs-on: ubuntu-24.04
@@ -187,6 +195,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        working-directory: .
       - run: npm run quality:source
         if: matrix.task == 'lighthouse' && !inputs.production
       - name: Preserve offline coverage
@@ -194,7 +203,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: portfolio-coverage
-          path: coverage/coverage-summary.json
+          path: portfolio/coverage/coverage-summary.json
           if-no-files-found: error
           retention-days: 14
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -265,7 +274,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-shard-${{ matrix.task }}-${{ matrix.part }}-attempt-${{ github.run_attempt }}
-          path: playwright-${{ matrix.task }}-${{ matrix.part }}.json
+          path: portfolio/playwright-${{ matrix.task }}-${{ matrix.part }}.json
           if-no-files-found: error
           retention-days: 2
       - name: Explain failed browser shard
@@ -283,7 +292,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-diagnostics-${{ matrix.task }}-${{ matrix.part }}-attempt-${{ github.run_attempt }}
-          path: test-results/
+          path: portfolio/test-results/
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
@@ -295,7 +304,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: portfolio-lighthouse
-          path: .quality/lighthouse/
+          path: portfolio/.quality/lighthouse/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
@@ -359,6 +368,7 @@ jobs:
           path: ${{ runner.temp }}/reports
       - name: Require each discovered test exactly once
         id: reconcile
+        working-directory: portfolio
         env:
           BUILD_SHA: ${{ needs.site.outputs.build_sha }}
         run: |
@@ -368,6 +378,6 @@ jobs:
         id: results
         with:
           name: playwright-results
-          path: playwright-results.json
+          path: portfolio/playwright-results.json
           if-no-files-found: error
           retention-days: 14

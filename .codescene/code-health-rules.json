@@ -1,7 +1,7 @@
 {
   "rule_sets": [
     {
-      "matching_content_path": "tests/**",
+      "matching_content_path": "portfolio/tests/**",
       "rules": [
         {
           "name": "Large Method",

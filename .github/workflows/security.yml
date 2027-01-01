@@ -32,7 +32,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash scripts/ci/gitleaks.sh
+          bash portfolio/scripts/ci/gitleaks.sh
           cd "$RUNNER_TEMP"
           file=actionlint_1.7.12_linux_amd64.tar.gz
           digest=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
@@ -48,7 +48,7 @@ jobs:
         run: |
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner
           "$RUNNER_TEMP/gitleaks" dir --redact --no-banner --config .gitleaks.toml
-          GITLEAKS_BINARY="$RUNNER_TEMP/gitleaks" node --test scripts/showcase/secrets.test.cjs
+          GITLEAKS_BINARY="$RUNNER_TEMP/gitleaks" node --test portfolio/scripts/showcase/secrets.test.cjs
   codeql:
     name: JavaScript / TypeScript CodeQL
     runs-on: ubuntu-latest

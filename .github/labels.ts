@@ -46,7 +46,7 @@ const paths: [ManagedLabel, RegExp][] = [
   ],
   ['area:animation', /^src\/sky\//],
   ['area:accessibility', /^src\/browser\/dialogs\.ts$|^tests\/e2e\//],
-  ['area:testing', /^(?:tests\/|playwright\.config|vitest\.config)/],
+  ['area:testing', /^(?:tests\/|playwright(?:\.visual)?\.config|vitest\.config)/],
   ['area:ci', /^(?:\.github\/|scripts\/)/],
   ['area:documentation', /^README(?:\.(?:id|zh-CN))?\.md$|^docs\//],
 ];
@@ -91,14 +91,12 @@ export function labelChanges(title: string, files: File[], current: Set<string>)
   const type = /^([a-z]+)(?:\([a-z0-9/-]+\))?!?: /.exec(title)?.[1] ?? '';
   const feature = categories.get(type);
   const desired = new Set<string>(feature ? [feature] : []);
+  // A rename can straddle the old and new layouts. Only strip the public app prefix.
+  const names = files.flatMap(({ filename, previous_filename }) =>
+    [filename, previous_filename ?? ''].map((name) => name.replace(/^portfolio\//, '')),
+  );
   for (const [label, pattern] of paths) {
-    if (
-      files.some(
-        (file) =>
-          pattern.test(file.filename) || pattern.test(file.previous_filename ?? ''),
-      )
-    )
-      desired.add(label);
+    if (names.some((name) => pattern.test(name))) desired.add(label);
   }
   return {
     add: [...desired].filter((label) => !current.has(label)),

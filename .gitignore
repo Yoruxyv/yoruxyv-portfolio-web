@@ -5,14 +5,14 @@ coverage/
 playwright-report/
 test-results/
 .quality/
-src/contributions/live.json
-src/contributions/live.json.*.tmp
-src/profile/live.json
-src/profile/live.json.*.tmp
-src/activity/live.json
-src/activity/live.json.*.tmp
+portfolio/src/contributions/live.json
+portfolio/src/contributions/live.json.*.tmp
+portfolio/src/profile/live.json
+portfolio/src/profile/live.json.*.tmp
+portfolio/src/activity/live.json
+portfolio/src/activity/live.json.*.tmp
 .lycheecache
 # Only the reviewed static CV belongs in public/documents. Keep editable sources private.
 *.[dD][oO][cC][xX]
 *.[pP][dD][fF]
-!/public/documents/Hans-Valerie-CV.pdf
+!/portfolio/public/documents/Hans-Valerie-CV.pdf

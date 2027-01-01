@@ -59,12 +59,12 @@ jobs:
           package-manager-cache: false
       - name: Check deployment, capture and writer contracts
         id: contracts
-        run: node --test scripts/showcase/contract.test.cjs
+        run: node --test portfolio/scripts/showcase/contract.test.cjs
       - name: Locate a verified production release
         id: locate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/showcase/ci.cjs locate
+        run: node portfolio/scripts/showcase/ci.cjs locate
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.locate.outputs.archive != ''
         with:
@@ -80,26 +80,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FENCE: ${{ steps.locate.outputs.fence }}
           REVISION: ${{ steps.locate.outputs.revision }}
-        run: node scripts/showcase/ci.cjs plan
+        run: node portfolio/scripts/showcase/ci.cjs plan
       - name: Install the locked capture tools
         if: steps.plan.outputs.key != ''
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npx --no-install playwright install chromium --only-shell
+          npx --no-install --workspace=portfolio playwright install chromium --only-shell
       - name: Test the capture contract against the release
         id: tests
         if: github.event_name == 'pull_request' && steps.plan.outputs.key != ''
         env:
           REVISION: ${{ steps.locate.outputs.revision }}
-        run: node --test scripts/showcase/capture.test.cjs
+        run: node --test portfolio/scripts/showcase/capture.test.cjs
       - name: Capture offline and decode the entire pair
         id: render
         if: steps.plan.outputs.key != ''
         env:
           REVISION: ${{ steps.locate.outputs.revision }}
           PLANNED_KEY: ${{ steps.plan.outputs.key }}
-        run: node scripts/showcase/ci.cjs capture
+        run: node portfolio/scripts/showcase/ci.cjs capture
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: save
         if: steps.render.outputs.digest != ''

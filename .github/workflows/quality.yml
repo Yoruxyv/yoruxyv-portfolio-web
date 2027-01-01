@@ -51,8 +51,8 @@ jobs:
           showcase=false
           # Only the base revision may grant a shorter run. Bootstrap with full CI.
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            if git cat-file -e "$BASE_SHA:scripts/ci/pr-scope.ts" 2>/dev/null; then
-              git show "$BASE_SHA:scripts/ci/pr-scope.ts" > "$RUNNER_TEMP/pr-scope.ts"
+            if git cat-file -e "$BASE_SHA:portfolio/scripts/ci/pr-scope.ts" 2>/dev/null; then
+              git show "$BASE_SHA:portfolio/scripts/ci/pr-scope.ts" > "$RUNNER_TEMP/pr-scope.ts"
               checks=$(node "$RUNNER_TEMP/pr-scope.ts")
             else
               echo "::notice::No base selector available. Running full verification."
@@ -63,6 +63,7 @@ jobs:
               showcase=true
             elif [[ "$checks" == full ]] && ! git diff --quiet --no-renames "$BASE_SHA...$HEAD_SHA" -- \
               scripts/showcase/ scripts/ci/{deployment-receipt.ts,read-evidence.py} \
+              portfolio/scripts/showcase/ portfolio/scripts/ci/{deployment-receipt.ts,read-evidence.py} \
               .github/workflows/{readme-showcase,showcase-capture}.yml; then
               showcase=true
             fi
@@ -110,6 +111,9 @@ jobs:
       actions: read
   focused:
     name: Focused verification
+    defaults:
+      run:
+        working-directory: portfolio
     needs: scope
     if: github.event_name == 'pull_request' && needs.scope.outputs.checks != 'full'
     runs-on: ubuntu-24.04
@@ -124,6 +128,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        working-directory: .
       - run: npm run format:check
       - name: Check tooling and release contracts
         if: needs.scope.outputs.checks != 'docs'
@@ -137,6 +142,9 @@ jobs:
         run: npx --no-install vitest run tests/unit/release
   live-sync:
     name: Hosted live synchronization
+    defaults:
+      run:
+        working-directory: portfolio
     needs: scope
     if: >-
       github.event_name == 'pull_request' &&
@@ -163,6 +171,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        working-directory: .
       - name: Record Lighthouse environment
         run: |
           cat /etc/os-release
@@ -201,7 +210,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: portfolio-pr-release
-          path: .quality/production-release/
+          path: portfolio/.quality/production-release/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
@@ -212,17 +221,20 @@ jobs:
           name: hosted-live-verification
           include-hidden-files: true
           path: |
-            .quality/live-sync.json
-            .quality/live-budget.json
-            .quality/live-build.json
-            .quality/lighthouse/
-            src/contributions/live.json
-            src/profile/live.json
-            src/activity/live.json
+            portfolio/.quality/live-sync.json
+            portfolio/.quality/live-budget.json
+            portfolio/.quality/live-build.json
+            portfolio/.quality/lighthouse/
+            portfolio/src/contributions/live.json
+            portfolio/src/profile/live.json
+            portfolio/src/activity/live.json
           if-no-files-found: warn
           retention-days: 14
   visual:
     name: Visual regression
+    defaults:
+      run:
+        working-directory: portfolio
     needs: scope
     if: needs.scope.outputs.checks == 'full' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.release == 'quality'))
     runs-on: ubuntu-24.04
@@ -247,6 +259,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        working-directory: .
       - name: Record pinned visual environment
         run: |
           cat /etc/os-release
@@ -261,7 +274,7 @@ jobs:
         if: ${{ failure() }}
         with:
           name: visual-regression-diagnostics
-          path: test-results/visual/
+          path: portfolio/test-results/visual/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -351,6 +364,9 @@ jobs:
 
   vercel:
     name: Stage and publish verified Vercel release
+    defaults:
+      run:
+        working-directory: portfolio
     needs: verification
     if: >-
       needs.verification.result == 'success' && needs.verification.outputs.verified == 'success' &&
@@ -388,7 +404,7 @@ jobs:
           artifact-ids: ${{ steps.input.outputs.archive }}
           merge-multiple: true
           digest-mismatch: error
-          path: .quality/production-release/
+          path: portfolio/.quality/production-release/
       - name: Verify artifact integrity
         run: node scripts/release/vercel-release.ts verify
       - name: Install the pinned Vercel CLI
@@ -404,11 +420,11 @@ jobs:
           PROMOTE_PRODUCTION: ${{ vars.VERCEL_PUBLISH_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || inputs.release == 'publish') }}
         run: node scripts/release/vercel-publish.ts
       - name: Preserve the deployment and rollback identities
-        if: ${{ always() && hashFiles('.quality/vercel-deployment.json') != '' }}
+        if: ${{ always() && hashFiles('portfolio/.quality/vercel-deployment.json') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vercel-deployment
-          path: .quality/vercel-deployment.json
+          path: portfolio/.quality/vercel-deployment.json
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
