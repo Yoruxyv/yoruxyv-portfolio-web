@@ -1,6 +1,6 @@
 # Development and verification recipes
 
-Start with [setup](../../CONTRIBUTING.md) and the [PowerShell and Bash examples](content-and-sync.md#local-preview-commands). Run `npm run` at the repository root to list the [root commands](../../package.json). Application scripts run in [`portfolio/`](../../portfolio/package.json), so test filters and relative file arguments start there. Use `npm.cmd` and `npx.cmd` on Windows if PowerShell blocks the script shims. The following names use `npm run NAME`.
+Start with [setup](../../CONTRIBUTING.md) and the [PowerShell and Bash examples](content-and-sync.md#local-preview-commands). Run `npm run` at the repository root to list the [root commands](../../package.json). Site scripts run in [`portfolio/`](../../portfolio/package.json) and Studio scripts run in [`studio/`](../../studio/package.json). Resolve test filters and file arguments inside the relevant workspace. Use `npm.cmd` and `npx.cmd` on Windows if PowerShell blocks the script shims. The following names use `npm run NAME`.
 
 The [historical regression register](regression-register.md) maps prior failures to their checks, records coverage limits and explains how to triage failing jobs.
 
@@ -9,10 +9,17 @@ The [historical regression register](regression-register.md) maps prior failures
 | Work                 | Commands and expected evidence                                                                                                                                                                                                                                                                        |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Copy or project card | `dev`, `content:check`, `content:schema -- --check`. Change the source definition before regenerating editor schemas with `content:schema`. Compare translated strings, placeholders and links in each route.                                                                                         |
+| Local editor         | `studio:check` checks formatting, lint, contracts and unit tests. After installing the [browser prerequisites](../operations/verification-and-release.md#local-verification), run `studio:e2e` for editing and preview workflows in Chromium, Firefox and WebKit.                                     |
 | GitHub records       | `dev:live` refreshes before serving. For static work use `sync`, or the narrower `sync:profile` and `sync:activity`. Reserve `languages:generate` for reviewed [registry upgrades](content-and-sync.md#language-registry-maintenance).                                                                |
 | Source               | `format:check`, `imports:preview`, `imports:check`, `boundaries:check`, `lint`, `style`, `typecheck`, `test`. The aggregate `quality:source` also checks schemas. Both `format` and `imports:fix` write files. Review their diff.                                                                     |
 | Static delivery      | `quality:build` runs `build:release`, `links:check` and `assets:check` together. Keep `portfolio/dist/` and the matching graph in `portfolio/.quality/` together. Preview with `preview`.                                                                                                             |
 | Full local pass      | `quality` wraps `quality:checks` including source, release, `test:e2e` and `lighthouse:check`. Install [browser prerequisites](../operations/verification-and-release.md#local-verification) first. Run `test:visual` separately in the [pinned environment](../../portfolio/tests/visual/README.md). |
+
+## Try an editorial change
+
+Run `npm run studio` from the root of a Git checkout after `npm ci`. One command starts the Workbench and its isolated Astro preview. Use the addresses printed in the terminal. Studio tries ports 4318 and 4319 first and can choose a free pair if either is busy. Use `npm run studio -- --port 4330` to request a different starting port, or `npm run studio -- --offline` for bundled data. Stop both services with `Ctrl+C` in that terminal.
+
+Try editing a project description, review the proposed changes in all three languages, then undo the edit or discard the draft. Keep the editor tab open while reviewing. See [Portfolio Studio](../../studio/README.md) for recovery limits and the [content guide](content-and-sync.md#change-the-portfolio) for changes to the authoritative files.
 
 ## Add a regression case
 

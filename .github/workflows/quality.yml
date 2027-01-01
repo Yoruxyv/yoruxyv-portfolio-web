@@ -69,7 +69,7 @@ jobs:
             fi
           fi
           case "$checks" in
-            docs|links|release|showcase|full) ;;
+            docs|links|release|showcase|studio|full) ;;
             *) exit 1 ;;
           esac
           echo "checks=$checks" >> "$GITHUB_OUTPUT"
@@ -239,7 +239,7 @@ jobs:
     if: needs.scope.outputs.checks == 'full' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.release == 'quality'))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
-    container:
+    container: &playwright
       image: mcr.microsoft.com/playwright@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea
       options: --ipc=host
     env:
@@ -278,6 +278,56 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  studio:
+    name: Studio verification
+    needs: scope
+    if: >-
+      (github.event_name == 'pull_request' &&
+      (needs.scope.outputs.checks == 'full' || needs.scope.outputs.checks == 'studio')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.release == 'quality')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    container: *playwright
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      NPM_CONFIG_CACHE: /home/runner/.npm
+    outputs:
+      verified: ${{ steps.source.outcome == 'success' && steps.browsers.outcome == 'success' && steps.preview.outcome }}
+    # Local drafts and the instrumented Astro build stay in this disposable job.
+    # All three engines share the install, without live credentials or uploads.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # Checkout's temporary Git config is gone when the container reads the
+      # revision and tracked input list. Trust only this runner-mounted checkout.
+      - name: Register the mounted checkout for Studio
+        # Firefox requires a home owned by the container user. Keep Git and
+        # Playwright in that same home, away from the runner's mounted HOME.
+        env: &studio-home
+          HOME: /root
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Check Studio contracts and isolation
+        id: source
+        env: *studio-home
+        run: npm run studio:check
+      - name: Provision the three pinned browser engines
+        id: browsers
+        env: *studio-home
+        run: npx --no-install --workspace=studio playwright install --only-shell chromium firefox webkit
+      - name: Test editing and live portfolio preview
+        id: preview
+        env: *studio-home
+        run: npm run studio:e2e
+
   external-links:
     if: github.event_name == 'pull_request' && needs.scope.outputs.checks != 'full'
     needs: scope
@@ -300,6 +350,7 @@ jobs:
         focused-security,
         live-sync,
         visual,
+        studio,
         external-links,
       ]
     runs-on: ubuntu-latest
@@ -317,6 +368,8 @@ jobs:
       VERIFICATION: ${{ needs.verification.result }}
       REQUIRED: ${{ needs.verification.outputs.verified }}
       VISUAL: ${{ needs.visual.result }}
+      STUDIO: ${{ needs.studio.result }}
+      STUDIO_VERIFIED: ${{ needs.studio.outputs.verified }}
       LIVE_SYNC: ${{ needs.live-sync.result }}
       REQUIRE_LIVE: >-
         ${{ github.event_name == 'pull_request' &&
@@ -335,12 +388,17 @@ jobs:
               test "$REQUIRED" = success
               test "$LINKS" = skipped
               ;;
-            docs:skipped:skipped:success:success|links:skipped:skipped:success:success|release:skipped:skipped:success:success|showcase:skipped:skipped:success:success)
+            docs:skipped:skipped:success:success|links:skipped:skipped:success:success|release:skipped:skipped:success:success|showcase:skipped:skipped:success:success|studio:skipped:skipped:success:success)
               test "$GITHUB_EVENT_NAME" = pull_request
               test "$SCANS" = success
               test "$LINKS" = success
               ;;
             *) echo "::error::Unexpected verification results for $CHECKS"; exit 1 ;;
+          esac
+          case "$CHECKS:$STUDIO:$STUDIO_VERIFIED" in
+            full:success:success|studio:success:success) ;;
+            docs:skipped:|links:skipped:|release:skipped:|showcase:skipped:) ;;
+            *) echo "::error::Unexpected Studio verification result for $CHECKS"; exit 1 ;;
           esac
           case "$CHECKS:$REQUIRE_SHOWCASE:$SHOWCASE:$CAPTURED" in
             showcase:true:success:success|full:true:success:success) test "$GITHUB_EVENT_NAME" = pull_request ;;

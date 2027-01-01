@@ -1,6 +1,6 @@
 # Maintainer guides
 
-Run `npm ci` from the repository root. [The public Astro application](../portfolio/) owns its source, static assets, tests and tools. The root [npm scripts](../package.json) forward application commands to that workspace.
+Run `npm ci` from the repository root. [The public Astro application](../portfolio/) owns its content, static assets, tests and tools. [Portfolio Studio](../studio/README.md) edits temporary drafts and previews them locally. The root [npm scripts](../package.json) start either workspace.
 
 ## Architecture
 

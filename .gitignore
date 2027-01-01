@@ -5,6 +5,7 @@ coverage/
 playwright-report/
 test-results/
 .quality/
+/studio/.cache/
 portfolio/src/contributions/live.json
 portfolio/src/contributions/live.json.*.tmp
 portfolio/src/profile/live.json

@@ -5,7 +5,11 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const docs =
-  /^(?:README(?:\.id|\.zh-CN)?|CHANGELOG|CONTRIBUTING|SECURITY|docs\/(?:[\w-]+\/)*[\w.-]+)\.md$/;
+  /^(?:README(?:\.id|\.zh-CN)?|studio\/README|CHANGELOG|CONTRIBUTING|SECURITY|docs\/(?:[\w-]+\/)*[\w.-]+)\.md$/;
+// Only the isolated editor's source and tests. New directories, install inputs,
+// config files and any change crossing the workspace boundary require full CI.
+const studio =
+  /^studio\/(?:src\/(?:client|editorial|preview(?:\/bindings)?|server)\/[a-zA-Z][\w-]*\.(?:js|css|html|svg)|tests\/(?:(?:(?:e2e|unit)\/)?[a-zA-Z][\w-]*\.(?:test|spec)\.js|preview-(?:parity|refresh)\.js))$/;
 const links = new Set([
   'portfolio/scripts/links/external-links.ts',
   'portfolio/tests/unit/ci/ci-stability.test.ts',
@@ -33,6 +37,8 @@ export function verificationScope(paths: string[]) {
   if (!paths.length) return 'full';
   const code = paths.filter((path) => !docs.test(path));
   if (!code.length) return 'docs';
+  if (paths.every((path) => path === 'studio/README.md' || studio.test(path)))
+    return 'studio';
   if (code.every((path) => links.has(path))) return 'links';
   if (code.every((path) => release.has(path))) return 'release';
   if (code.every((path) => showcase.has(path))) return 'showcase';

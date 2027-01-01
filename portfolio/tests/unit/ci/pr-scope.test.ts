@@ -37,6 +37,38 @@ it('runs the checks for the tool even with its regression tests and guide', () =
 
 const capture = 'portfolio/scripts/showcase/capture.cjs';
 
+const editor = 'studio/src/client/app.js';
+
+it('focuses on isolated Studio sources and tests only', () => {
+  const editorFiles = [
+    editor,
+    'studio/src/client/index.html',
+    'studio/src/client/style.css',
+    'studio/src/client/mark.svg',
+    'studio/src/preview/render.js',
+    'studio/tests/preview-parity.js',
+    'studio/tests/preview-refresh.js',
+    'studio/src/preview/bindings/projects.js',
+    'studio/src/server/start.js',
+    'studio/src/editorial/data.js',
+    'studio/tests/server.test.js',
+    'studio/tests/e2e/preview.spec.js',
+    'studio/tests/unit/model.test.js',
+  ];
+  for (const path of editorFiles)
+    expect(verificationScope([path]), path).toBe('studio');
+  expect(verificationScope([...editorFiles, 'studio/README.md'])).toBe('studio');
+  expect(verificationScope(['studio/README.md', guide])).toBe('docs');
+  for (const path of [
+    links,
+    capture,
+    publish,
+    guide,
+    'portfolio/src/content/stories.json',
+  ])
+    expect(verificationScope([editor, path]), path).toBe('full');
+});
+
 it('focuses only the reviewed showcase worker and its tests, with optional docs', () => {
   const worker = [
     'adapter.cjs',
@@ -86,6 +118,21 @@ it.each([
   'portfolio/package.json',
   'studio/package.json',
   'studio/src/index.ts',
+  'studio/tests/server.test.ts',
+  'studio/tests/e2e/preview.spec.ts',
+  'studio/src/server/setup.mjs',
+  'studio/src/preview/other.ts',
+  'studio/playwright.config.ts',
+  'studio/src/client/app.js.bak',
+  'studio/src/client/guide.md',
+  'studio/src/client/.env',
+  'studio/src/server/package.json',
+  'studio/src/preview/vite.config.ts',
+  'studio/src/preview/unreviewed/server.js',
+  'studio/tests/../../portfolio/test.ts',
+  'studio/src/client/app.js\n',
+  'studio/.cache/app.js',
+  'studio/new/unknown.ts',
   'scripts/showcase/capture.cjs',
   'package-lock.json',
   '.nvmrc',
@@ -103,6 +150,7 @@ it.each([
     expect(verificationScope([guide, path])).toBe('full');
     expect(verificationScope([links, guide, path])).toBe('full');
     expect(verificationScope([capture, guide, path])).toBe('full');
+    expect(verificationScope([editor, path])).toBe('full');
   },
 );
 
@@ -129,6 +177,10 @@ it('compares the complete PR with its merge base and sees changes beyond 300 fil
   expect(pullRequestScope(base, head)).toBe('showcase');
   git
     .mockReturnValueOnce(ancestor)
+    .mockReturnValueOnce(diff(editor, '000000 100644', 'A'));
+  expect(pullRequestScope(base, head)).toBe('studio');
+  git
+    .mockReturnValueOnce(ancestor)
     .mockReturnValueOnce(pages + diff('portfolio/src/app.ts'));
   expect(pullRequestScope(base, head)).toBe('full');
 });
@@ -147,6 +199,11 @@ it('rejects missing, ambiguous or incomplete diffs and non-regular changes', () 
     diff(capture, '100644 000000', 'D'),
     diff(capture, '100644 120000', 'T'),
     diff(capture, '100644 100755'),
+    diff(editor, '100644 120000', 'T'),
+    diff(editor, '000000 120000', 'A'),
+    diff(editor, '100644 100755'),
+    diff(editor, '100644 000000', 'D') +
+      diff('studio/src/client/view.js', '000000 100644', 'A'),
     diff(capture, '100644 000000', 'D') + diff(guide, '000000 100644', 'A'),
     diff(guide, '100644 000000', 'D') + diff(capture, '000000 100644', 'A'),
     diff('portfolio/src/app.ts', '100644 000000', 'D') +
@@ -232,12 +289,13 @@ it('requires the selected jobs and rejects any other result combination', () => 
     'focused-security',
     'live-sync',
     'visual',
+    'studio',
     'external-links',
   ]);
   const script = gate.steps[0]?.run;
   expect(script).toContain('test "$SELECTED" = success');
   expect(script).toContain('full:success:success:skipped:skipped)');
-  for (const scope of ['docs', 'links', 'release', 'showcase']) {
+  for (const scope of ['docs', 'links', 'release', 'showcase', 'studio']) {
     expect(script).toContain(scope + ':skipped:skipped:success:success');
   }
   expect(script).toContain(

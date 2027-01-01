@@ -12,6 +12,25 @@ import {
   reconcileLabels,
 } from '../../../../.github/labels';
 
+it('identifies Studio client, test and documentation changes on both sides of a rename', () => {
+  const files = [
+    {
+      filename: 'studio/src/client/app.js',
+      previous_filename: 'studio/tests/editor.test.js',
+    },
+    { filename: 'studio/README.md' },
+  ];
+  expect(labelChanges('feat(studio): review drafts', files, new Set()).add).toEqual([
+    'enhancement',
+    'area:frontend',
+    'area:testing',
+    'area:documentation',
+  ]);
+  expect(
+    labelChanges('', [{ filename: 'studio/src/server/data.ts' }], new Set()).add,
+  ).toEqual([]);
+});
+
 it('takes ownership of its labels, recognizes renamed files, and preserves manual labels', () => {
   const changes = labelChanges(
     'fix(content): repair attribution',

@@ -6,7 +6,9 @@ ESLint covers that gap for dynamic `import()` and direct `import.meta.glob()` ca
 
 ## Workspace boundary
 
-The public application owns the records and validators under `portfolio/src/`. The [import checker](../../portfolio/scripts/architecture/check-boundaries.ts) and [Vite configuration](../../portfolio/astro.config.mjs) reject modules from the reserved sibling `studio/` directory. They use the same [path check](../../portfolio/scripts/architecture/workspace.ts) for resolved imports, including linked packages. Keep local drafts, preview tooling and credentials outside public routes, assets and release artifacts. The existing [visitor dialog controller](../../portfolio/src/evidence/studio.browser.ts) belongs to the website.
+The public application owns the records and validators under `portfolio/src/`. The [import checker](../../portfolio/scripts/architecture/check-boundaries.ts) and [Vite configuration](../../portfolio/astro.config.mjs) reject modules from the sibling [`studio/`](../../studio/README.md) workspace. They use the same [path check](../../portfolio/scripts/architecture/workspace.ts) for resolved imports, including linked packages. Keep local drafts, preview tooling and credentials outside public routes, assets and release artifacts. The existing [visitor dialog controller](../../portfolio/src/evidence/studio.browser.ts) belongs to the website.
+
+Studio may read the portfolio’s editorial and validation modules on the server. Keep file access, authorization for manual GitHub refreshes and temporary build management there. The editor and preview exchange draft updates on separate loopback origins. Never add the preview bridge to a public page or relax production framing rules to make local editing work. The [Studio tests](../../studio/tests/) run separately from the portfolio’s browser inventory.
 
 ## Composition and lifetimes
 

@@ -7,9 +7,13 @@
     "node": "^24.0.0"
   },
   "workspaces": [
-    "portfolio"
+    "portfolio",
+    "studio"
   ],
   "scripts": {
+    "studio": "npm run start --workspace=studio --",
+    "studio:check": "npm run check --workspace=studio --",
+    "studio:e2e": "npm run test:e2e --workspace=studio --",
     "dev": "npm run dev --workspace=portfolio --",
     "dev:live": "npm run dev:live --workspace=portfolio --",
     "build": "npm run build --workspace=portfolio --",

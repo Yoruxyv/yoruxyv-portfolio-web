@@ -194,6 +194,8 @@ npm run dev
 
 开发服务器默认使用随项目附带的数据。要预览静态构建，请先运行 `npm run build`，再运行 `npm run preview`。
 
+运行 `npm run studio` 即可启动 [Portfolio Studio](studio/README.md) 和 Astro 网站的本地预览。你可以在临时草稿中修改项目、贡献故事和译文。源文件和已发布的网站都不会改变。
+
 [文档索引](docs/README.md) · [变更日志](CHANGELOG.md) · [子系统一览](docs/architecture/subsystems.md) · [实时数据与预览命令](docs/engineering/content-and-sync.md#local-preview-commands) · [开发与测试](docs/engineering/development.md) · [展示图集的录制与署名](docs/assets/showcase/README.md)
 
 ## 复用与反馈

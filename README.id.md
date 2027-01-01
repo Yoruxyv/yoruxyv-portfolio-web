@@ -194,6 +194,8 @@ npm run dev
 
 Secara bawaan, server pengembangan menggunakan data yang disertakan. Untuk melihat pratinjau statis, jalankan `npm run build`, lalu `npm run preview`.
 
+Jalankan `npm run studio` untuk membuka [Portfolio Studio](studio/README.md) dan pratinjau lokal situs Astro. Kamu bisa mencoba perubahan pada proyek, cerita kontribusi, dan terjemahan dalam draf sementara. Berkas sumber dan situs yang sudah diterbitkan tetap utuh.
+
 [Indeks dokumentasi](docs/README.md) · [Catatan perubahan](CHANGELOG.md) · [Peta subsistem](docs/architecture/subsystems.md) · [Data langsung dan perintah pratinjau](docs/engineering/content-and-sync.md#local-preview-commands) · [Pengembangan dan pengujian](docs/engineering/development.md) · [Cuplikan galeri dan atribusi](docs/assets/showcase/README.md)
 
 ## Penggunaan ulang dan masukan

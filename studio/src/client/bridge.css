@@ -1,0 +1,26 @@
+/* Copyright (c) 2026 Hans Valerie (Yoruxyv)
+ * SPDX-License-Identifier: AGPL-3.0-only */
+/* Preserve the editor's scroll position when copy changes line count. */
+html {
+  overflow-anchor: none;
+}
+html.inspector [data-selectable] {
+  cursor: crosshair !important;
+}
+html.inspector [data-selectable]:hover,
+html.inspector [data-selectable]:focus-visible {
+  outline: 2px dashed #f9d38a;
+  outline-offset: 3px;
+}
+html .story-grid [data-away],
+html .project-grid [data-away],
+html .story-shelf[data-away],
+html .project-media[hidden],
+html .recent-timeline[hidden],
+html .recent-timeline li[hidden] {
+  display: none !important;
+}
+html a[data-inactive] {
+  pointer-events: none;
+  opacity: 0.6;
+}

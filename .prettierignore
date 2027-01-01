@@ -5,3 +5,7 @@ portfolio/src/contributions/live.json
 .lycheecache
 portfolio/src/profile/live.json
 portfolio/src/activity/live.json
+studio/.cache/
+studio/playwright-report/
+studio/test-results/
+studio/coverage/

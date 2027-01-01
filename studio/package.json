@@ -1,0 +1,25 @@
+{
+  "name": "@yoruxyv/studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": "^24.0.0"
+  },
+  "scripts": {
+    "start": "node --import ./src/server/register.js src/server/start.js",
+    "check": "prettier --check src tests *.js package.json README.md && eslint src tests *.js --max-warnings 0 && node --import ./src/server/register.js --test \"tests/**/*.test.js\"",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.0",
+    "@playwright/test": "^1.66.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "sharp": "0.35.6",
+    "tsx": "^4.23.16",
+    "zod": "^4.3.0"
+  }
+}

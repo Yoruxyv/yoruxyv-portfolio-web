@@ -38,7 +38,10 @@ const categories = new Map<string, ManagedLabel>([
   ['revert', 'revert'],
 ]);
 const paths: [ManagedLabel, RegExp][] = [
-  ['area:frontend', /^src\/(?:components|pages|styles|browser)\//],
+  [
+    'area:frontend',
+    /^(?:src\/(?:components|pages|styles|browser)|studio\/src\/client)\//,
+  ],
   ['area:content', /^src\/(?:content|evidence)\/|^public\//],
   [
     'area:data-sync',
@@ -46,9 +49,12 @@ const paths: [ManagedLabel, RegExp][] = [
   ],
   ['area:animation', /^src\/sky\//],
   ['area:accessibility', /^src\/browser\/dialogs\.ts$|^tests\/e2e\//],
-  ['area:testing', /^(?:tests\/|playwright(?:\.visual)?\.config|vitest\.config)/],
+  [
+    'area:testing',
+    /^(?:studio\/)?(?:tests\/|playwright(?:\.visual)?\.config|vitest\.config)/,
+  ],
   ['area:ci', /^(?:\.github\/|scripts\/)/],
-  ['area:documentation', /^README(?:\.(?:id|zh-CN))?\.md$|^docs\//],
+  ['area:documentation', /^(?:README(?:\.(?:id|zh-CN))?|studio\/README)\.md$|^docs\//],
 ];
 
 type File = { filename: string; previous_filename?: string };
