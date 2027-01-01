@@ -241,7 +241,7 @@ test('the current project and story rows open their own accessible dialogs', asy
   }
 });
 
-test('story links open the matching evidence and keep PR numbers white', async ({
+test('story links open the matching evidence and use muted PR numbers', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -266,9 +266,13 @@ test('story links open the matching evidence and keep PR numbers white', async (
     await page.keyboard.press('Escape');
     await expect(card).toBeFocused();
     await expect(card.locator('.story-number')).toHaveText(`#${number}`);
+    await expect(card.locator('.story-bottom')).toHaveCSS(
+      'color',
+      'rgb(152, 175, 211)',
+    );
     await expect(card.locator('.story-number')).toHaveCSS(
       'color',
-      'rgb(255, 255, 255)',
+      'rgb(152, 175, 211)',
     );
     await expect(card.locator('.story-bottom svg')).toBeVisible();
   }
