@@ -69,6 +69,7 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
               rate: star?.playbackRate,
               backdrop: getComputedStyle(el, '::backdrop').animationDuration,
               opacity: getComputedStyle(el).opacity,
+              mounted: el.classList.contains(el.id),
               pending: el.classList.contains('boarding'),
               transparent: layer?.matches('[inert][aria-hidden="true"]:popover-open'),
               lights: lights.length,
@@ -105,7 +106,10 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
           rate: 1,
           backdrop: '1.46s',
           pending: true,
-          opacity: '0.004',
+          // The desktop Visitor skips painting only the empty shell.
+          // The popover and native backdrop keep their independent clocks.
+          mounted: false,
+          opacity: name === 'visitor' ? '0' : '0.004',
           transparent: true,
           lights: 20,
           sparks: 10,
@@ -121,6 +125,10 @@ for (const name of ['train', 'wind', 'moonkeeper', 'nursery', 'visitor', 'atlas'
         await expect(ink).toHaveCSS('opacity', '1');
         await expect(ink.locator('path:not([d])')).toHaveCount(0);
         await expect(progress).toHaveText(/\S/);
+        if (name === 'visitor') {
+          await expect(dialog.locator('[data-visitor]')).toHaveCount(0);
+          await expect(dialog).toHaveCSS('opacity', '0');
+        }
         const figure = ink.locator('svg').first();
         await expect(figure).toBeVisible();
         expect(
