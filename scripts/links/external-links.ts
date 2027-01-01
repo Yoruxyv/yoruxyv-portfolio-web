@@ -282,7 +282,7 @@ function extractUrls(
 
 function findings(value: unknown): Finding[] {
   if (!record(value)) throw new Error('Malformed Lychee results.');
-  return Object.values(value).flatMap((group: unknown) => {
+  return Object.values(value).flatMap((group) => {
     if (!Array.isArray(group)) throw new Error('Malformed Lychee response group.');
     return group.map((entry: unknown) => {
       if (
