@@ -265,6 +265,7 @@ test('story links open the matching evidence and use muted PR numbers', async ({
     ).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(card).toBeFocused();
+    await expect(card.locator('.repo-stars')).toHaveCount(0);
     await expect(card.locator('.story-number')).toHaveText(`#${number}`);
     await expect(card.locator('.story-bottom')).toHaveCSS(
       'color',
