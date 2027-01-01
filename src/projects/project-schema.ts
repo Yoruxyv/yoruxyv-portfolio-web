@@ -3,7 +3,7 @@
 // Original implementation only. See docs/licensing.md for exclusions.
 import { z } from 'zod';
 import { publicLink, text } from '@/content/editorial-schema';
-import benchmark from '@/evidence/tachyron/record.json';
+import benchmark from '@/evidence/tachyron/record.json' with { type: 'json' };
 import { githubSlug } from '@/profile/snapshot';
 
 const id = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);

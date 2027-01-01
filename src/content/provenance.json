@@ -146,6 +146,22 @@
         "bytes": 733316,
         "sha256": "970241f3267f9ec034fbe9d4e6c8d1a8d54d1af808bdd853f4620448757a63cd"
       }
+    },
+    {
+      "name": "folio-parade",
+      "file": "folio-parade.webp",
+      "source_url": "https://github.com/Yoruxyv/folio-parade/blob/5551508c24c85a397113712b890402ffd6fa28e7/showcase/public/folio-parade.jpg",
+      "source_repository": "Yoruxyv/yoruxyv-portfolio-web",
+      "source_path": "src/assets/project-screenshots/folio-parade.webp",
+      "source_git_blob_sha": "5f8e0f34ee4d2d0e1a530f85527339010241e84b",
+      "sha256": "b75090a443b95b3ce2f3020c185bbb0405e4818a8b18bc8ee2031976f068275e",
+      "format": "WEBP",
+      "mode": "RGB",
+      "width": 1280,
+      "height": 640,
+      "bytes": 84010,
+      "unchanged_source_bytes": true,
+      "rights": "Portfolio cover supplied by Hans Valerie. Local WebP master delivered unchanged. Source URL credits the original composition. See THIRD_PARTY_NOTICES.md for the source PNG fingerprint, encoding and upstream rights."
     }
   ],
   "project_screenshots_fetched_at": "2026-12-07T02:55:06.859475+00:00",

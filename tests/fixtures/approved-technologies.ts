@@ -1,7 +1,9 @@
 export const approvedTechnologies = new Set([
+  'Astro',
   'Dart',
   'FastAPI',
   'Flutter',
+  'Node.js',
   'Python',
   'React',
   'Tauri',

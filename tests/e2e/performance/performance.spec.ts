@@ -408,7 +408,7 @@ for (const order of orders)
           url.origin === base.origin && url.pathname.startsWith(base.pathname)
             ? url.pathname.slice(base.pathname.length) + url.search
             : url.href;
-        if (/\/(?:semantix|tachyron|repoditor|pangankita)\./.test(path))
+        if (/\/(?:folio-parade|semantix|tachyron|repoditor|pangankita)\./.test(path))
           screenshots.push(path);
         events.push({ kind: 'request', path: path || 'index.html', generation });
       });

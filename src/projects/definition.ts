@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Hans Valerie (Yoruxyv)
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original implementation only. See docs/licensing.md for exclusions.
-import authored from '@/content/projects.json';
-import provenance from '@/content/provenance.json';
+import authored from '@/content/projects.json' with { type: 'json' };
+import provenance from '@/content/provenance.json' with { type: 'json' };
 import { parseProjectCatalog as parse, selectProjects } from './project-schema';
 export {
   projectCatalogSchema,

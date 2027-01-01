@@ -179,7 +179,9 @@ for (const [path, benchmark, overview] of [
   }) => {
     await page.goto(path);
     for (const [project, phrase] of [
-      ['tachyron', benchmark],
+      process.env.PORTFOLIO_VISUAL_CONTENT === '1'
+        ? (['tachyron', benchmark] as const)
+        : (['folio-parade', overview] as const),
       ['semantix', overview],
     ] as const) {
       const trigger = page.locator(`.studio-trigger[data-open-project="${project}"]`);

@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 import { resolveTechnologyIcon } from '@/projects/technology-icon';
 import { approvedTechnologies } from '../../fixtures/approved-technologies';
 
-it('resolves all seven approved technology marks', () => {
+it('resolves all approved technology marks', () => {
   for (const label of approvedTechnologies) {
     expect(resolveTechnologyIcon(label)?.path, label).toBeTruthy();
   }

@@ -25,13 +25,13 @@ The lit windows are buttons. You can open them with a keyboard, a mouse or a tap
 
 ## Inside the portfolio
 
-Below the painting, I keep the work itself. For [Tachyron](https://github.com/Yoruxyv/tachyron), you can see the dashboard and compare what happened when I ran the same image processing job on five computers.
+My featured project is [Folio Parade](https://github.com/Yoruxyv/folio-parade), a gallery of Astro templates you can preview and download individually. The screenshots below show an earlier selection, including Tachyron.
 
 <p align="center">
   <img src="docs/assets/showcase/projects.webp" alt="Tachyron’s project page with a dashboard screenshot, engineering notes and a link to benchmark results">
 </p>
 
-The activity log shows what I’ve merged lately. A little farther down, I’ve picked out a few changes I made to other people’s projects, from a Ruff autofix to an Indonesian translation.
+The activity log shows my recent merges. The three stories now cover Windows paths in Spec Kit, clock changes in OpenClaw and Indonesian localization in Alibaba’s Open Code Review.
 
 <p align="center">
   <img src="docs/assets/showcase/activity.webp" alt="Two recently merged Tachyron changes, with dates and links to their pull requests">

@@ -85,7 +85,7 @@ it('observes only approved public identity and project fields and serves the ava
     (url) => acquireAvatar(url, cdnFetch),
     () => requestedAt,
   );
-  expect(api).toHaveBeenCalledTimes(5);
+  expect(api).toHaveBeenCalledTimes(1 + repositories.length);
   expect(new Headers(api.mock.calls[0]?.[1]?.headers).get('authorization')).toBe(
     'Bearer fixture-api-token',
   );

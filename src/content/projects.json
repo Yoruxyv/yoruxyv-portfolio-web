@@ -3,16 +3,87 @@
   "introduction": "@i18n:projects.introduction",
   "projects": [
     {
+      "id": "folio-parade",
+      "name": "Folio Parade",
+      "repository": {
+        "id": 1512067234,
+        "slug": "Yoruxyv/folio-parade"
+      },
+      "highlighted": true,
+      "recentWork": true,
+      "card": {
+        "variant": "featured",
+        "screenshot": "folio-parade",
+        "tech": ["Astro", "TypeScript", "Node.js"],
+        "description": "@i18n:projects.folio-parade.description",
+        "role": "@i18n:projects.folio-parade.role",
+        "headline": "@i18n:projects.folio-parade.headline",
+        "scope": "@i18n:projects.folio-parade.scope",
+        "kind": "@i18n:projects.folio-parade.kind",
+        "stage": "@i18n:projects.folio-parade.stage",
+        "caption": "@i18n:projects.folio-parade.caption",
+        "facts": [
+          "@i18n:projects.folio-parade.facts.0",
+          "@i18n:projects.folio-parade.facts.1"
+        ],
+        "notes": [
+          {
+            "heading": "@i18n:projects.folio-parade.notes.0.heading",
+            "text": "@i18n:projects.folio-parade.notes.0.text"
+          },
+          {
+            "heading": "@i18n:projects.folio-parade.notes.1.heading",
+            "text": "@i18n:projects.folio-parade.notes.1.text"
+          },
+          {
+            "heading": "@i18n:projects.folio-parade.notes.2.heading",
+            "text": "@i18n:projects.folio-parade.notes.2.text"
+          }
+        ],
+        "details": [
+          "@i18n:projects.folio-parade.details.0",
+          "@i18n:projects.folio-parade.details.1"
+        ],
+        "sources": [
+          {
+            "label": "@i18n:projects.folio-parade.sources.0.label",
+            "detail": "@i18n:projects.folio-parade.sources.0.detail",
+            "target": "https://templates.yoruxyv.dev/"
+          },
+          {
+            "label": "@i18n:projects.folio-parade.sources.1.label",
+            "detail": "@i18n:projects.folio-parade.sources.1.detail",
+            "target": "https://templates.yoruxyv.dev/templates/jam-parade/"
+          },
+          {
+            "label": "@i18n:projects.folio-parade.sources.2.label",
+            "detail": "@i18n:projects.folio-parade.sources.2.detail",
+            "target": "repository"
+          },
+          {
+            "label": "@i18n:projects.folio-parade.sources.3.label",
+            "detail": "@i18n:projects.folio-parade.sources.3.detail",
+            "target": "https://github.com/Yoruxyv/folio-parade/blob/5551508c24c85a397113712b890402ffd6fa28e7/scripts/collection.mjs"
+          },
+          {
+            "label": "@i18n:projects.folio-parade.sources.4.label",
+            "detail": "@i18n:projects.folio-parade.sources.4.detail",
+            "target": "https://github.com/Yoruxyv/folio-parade/blob/5551508c24c85a397113712b890402ffd6fa28e7/TESTING.md"
+          }
+        ]
+      }
+    },
+    {
       "id": "tachyron",
       "name": "Tachyron",
       "repository": {
         "id": 1424011579,
         "slug": "Yoruxyv/tachyron"
       },
-      "highlighted": true,
+      "highlighted": false,
       "recentWork": true,
       "card": {
-        "variant": "featured",
+        "variant": "standard",
         "screenshot": "tachyron",
         "description": "@i18n:projects.tachyron.description",
         "role": "@i18n:projects.tachyron.role",

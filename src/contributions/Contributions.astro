@@ -80,13 +80,20 @@ const archiveDate = date(snapshot.observedAt);
     </div>
     <div class="story-grid">
       {stories.map((story) => (
-        <button class="story-card" hidden type="button" data-open-story={story.id}>
+        <button
+          id={'story-' + story.id}
+          class="story-card"
+          hidden
+          type="button"
+          data-open-story={story.id}
+        >
           <span class="story-kind">{copy(story.kind)}</span>
           <strong>{copy(story.title)}</strong>
           <span class="story-teaser">{copy(story.teaser)}</span>
           <span class="story-bottom">
             <span>
-              {story.repository.split('/')[1]} · #{story.number}
+              {story.repository.split('/')[1]} ·{' '}
+              <b class="story-number">#{story.number}</b>
             </span>
             <Spark />
           </span>
