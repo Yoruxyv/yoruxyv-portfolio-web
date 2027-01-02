@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "inputSha256": "7286f5f4d7caa2656177982e0f7699113f45df1f74889e35a136fbdb65597309",
+  "recipe": "hero-2/1280x728@960x546/1440x819/4s/swift60/photo85-5/86-6",
+  "revision": "69bf5a8ee5185ffcdb3b42f75b9635e6e58b92b8",
+  "htmlSha256": "e281ab772c22eb422ffdf84ffda488534dc74ced16ccc8d4b8f2854fb7bd26fb",
+  "module": {
+    "original": "d53d6d28a6743eec4564f87ce7a4edd54af8b46f7e0555842514b4cd99f4d1fc",
+    "supplied": "fb00523b48e509134ea6d8f20ea4cb82326b7bfddb3e71455da1482b8f82465d"
+  },
+  "contributions": 56,
+  "frames": 240,
+  "durationMs": 4000,
+  "browser": "161.0.8219.4",
+  "webp": "1.6.0",
+  "sharp": "0.35.6",
+  "files": [
+    {
+      "name": "living-painting.webp",
+      "bytes": 5020092,
+      "sha256": "90833de468b31f47869c5ce4e89d45b2e262a33dff1faa2036ad79ad9fab5bfe"
+    },
+    {
+      "name": "starry-night-hero.webp",
+      "bytes": 206916,
+      "sha256": "d011796a7cc88880d0413e5298660fb0f822885829e45ccbebdf9ef4825371a2"
+    }
+  ]
+}
